@@ -1,7 +1,7 @@
 // The WorldKit module: what validate rejects, what is solid in an area, the camera within an area, a
 // scroll and a fade tick by tick — within a layout and into another — a seamless join, the areas
 // shown and their map layers, the world's top depth, the actor slots and the sprite layer drawn at
-// one, and the fade region. The world is built in code; no window or GPU is needed.
+// one, and the fade region. The world is built in code, and every test runs headless.
 
 #include <gtest/gtest.h>
 
@@ -301,7 +301,7 @@ TEST(Validate, RejectsAnAreaWithNoCollisionMapOrNoLayers) {
     world = worldOver(maps);
     world.layouts[0].areas[1].layers.clear();
     EXPECT_NE(rejection(world).find("layout 0 'a' area 1 'a1' has no layers"), std::string::npos);
-    world.layouts[0].areas[1].actorSlots.clear();   // an area needs no actor slot
+    world.layouts[0].areas[1].actorSlots.clear();   // an area may have zero actor slots
     world.layouts[0].areas[1].layers = {{.name = "ground", .tiles = &maps.a1, .art = art()}};
     EXPECT_NO_THROW(WorldKit::validate(world));
 }
@@ -323,9 +323,9 @@ TEST(Validate, RejectsALayerOrSlotWithNoNameOrANameUsedTwice) {
 TEST(Validate, AcceptsAReservedLayerAndRejectsAMapLayerMissingItsMapOrOfAnotherSize) {
     const Maps maps;
     WorldKit::World world = worldOver(maps);
-    world.layouts[0].areas[0].layers[1].tiles = nullptr;   // art and no map: a map layer missing its map
+    world.layouts[0].areas[0].layers[1].tiles = nullptr;   // art and a null map: a map layer missing its map
     EXPECT_EQ(rejection(world), "WorldKit: layout 0 'a' area 0 'a0' layer 'canopy' has art but no map");
-    world.layouts[0].areas[0].layers[1] = WorldKit::ReservedLayer{.name = "canopy", .z = 7};   // neither: a reservation
+    world.layouts[0].areas[0].layers[1] = WorldKit::ReservedLayer{.name = "canopy", .z = 7};   // both unset: a reservation
     EXPECT_EQ(rejection(world), "");
     world.layouts[0].areas[0].layers[1].tiles = &maps.a1;
     EXPECT_NE(rejection(world).find("area 0 'a0' layer 'canopy''s map differs in size from the collision map"),
@@ -350,7 +350,7 @@ TEST(Validate, RejectsTwoLayersOrSlotsAtOneDepth) {
     world.layouts[0].areas[0].actorSlots[1].z = 9;   // a second slot above the canopy
     EXPECT_NO_THROW(WorldKit::validate(world));
     world = worldOver(maps);
-    world.layouts[0].areas[1].actorSlots[0].z = 7;   // depths are per area: area 0's canopy is not in area 1
+    world.layouts[0].areas[1].actorSlots[0].z = 7;   // depths are per area: area 0's canopy is area 0's alone
     EXPECT_NO_THROW(WorldKit::validate(world));
 }
 
@@ -393,7 +393,7 @@ TEST(Validate, RejectsOpeningsThatOverlap) {
     world = worldOver(maps);
     world.layouts[0].areas[0].openings.push_back({.name = "hole", .at = {.x = 13, .y = 4, .width = 1, .height = 1}});
     EXPECT_NE(rejection(world).find("'hole' overlaps opening 'stairs'"), std::string::npos);
-    // Two on the same wall that do not overlap are fine.
+    // Two apart on the same wall are fine.
     world = worldOver(maps);
     world.layouts[0].areas[0].openings.push_back({.name = "east again", .side = Side::East, .span = {12, 13}});
     EXPECT_EQ(rejection(world), "");
@@ -420,10 +420,10 @@ TEST(Validate, RejectsADestinationLayoutThatDoesNotExist) {
 TEST(Validate, LooksTheAreaAndOpeningUpInTheDestinationLayout) {
     const Maps maps;
     WorldKit::World world = worldOver(maps);
-    world.layouts[0].areas[1].openings[1].leadsTo.area = 3;   // layout 0 has an area 3; layout 1 does not
+    world.layouts[0].areas[1].openings[1].leadsTo.area = 3;   // layout 0 has an area 3; layout 1 has two areas
     EXPECT_NE(rejection(world).find("'well' leads to area 3 of layout 1, which does not exist"), std::string::npos);
     world.layouts[0].areas[1].openings[1].leadsTo.area = 0;
-    world.layouts[0].areas[1].openings[1].leadsTo.opening = "stairs";   // layout 0's area 0 has stairs; layout 1's has none
+    world.layouts[0].areas[1].openings[1].leadsTo.opening = "stairs";   // layout 0's area 0 has stairs; layout 1's area 0 lacks them
     EXPECT_NE(rejection(world).find("'well' leads to 'stairs' in area 0 of layout 1, which has no such opening"),
               std::string::npos);
 }
@@ -431,7 +431,7 @@ TEST(Validate, LooksTheAreaAndOpeningUpInTheDestinationLayout) {
 TEST(Validate, RejectsAScrollThatIsNotWallToFacingWallThroughSpansOfOneLength) {
     const Maps maps;
     WorldKit::World world = worldOver(maps);
-    world.layouts[0].areas[0].openings[2].transition = Transition::Scroll;  // a spot cannot scroll
+    world.layouts[0].areas[0].openings[2].transition = Transition::Scroll;  // a scroll is wall to wall; a spot fades
     EXPECT_NE(rejection(world).find("'stairs' scrolls, so it and 'stairs' must be in facing walls"), std::string::npos);
     world = worldOver(maps);
     world.layouts[0].areas[1].openings[0].side = Side::North;
@@ -517,7 +517,7 @@ TEST(Solids, OffTheMapIsSolidExceptStraightOutThroughAnExit) {
     EXPECT_TRUE(solids.solidAt({.x = 160, .y = 10 * kCell}));
     EXPECT_FALSE(solids.solidAt({.x = 8 * kCell, .y = 128}));   // past the south road
     EXPECT_TRUE(solids.solidAt({.x = 7 * kCell, .y = 128}));
-    EXPECT_TRUE(solids.solidAt({.x = -1, .y = 6 * kCell}));     // no opening in the west wall
+    EXPECT_TRUE(solids.solidAt({.x = -1, .y = 6 * kCell}));     // past the west wall, solid all along
     EXPECT_TRUE(solids.solidAt({.x = 160, .y = 128}));          // past the corner
     EXPECT_FALSE(solids.solidBox(box(155, 6 * kCell)));         // a box half out through the door
     EXPECT_TRUE(solids.solidBox(box(155, 5 * kCell)));
@@ -528,7 +528,7 @@ TEST(Solids, AnOpeningThatLeadsNowhereIsNotAWayOut) {
     const WorldKit::World world = worldOver(maps);
     const WorldKit::AreaSolids solids = WorldKit::Camera{0, 2}.solids(world);
     EXPECT_FALSE(solids.solidAt({.x = 29 * kCell, .y = 4 * kCell}));  // the doorway cell is open
-    EXPECT_TRUE(solids.solidAt({.x = 30 * kCell, .y = 4 * kCell}));   // but nothing lies past it
+    EXPECT_TRUE(solids.solidAt({.x = 30 * kCell, .y = 4 * kCell}));   // and past it is solid: the door is an entrance alone
     EXPECT_FALSE(solids.solidAt({.x = 3 * kCell, .y = -1}));         // the north road does lead out
     const WorldKit::AreaSolids ledge = WorldKit::Camera{0, 3}.solids(world);
     EXPECT_FALSE(ledge.solidAt({.x = 4 * kCell, .y = 0}));
@@ -694,7 +694,7 @@ TEST(Scroll, LinesTheNextAreaUpWithTheOpening) {
     }
     EXPECT_EQ(camera.area(), 2);
     EXPECT_EQ(moved, (Vec2i{-48, 16 - 128}));
-    // The camera slid 128 px down and not at all across: in area 2's pixels it is 48 px left of the
+    // The camera slid 128 px down and held its place across: in area 2's pixels it is 48 px left of the
     // area's edge, which sits 48 px in from the left of the screen. Beside it is layout 1's area 1,
     // joined to area 2's west wall, so that is on screen too.
     EXPECT_EQ(camera.position(), (Vec2i{-48, 0}));
@@ -844,7 +844,7 @@ TEST(Fade, DoesNotStartAgainUntilTheBoxLeavesTheSpotAndComesBack) {
         (void)camera.follow(world, box(43, 32));
     }
     EXPECT_EQ(camera.area(), 3);
-    // Standing on area 3's stairs, where the fade left the box, starts nothing.
+    // Standing on area 3's stairs, where the fade left the box, leaves the camera as it is.
     (void)camera.follow(world, box(43, 32));
     (void)camera.follow(world, box(44, 32));
     EXPECT_FALSE(camera.transitioning());
@@ -936,7 +936,7 @@ TEST(Seamless, TheNextAreaIsShownWhenTheViewReachesItAndNotBefore) {
 
 // Area 0 is one view wide, so on its own the camera would hold x at 0; joined to area 1 along its east
 // wall, the law's rectangle reaches across the seam and the camera follows the box toward it. Area 1
-// reaches 16 px lower, but the seam runs down, not across: area 0's rows are the law's rows.
+// reaches 16 px lower, and the seam runs down the wall: area 0's rows are the law's rows.
 TEST(Seamless, TheLawsBoundsReachStraightAcrossIntoTheNextAreaAndNoFurther) {
     const Maps maps;
     const WorldKit::World world = worldOver(maps);
@@ -965,7 +965,7 @@ TEST(Seamless, CrossingTheWallSwitchesAreasAtOnceWithNothingMovingOnScreen) {
     EXPECT_EQ(camera.layout(), 1);
     EXPECT_EQ(camera.area(), 1);
     EXPECT_EQ(camera.position(), (Vec2i{80 - 160, 0 - 16}));
-    // Each area's layer has the scroll the camera at (80, 0) gives it: nothing jumps on screen.
+    // Each area's layer has the scroll the camera at (80, 0) gives it: the screen holds still.
     std::vector<WorldKit::Shown> shown = camera.shown(world);
     ASSERT_EQ(shown.size(), 2u);
     EXPECT_EQ(shown[0].area, 1);
@@ -988,7 +988,7 @@ TEST(Seamless, CrossingTheWallSwitchesAreasAtOnceWithNothingMovingOnScreen) {
 
 // After the switch the camera is 16 px above area 1's own rows, where area 0 had it. Area 1 is one
 // view tall, so there is one place for its rows; the camera comes to it only as the box walks down,
-// with the box's own steps, and not at all while the box stands or walks up.
+// with the box's own steps, and holds while the box stands or walks up.
 TEST(Seamless, TheCameraMovesOnlyWithTheBoxAfterTheSwitch) {
     const Maps maps;
     const WorldKit::World world = worldOver(maps);
@@ -1000,7 +1000,7 @@ TEST(Seamless, TheCameraMovesOnlyWithTheBoxAfterTheSwitch) {
         (void)camera.follow(world, box(-5, 44));   // standing still
         EXPECT_EQ(camera.position(), (Vec2i{-80, -16})) << tick;
     }
-    (void)camera.follow(world, box(-5, 43));       // up: not toward the law's place
+    (void)camera.follow(world, box(-5, 43));       // up: away from the law's place, so it holds
     EXPECT_EQ(camera.position(), (Vec2i{-80, -16}));
     (void)camera.follow(world, box(-4, 43));       // right: the camera follows, centered, as ever
     EXPECT_EQ(camera.position(), (Vec2i{-79, -16}));
@@ -1030,9 +1030,10 @@ TEST(Seamless, TheFittedViewReturnsAsTheBoxWalksTowardIt) {
     }
     EXPECT_EQ(camera.area(), 0);
     EXPECT_EQ(camera.position(), (Vec2i{79, 16}));   // area 0's pixels: 16 px below its own rows
-    (void)camera.follow(world, box(153, 116));       // on west: the camera follows, centered, and never comes up on its own
+    (void)camera.follow(world, box(153, 116));       // on west: the camera follows, centered, and stays low until the box walks up
     EXPECT_EQ(camera.position(), (Vec2i{78, 16}));
-    for (int tick = 1; tick <= 20; ++tick) {         // up: a step a tick until it is on area 0's rows, and no further
+    for (int tick = 1; tick <= 20; ++tick) {         // up: a step a tick until it is on area 0's rows, and there it stops
+
         (void)camera.follow(world, box(153, 116 - tick));
         EXPECT_EQ(camera.position(), (Vec2i{78, std::max(0, 16 - tick)})) << tick;
     }
@@ -1114,9 +1115,10 @@ TEST(SeamDepth, LimitsHowManySeamsAwayAnAreaIsShown) {
     }
 }
 
-// The law's rectangle reaches one seam whatever the depth: from area 2 it takes in area 1 alongside, and
-// not area 0 below area 1, so area 2's rows stay shorter than the view and the camera holds still up and
-// down.
+// The law's rectangle reaches one seam whatever the depth: from area 2 it takes in area 1 alongside and
+// stops short of area 0 below area 1, so area 2's rows stay shorter than the view and the camera holds
+// still up and down.
+
 TEST(SeamDepth, TheLawsBoundsStayOneSeamDeep) {
     const Chain maps;
     const WorldKit::World world = chainOver(maps);

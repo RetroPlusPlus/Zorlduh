@@ -406,7 +406,7 @@ ActorKit::Actor Hen(const Art& art, retropp::PaletteId colors, retropp::Dir flee
 
 // ── What is drawn under the actors' feet ─────────────────────────────────────────────────────────
 
-// One ripple as the shader takes it: where the foot came down, how far the front has travelled, and how
+// One ripple as the shader takes it: where the foot came down, how far the front has traveled, and how
 // strong the ripple still is.
 retropp::Vec4 RippleSlot(const Rippling& ripple) {
     const float age = static_cast<float>(ripple.age);

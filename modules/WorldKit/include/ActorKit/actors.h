@@ -363,8 +363,8 @@ public:
     // The actor's script processor, for a readout and for tests.
     [[nodiscard]] const ScriptKit::ScriptProcessor& processor(Id id) const { return require(id).processor; }
 
-    // Every member that takes an id, except has and remove, throws std::out_of_range naming the id unless
-    // a live actor has it.
+    // Every member that takes an id but has and remove throws std::out_of_range, "ActorKit::Actors: no
+    // live actor has id N", for any id but a live actor's.
 
 private:
     friend struct detail::ActorsAccess;

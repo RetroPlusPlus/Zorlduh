@@ -4,7 +4,8 @@
 //
 //     ActorKit::Actor dog{.ownValues = {{Awake, false}}, .scripts = {&wake}};   // each dog its own Awake
 //
-//     // In a script: ActorKit::X, ActorKit::Touched, ActorKit::PlayerX … read like any value.
+//     // In a script, ActorKit::X, ActorKit::Touched and the other four read like any value.
+
 //
 // A value listed in an actor's `ownValues` is that actor's own: every actor spawned from the value
 // holds an instance of it, starting at the worth listed, and its scripts read and set that instance. Any

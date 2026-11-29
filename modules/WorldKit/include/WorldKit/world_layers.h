@@ -2,13 +2,13 @@
 // the current area at its actor slots, and the fade over everything.
 //
 //     frame.layers = WorldKit::WorldLayers(state.camera, world);
-//     frame.layers.push_back(WorldKit::Actors(state.camera, world, "actors", {Player(...), Enemies(...)}));
+//     frame.layers.push_back(WorldKit::Actors(state.camera, world, "actors", {Player(state, config)}));
 //     frame.regions = WorldKit::Fade(state.camera, world);
 //
 // Each map layer is keyed "area:<layout>:<area>:<layer>", assembled from its map through its art,
-// placed by the camera's scroll for that area, and confined to the layout's view: outside that
-// rectangle of the screen — a HUD strip, a border, a panel — the world draws nothing, whatever the
-// camera looks at. Beside the current area's layers are those of each area reached through seams that
+// placed by the camera's scroll for that area, and confined to the layout's view: the world is drawn
+// inside that rectangle of the screen alone, whatever the camera looks at, and a HUD strip, a border or a
+// panel around it is the game's. Beside the current area's layers are those of each area reached through seams that
 // is in view, as many seams away as the layout's `seamDepth` allows, and during a scroll those of the
 // area scrolling in. An area alone on screen is drawn at the depths the world declares for it; with
 // more areas on screen, every layer is drawn at its declared depth spread among them (detail::spread,
@@ -16,8 +16,8 @@
 // A sprite layer from Actors sits at the depth of the current area's slot of that name, spread the
 // same way, so it is drawn over the map layers below that slot and under those above it, and is
 // confined to the same view. The fade is one frame-wide color fill, returned only while a fade runs.
-// Everything placed above the world — effects, a HUD — takes a depth above TopZ. This is the only
-// WorldKit header that builds draw types.
+// Everything placed above the world — effects, a HUD — takes a depth above TopZ. This header and scene.h
+// are the WorldKit headers that build draw types.
 #pragma once
 
 #include <algorithm>
@@ -49,8 +49,8 @@ namespace WorldKit {
     return "area:" + std::to_string(layout) + ":" + std::to_string(area) + ":" + std::string{layer};
 }
 
-// The key of the sprite layer Actors draws at the actor slot named `slot`. It names no area, so the
-// layer keeps its key as the camera goes from area to area.
+// The key of the sprite layer Actors draws at the actor slot named `slot`: "actors:<slot>". It holds the
+// slot's name alone, so the layer keeps its key as the camera goes from area to area.
 [[nodiscard]] inline std::string ActorsKey(std::string_view slot) {
     return "actors:" + std::string{slot};
 }
@@ -82,7 +82,7 @@ namespace WorldKit {
     return static_cast<std::int32_t>(top);
 }
 
-// The regions that keep a layer inside `view`: everything outside it goes see-through.
+// The regions that keep a layer inside `view`: the layer is drawn inside it and see-through outside it.
 [[nodiscard]] inline LayerKit::Regions ViewStencil(const CameraKit::View& view) {
     return retropp::stencil(retropp::ShapePoints::rectangle({static_cast<float>(view.origin.x),
                                                              static_cast<float>(view.origin.y)},
@@ -91,14 +91,15 @@ namespace WorldKit {
                             retropp::StencilMode::TransparentOutside);
 }
 
-// A tile layer for every layer with a map of every area the camera shows, through LayerKit::TileLayer,
-// a reserved layer being the game's own to build, so each
-// layer's cells are kept under its key until the next frame; each confined to the current layout's
-// view. An area alone on screen draws each layer at its declared depth; with more areas on screen,
-// each layer is drawn at its declared depth spread among them (detail::spread), each at a depth of its
-// own. The layers come area by area in the order the camera shows them, each area's in the order
-// it lists them; the engine draws them by depth. Throws std::out_of_range when a map holds a value its
-// layer's art has no entry for.
+// A tile layer, through LayerKit::TileLayer, for every map layer of every area the camera shows, so
+// each layer's cells are kept under its key until the next frame; each confined to the current layout's
+// view. A reserved layer is skipped: the game builds that one itself. An area alone on screen draws each
+// layer at its declared depth; with more areas on screen, each layer is drawn at its declared depth
+// spread among them (detail::spread), each at a depth of its own. The layers come area by area in the
+// order the camera shows them, each area's in the order it lists them; the engine draws them by depth.
+// Every map layer is assembled from its map on every call. Throws std::out_of_range when a map holds a
+// value missing from its layer's art, and std::invalid_argument when a layer's art lists an id twice
+// (retropp::assembleTilemap's two throws).
 [[nodiscard]] inline LayerKit::Layers WorldLayers(const Camera& camera, const World& world) {
     LayerKit::Layers layers;
     const CameraKit::View& view = world.layouts[static_cast<std::size_t>(camera.layout())].view;
@@ -125,7 +126,7 @@ namespace WorldKit {
 // sprite placed in the current area's pixels lands on its map, and confined to the current layout's
 // view. The regions in `options` are kept and the view's stencil added after them; the scroll is the
 // camera's, whatever `options` holds; every other option passes onto the layer. Throws
-// std::out_of_range when the current area has no slot by that name.
+// std::out_of_range when `slot` is missing from the current area's slots.
 [[nodiscard]] inline retropp::DrawLayer Actors(const Camera& camera, const World& world, std::string_view slot,
                                                std::initializer_list<LayerKit::Sprites> children,
                                                LayerKit::LayerOptions options = {}) {
@@ -139,7 +140,8 @@ namespace WorldKit {
 }
 
 // The fade over the whole screen, keyed "world:fade": a color fill in the current layout's fade color
-// at the camera's fade opacity, over the active viewport. Nothing while no fade runs.
+// at the camera's fade opacity, over the active viewport. Empty outside a fade.
+
 [[nodiscard]] inline LayerKit::Regions Fade(const Camera& camera, const World& world) {
     const float opacity = camera.fade(world);
     if (opacity <= 0.0f) {

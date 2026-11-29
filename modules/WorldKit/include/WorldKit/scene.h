@@ -14,7 +14,7 @@
 //     });
 //
 // `world` is a validated World whose areas, layouts and world list their actors (area.h); `config` is the
-// game's ActorKit::Config with its `world` left out. Every actor the scene holds is an ordinary ActorKit
+// game's ActorKit::Config, whose `world` the scene sets. Every actor the scene holds is an ordinary ActorKit
 // actor in one ActorKit::Actors set, reached through actors(); the camera is reached through camera().
 // Each actor also has the scene's own settings, reached through actor(): how far it may roam, what it does
 // at the edge of that, and when it is awake. A Scene is a plain value: a copy runs on by itself from where
@@ -92,7 +92,7 @@ class Scene;
 //
 //     scene.actor("hound").reach(WorldKit::Reach::World);           // the hound goes anywhere from now
 //     scene.actor(bat).awakeWhen(WorldKit::AwakeWhen::OnScreen);     // the bat flies while it is on screen
-//     if (scene.actor(bat).frozen()) { … }
+//     const bool batAsleep = scene.actor(bat).frozen();
 //
 // Every member but id throws std::out_of_range, naming the id, once its actor is removed.
 class SceneActor {
@@ -235,8 +235,8 @@ public:
     //   4. Each actor is woken or frozen: awake when it is in the world, its freeze() lifted, and its rule
     //      holding for the areas the camera shows now.
     //   5. Each awake actor's box is noted.
-    //   6. ActorKit::tick for every actor, against the camera — on a tick a scroll or a fade is running as
-    //      it begins, left out, so the whole world holds still: every actor's scripts, waits, triggers
+    //   6. ActorKit::tick for every actor, against the camera — skipped on a tick a scroll or a fade is
+    //      running as it begins, so the whole world holds still: every actor's scripts, waits, triggers
     //      and walking wait for the transition to end, and step 8 waits with them.
     //   7. The camera follows the followed actor's box, and the actor goes where the camera says: carried
     //      through an opening while a scroll runs, into the next area's pixels at a seam or at the scroll's
@@ -253,7 +253,7 @@ public:
     // appears at once where it lands. Through a seam or a scroll it keeps its own key: layers() draws it in
     // the current area's pixels, where its position runs on unbroken, and it eases with everything else.
     //
-    // A game holding the whole world still — under a menu or a message — leaves tick out for those ticks.
+    // A game holding the whole world still — under a menu or a message — skips tick for those ticks.
     // Throws whatever ActorKit::tick throws.
     template <class State, class Input>
     Step tick(const Input& input, State& state) {

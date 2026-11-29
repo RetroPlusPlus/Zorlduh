@@ -1,20 +1,27 @@
 // Where in the world the screen is: which layout and area, where the camera looks in it, and the
-// scroll or fade to the next area when something goes out through an opening — or, through a
-// seamless join, the switch to the next area with nothing in between.
+// scroll or fade to the next area when the thing it follows goes out through an opening — or, across a
+// seamless join, the switch to the next area on the tick the thing crosses.
 //
-//     WorldKit::Camera camera{Layout::Overworld, Area::Meadow};
-//     camera.place(world, playerBox);                                    // at the start
+//     WorldKit::Camera camera{Keep::Layout, Keep::Court};
+//     camera.place(world, heroBox);                                        // at the start
 //
-//     if (!camera.transitioning()) { /* move the player against camera.solids(world) */ }
-//     const WorldKit::Step step = camera.follow(world, playerBox);        // each tick
-//     player.place(player.position() + step.move);
-//     if (step.entered) { /* the player is now in area step.entered->area of layout step.entered->layout */ }
+//     // each tick
+//     if (!camera.transitioning()) {
+//         // move the hero against camera.solids(world)
+//     }
+//     const WorldKit::Step step = camera.follow(world, heroBox);
+//     heroAt.x += step.move.x;
+//     heroAt.y += step.move.y;
+//     if (step.entered) {
+//         // the hero is now in area step.entered->area of layout step.entered->layout
+//     }
 //
 // A game keeps one Camera in its state. Each tick it hands the camera the box of the thing the screen
-// follows, and applies the move the camera hands back: nothing while the thing walks on its own, the
+// follows, and applies the move the camera hands back: {0, 0} while the thing walks on its own, the
 // carry into the next area during a scroll, the jump to the entrance at the middle of a fade, and at the
 // end of either — or at once, across a seamless join — the change into the next area's pixels. The
-// camera holds a CameraKit::Camera and places it by the layout's camera law; the game never touches it.
+// camera holds a CameraKit::Camera and places it by the layout's camera law; a game reads where it looks
+// through position(), scroll() and shown().
 #pragma once
 
 #include <algorithm>
@@ -36,8 +43,8 @@
 
 namespace WorldKit {
 
-// What one tick of following asks of the thing followed: how far to move it, and the place it has just
-// entered, on the tick the camera's area changes.
+// What one tick of following asks of the thing followed: how far to move it, and, on the tick the
+// camera's area changes, the place it enters.
 struct Step {
     retropp::Vec2i move{};
     std::optional<Place> entered{};
@@ -234,8 +241,8 @@ public:
     // seamless join it changes on the tick the followed box's center crosses the wall.
     [[nodiscard]] int area() const noexcept { return area_; }
 
-    // Whether a scroll or a fade is running. A game moves nothing of its own while one is. A seamless
-    // join runs nothing.
+    // Whether a scroll or a fade is running. A game holds its own movement still while one runs. A
+    // seamless join is a switch on one tick, and this stays false through it.
     [[nodiscard]] bool transitioning() const noexcept {
         return !std::holds_alternative<std::monostate>(transition_);
     }
@@ -245,8 +252,8 @@ public:
         return AreaSolids{.world = &world, .layout = layout_, .area = area_};
     }
 
-    // Looks at `box` at once, by the layout's camera law, with no transition: for placing the thing
-    // followed at the start or after a jump. A transition in progress is dropped.
+    // Looks at `box` at once, by the layout's camera law: for placing the thing followed at the start or
+    // after a jump. A transition in progress is dropped.
     void place(const World& world, retropp::IntRect box) {
         transition_ = std::monostate{};
         camera_.place(lawPlace(world, detail::center(box)));
@@ -254,23 +261,30 @@ public:
         inside_ = detail::spotHolding(world.layouts[static_cast<std::size_t>(layout_)], area_, detail::center(box));
     }
 
-    // One tick. While nothing is running, the camera follows `box` by the law on each axis along which
-    // the area — with whatever is joined to it seamlessly — is at least as big as the view: it moves
-    // only when the box moves, with the box's own step, toward where the law puts it and no further,
-    // and never against the box's motion. In an area on its own that is the law exactly; after a
-    // seamless join or a scroll it means the camera stays where it was and comes to the law's place
-    // only as the box walks that way. On an axis along which the area is smaller than the view, the
-    // camera holds still until the next transition. The box's center going out through an opening that leads somewhere
-    // starts that opening's transition: out through a wall's gap, or into a spot from outside it.
-    // While a scroll runs, the camera slides along the exit's axis — and only that axis, unless the
-    // layout's `scrollAligns` — until the next area's wall is at the edge of the view, and the box is
-    // carried the layout's `carry` pixels in; on the last tick the move also takes the box into the
-    // next area's pixels, and following goes on from where the camera is. While a fade runs, the
-    // screen darkens over the layout's `fadeTicks`, the box
-    // jumps to the entrance (just inside a wall's gap, or onto a spot) and the next area becomes
-    // current, and the screen lightens over the next layout's `fadeTicks`. Out through a seamless
-    // join, the next area becomes current on the same tick: the move is the change into its pixels,
-    // the camera makes the same change so nothing moves on screen, and nothing runs.
+    // One tick of following `box`, the box of the thing the screen follows, in the current area's
+    // pixels. Returns the move to apply to that thing.
+    //
+    //   Following   On each axis along which the area, reaching straight across its seams, is at least
+    //               as big as the view, the camera moves with the box's own step toward where the
+    //               layout's law puts it, and stops there; while the box stands still or steps away
+    //               from that place, the camera stays where it is. In an area alone that is the law
+    //               exactly; after a seam or a scroll the camera comes to the law's place as the box
+    //               walks that way. Along an axis where the area is smaller than the view, the camera
+    //               holds still until the next transition. A camera yet to be placed goes straight to the
+    //               law's place on its first call.
+    //   Going out   The box's center out through a wall's gap within its span, or into a spot from
+    //               outside it, starts the transition of that opening, the first in the area's list that
+    //               leads somewhere.
+    //   Scroll      The camera slides along the exit's axis over the layout's `scrollTicks` — and across
+    //               it as well with `scrollAligns` — until the next area's wall is at the edge of the
+    //               view, and the move carries the box the layout's `carry` pixels in. On the last tick
+    //               the move also takes the box into the next area's pixels, the area changes, and
+    //               following goes on from where the camera is.
+    //   Fade        The screen darkens over the layout's `fadeTicks`; then the move puts the box on the
+    //               entrance (one cell inside a wall's gap, or centered on a spot), the next area becomes
+    //               current, and the screen lightens over the next layout's `fadeTicks`.
+    //   Seamless    The next area becomes current on the same tick: the move is the change into its
+    //               pixels, and the camera makes the same change, so the screen stays still.
     [[nodiscard]] Step follow(const World& world, retropp::IntRect box) {
         if (auto* scroll = std::get_if<Scrolling>(&transition_)) {
             return scrolling(world, *scroll, box);
@@ -388,7 +402,8 @@ public:
         return result;
     }
 
-    // How dark the screen is, 0 to 1: 0 except during a fade.
+    // How dark the screen is during a fade, 0 to 1, toward the layout's `fadeColor`; 0 at every other
+    // time.
     [[nodiscard]] float fade(const World& world) const noexcept {
         const auto* fade = std::get_if<Fading>(&transition_);
         if (fade == nullptr) {
@@ -456,7 +471,7 @@ private:
     }
 
     // One axis of following: where the camera goes from `at` when the box has moved `step` and the
-    // law wants it at `want` — with the step, toward `want` and no further, or nowhere.
+    // law wants it at `want`: with the step, toward `want` and stopping there, or staying at `at`.
     [[nodiscard]] static int pushed(int at, int want, int step) noexcept {
         const int gap = want - at;
         if (step == 0 || gap == 0 || (gap > 0) != (step > 0)) {
@@ -480,8 +495,8 @@ private:
         }
 
         // The camera slides along the exit's axis until the next area's wall is at the edge of the
-        // view; across that axis it does not move, unless the layout's scrolls align and the next area
-        // is at least as big as the view there.
+        // view; across that axis it holds its place, or with the layout's `scrollAligns` moves into the
+        // next area when that area is at least as big as the view there.
         const Layout& here = world.layouts[static_cast<std::size_t>(layout_)];
         const retropp::IntRect next = attached(world, link.to, link.origin);
         const retropp::PixelSize view = here.view.size;
@@ -503,8 +518,8 @@ private:
         return Step{};
     }
 
-    // Makes `to` current, with the camera in its pixels: the same point on screen, `origin` away. The
-    // next tick of following starts afresh unless the caller says where the box is.
+    // Makes `to` current, with the camera in its pixels: the same point on screen, `origin` away.
+    // Following starts afresh on the next tick; a caller that knows where the box is sets `focus_` after.
     void rebase(Place to, retropp::Vec2i origin) noexcept {
         camera_.place({.x = camera_.position().x - origin.x, .y = camera_.position().y - origin.y});
         layout_ = to.layout;

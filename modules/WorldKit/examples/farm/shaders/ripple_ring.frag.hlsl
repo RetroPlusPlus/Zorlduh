@@ -1,4 +1,4 @@
-// The ActorKit example's pond ripples, run on the pond's sprite: up to four ripples at once, each a band of
+// The farm example's pond ripples, run on the pond's sprite: up to four ripples at once, each a band of
 // rings around a front that travels outward from where a foot came down, with calm water inside and outside
 // the band. All four are worked out in this one pass and added together, since a custom step reads the
 // sprite's own art and a second step would draw over the first. Where the rings meet, a crest pushes the

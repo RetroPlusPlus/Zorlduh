@@ -1,25 +1,30 @@
-# Getting started
+# The farm
 
-This page walks through a complete program that uses the module: a farmyard of three areas — a yard, a
-field and a pond — with a hero and the actors it meets.
+This page walks through the module's second program, a farmyard of three areas — a yard, a field and a
+pond — with a hero and the actors it meets. Where the [castle](getting-started.md) hands its camera to a
+scene, the farm wires ActorKit by hand: it keeps an `ActorKit::Actors` set and a `WorldKit::Camera` in its
+own state, calls `ActorKit::tick` and then the camera's `follow` and the set's `moveTo` itself, and draws
+each area's actors from `ActorKit::Sprites` on layers of its own. It also shows two slots in every area,
+values and commands of the game's own, a script made by a function, and a custom shader run on an actor's
+sprite.
 
 | Actor | Where | What it does |
 |---|---|---|
-| The hero | starts in the yard | walks by the arrow keys, WASD or a d-pad, and presses Interact with X or a pad's A button |
-| The bell | the yard | rings for a second when the hero presses Interact standing below it |
-| The dog | the yard, by its kennel | sleeps until the hero comes near, and from then on trots to the bell and back when it rings |
-| The gate | the yard's east fence | opens and shuts with Interact, and is solid while shut |
-| The puddle | the yard | splashes while the hero stands in it |
-| Four hens | the field | scatter when the camera comes into the field, then wander, and each lays three eggs |
-| The eggs | where the hens lay them | are picked up when the hero walks onto them |
-| The pond | south of the yard | ripples out from the hero's feet with every step the hero takes in it |
+| the hero | starts in the yard | walks by the arrow keys, WASD or a d-pad, and presses Interact with X or a pad's A button |
+| the bell | the yard | rings for a second when the hero presses Interact standing below it |
+| the dog | the yard, by its kennel | sleeps until the hero comes near, and from then on trots to the bell and back when it rings |
+| the gate | the yard's east fence | opens and shuts with Interact, and is solid while shut |
+| the puddle | the yard | splashes while the hero stands in it |
+| four hens | the field | scatter when the camera comes into the field, then wander, and each lays three eggs |
+| the eggs | where the hens lay them | are picked up when the hero walks onto them |
+| the pond | south of the yard | ripples out from the hero's feet with every step the hero takes in it |
 
-The source is [`examples/farm/farm.cpp`](../../examples/farm/farm.cpp), with the farm's names in
-[`examples/farm/farm.h`](../../examples/farm/farm.h), its scripts in
-[`examples/farm/scripts/`](../../examples/farm/scripts/), the pond's shader in
-[`examples/farm/shaders/`](../../examples/farm/shaders/) and its art in
-[`examples/farm/assets/`](../../examples/farm/assets/). The code on this page is taken from those
-files.
+The source is [`examples/farm/farm.cpp`](../examples/farm/farm.cpp), with the farm's names in
+[`examples/farm/farm.h`](../examples/farm/farm.h), its scripts in
+[`examples/farm/scripts/`](../examples/farm/scripts/), the pond's shader in
+[`examples/farm/shaders/`](../examples/farm/shaders/) and its art in
+[`examples/farm/assets/`](../examples/farm/assets/). It builds as the `WorldKit-example-farm` target, and
+the code on this page is taken from those files.
 
 ## Contents
 
@@ -36,15 +41,13 @@ files.
 - [11. The tick](#11-the-tick)
 - [12. Drawing](#12-drawing)
 - [13. The pond's ripples](#13-the-ponds-ripples)
-- [14. Next](#14-next)
+- [14. Where to go next](#14-where-to-go-next)
 
 ## 1. Build it
 
-ActorKit is the target `ActorKit::ActorKit` of the WorldKit module. It needs the engine as the CMake
-target `retropp::engine`, and the modules WorldKit is built on: LayerKit, CameraKit and ScriptKit. The
-example also links TopDownMovement, whose walkers move its actors. The engine's
-`docs/guide/build-and-consume.md` covers building the engine. Add ScriptKit and TopDownMovement before
-WorldKit, and turn the examples on:
+The program needs the engine as the CMake target `retropp::engine`, LayerKit, CameraKit and ScriptKit, so
+that WorldKit defines `ActorKit::ActorKit`, and TopDownMovement, whose walkers move its actors. Add
+ScriptKit and TopDownMovement before WorldKit, and turn the examples on:
 
 ```cmake
 add_subdirectory(engine)
@@ -61,17 +64,17 @@ cmake -S . -B build
 cmake --build build --target WorldKit-example-farm
 ```
 
-The executable is written to `build/modules/WorldKit/`. Close the window to quit.
-
-WorldKit's `CMakeLists.txt` calls the engine's `retropp_autocompile_shaders` for the example, which
-compiles the pond's shader into the executable ([13. The pond's ripples](#13-the-ponds-ripples)).
+The executable lands in the build tree under `modules/WorldKit/`. WorldKit's `CMakeLists.txt` calls the
+engine's `retropp_autocompile_shaders` for the target, which compiles the pond's shader into the
+executable ([13. The pond's ripples](#13-the-ponds-ripples)). The engine's `docs/guide/build-and-consume.md`
+covers building the engine.
 
 ## 2. Run it
 
 The window shows a fenced yard: a kennel in the top-left corner with a dog asleep beside it, a bell at
 the top, a puddle at the bottom-left, a gate in the east fence, a gap in the south fence, and the hero.
 
-| Do this | Result |
+| Do this | What you see |
 |---|---|
 | Hold a direction | The hero walks, and stops at the fence, the kennel, the bell, the dog and the shut gate. |
 | Stand below the bell, face it and press X | The bell swings for a second. |
@@ -82,10 +85,12 @@ the top, a puddle at the bottom-left, a gate in the east fence, a gap in the sou
 | Face the gate and press X | The gate opens. Press X again and it shuts. |
 | Walk through the open gate | The screen scrolls to the field. Four hens run for half a second, each its own way, then start to wander. |
 | Wait in the field | Every four seconds each hen lays an egg, until it has laid three. |
-| Walk onto an egg | The egg is removed, and an egg is added to the row along the top of the screen. |
+| Walk onto an egg | The egg is gone, and an egg is added to the row along the top of the screen. |
 | Leave the field and come back later | The hens have gone on wandering and laying while the camera was away. |
 | Walk through the gap in the yard's south fence | The screen scrolls down to the pond. |
 | Walk through the pond | Each step sends a ring of ripples out from the hero's feet. The rings of several steps spread over each other and fade. |
+
+Close the window to quit.
 
 ## 3. The art
 
@@ -93,16 +98,15 @@ the top, a puddle at the bottom-left, a gate in the east fence, a gap in the sou
 
 | File | Size | Contents |
 |---|---|---|
-| `tiles.png` | 24×8 | three 8×8 cells: grass, fence, kennel |
-| `sprites.png` | 128×64 | 16×16 frames, eight to a row. A row each of walking frames for the hero, the dog and the hen: two facing down, two up, two left, two right. The last row holds the sleeping dog, the bell still and swinging, the gate shut and open, the puddle still and splashing, and the egg. |
-| `pond.png` | 128×128 | one slot: the pond, 128×80, in its middle rows, with glints and dark specks on the water |
-| `palettes/*.png` | 4×1 each | the colors of the grass, the field, the fence, the kennel, the hero, the dog, the bell, the gate, the puddle, the egg, and four hens |
+| `tiles.png` | 24 × 8 | three 8 × 8 cells: grass, fence, kennel |
+| `sprites.png` | 128 × 64 | 16 × 16 frames, eight to a row. A row each of walking frames for the hero, the dog and the hen: two facing down, two up, two left, two right. The last row holds the sleeping dog, the bell still and swinging, the gate shut and open, the puddle still and splashing, and the egg. |
+| `pond.png` | 128 × 128 | one slot: the pond, 128 × 80, in its middle rows, with glints and dark specks on the water |
+| `palettes/*.png` | 4 × 1 each | the colors of the grass, the field, the fence, the kennel, the hero, the dog, the bell, the gate, the puddle, the egg, and four hens |
 
-The sheets are indexed PNGs: each pixel is a palette index, and a palette image supplies the colors.
-The four hens share the hen's frames and differ in palette. The pond is drawn through the puddle's
-palette.
+The sheets are indexed PNGs: each pixel is a palette index, and a palette image supplies the colors. The
+four hens share the hen's frames through four palettes, and the pond is drawn through the puddle's.
 
-The program reads the files from the directory named by `WORLDKIT_FARM_ASSETS`, which WorldKit's
+The program reads the files from the directory `WORLDKIT_FARM_ASSETS` names, which WorldKit's
 `CMakeLists.txt` defines, and loads them with the engine's `loadAtlasFromMemory`:
 
 ```cpp
@@ -137,8 +141,8 @@ covers palettes.
 
 ## 4. The world
 
-The world is WorldKit's: one layout of three areas, each with a ground layer, a collision map, two actor
-slots and its openings.
+The world is one layout of three areas, each with a ground layer, a collision map, two actor slots and
+its openings.
 
 ```cpp
 struct Maps {
@@ -166,20 +170,20 @@ WorldKit::Area{.name = "yard",
 
 | Area | Map | Openings |
 |---|---|---|
-| the yard | 20×16 cells of 8 pixels: one screen | a gate in the east fence to the field, a gap in the south fence to the pond |
-| the field | 40×24: larger than the screen | a gate in the west fence back to the yard |
-| the pond | 20×16: one screen | a gap in the north fence back to the yard |
+| the yard | 20 × 16 cells of 8 pixels: one screen | a gate in the east fence to the field, a gap in the south fence to the pond |
+| the field | 40 × 24: larger than the screen | a gate in the west fence back to the yard |
+| the pond | 20 × 16: one screen | a gap in the north fence back to the yard |
 
-The layout is named `"farm"` and its areas `"yard"`, `"field"` and `"pond"`; every message WorldKit
-throws about the world names them.
-
-Every area has the actor slots `"underfoot"` at depth 5 and `"actors"` at depth 10, over the ground at
-depth 0. The slot names are what the actors put in `slot`, and the depths are where each slot's sprites
-are drawn. WorldKit's `docs/getting-started.md` covers building a world.
+The layout is named `"farm"`, its areas `"yard"`, `"field"` and `"pond"`, and its `scrollAligns` is on,
+so the scroll into the field also lines the view up within the field. Every area has the actor slots
+`"underfoot"` at depth 5 and `"actors"` at depth 10, over the ground at depth 0: the slot names are what
+the actors put in `slot`, and the depths are where each slot's sprites are drawn. Every actor is spawned
+by hand ([10. Spawning](#10-spawning)), so the world's `actors` lists stay empty.
+[getting-started.md](getting-started.md#4-the-world-with-who-lives-where) covers writing a world.
 
 ## 5. The farm's names
 
-`farm.h` declares what the scripts are written in. Every script file includes it.
+`farm.h` declares what the scripts are written in, and every script file includes it.
 
 ```cpp
 // The farm's values: one instance each, kept in its state and bound there.
@@ -256,11 +260,11 @@ inline const ScriptKit::Script ring{
 };
 ```
 
-`from` limits it to an actor standing below the bell. The bell's look reads `BellRung`, so the bell
-swings for the second the value is true.
+`from` keeps it to an actor standing below the bell. The bell's look reads `BellRung`, so the bell swings
+for the second the value is true.
 
-The dog's `answer` starts when `BellRung` becomes true, and only for a dog that is awake. It steers the
-dog's walker through the dog's own `Heading`, and reads where the dog is from `ActorKit::X`:
+The dog's `answer` starts when `BellRung` becomes true, for a dog that is awake. It steers the dog's
+walker through the dog's own `Heading`, and reads where the dog is from `ActorKit::X`:
 
 ```cpp
 inline const ScriptKit::Script answer{
@@ -277,10 +281,10 @@ inline const ScriptKit::Script answer{
 };
 ```
 
-The bell and the dog share only the value: the bell's script sets `BellRung` and the dog's script
-starts on it.
+The bell and the dog share the value alone: the bell's script sets `BellRung`, and the dog's script starts
+on it.
 
-The puddle's script is a function, so that any actor can use it with values of its own:
+The puddle's script is a function, so any actor can list it with values of its own:
 
 ```cpp
 inline ScriptKit::Script pressWhile(ScriptKit::Value<bool> pressed, ScriptKit::Value<bool> held) {
@@ -306,7 +310,7 @@ inline const ScriptKit::Script pickUp{
 };
 ```
 
-The count is a command so that every egg picked up on one tick is counted
+The count is a command, so every egg picked up on one tick is counted
 ([scripts.md](scripts.md#count-with-a-command)).
 
 The pond's script runs for as long as the hero is in the water:
@@ -333,10 +337,10 @@ inline const ScriptKit::Script splash{
 
 | Part | What it does |
 |---|---|
-| `loopWhile(ActorKit::Touched, …)` | Keeps going while the hero overlaps the pond, and ends when the hero steps out. The next step in starts it again. |
-| `wait(kStepTicks)` | Looks once every 8 ticks: one frame of the hero's walk. |
-| `when(… != SteppedX …)` | Ripples only when the hero has moved since the last ripple, so a hero standing still makes one. |
-| `ActorKit::PlayerX + kFeetX - ActorKit::X` | The middle of the hero's feet, less the pond's own position: a point in the pond's art pixels. |
+| `loopWhile(ActorKit::Touched, …)` | keeps going while the hero overlaps the pond, and ends when the hero steps out; the next step in starts it again |
+| `wait(kStepTicks)` | looks once every 8 ticks: one frame of the hero's walk |
+| `when(… != SteppedX …)` | ripples when the hero has moved since the last ripple, so a hero standing still makes one |
+| `ActorKit::PlayerX + kFeetX - ActorKit::X` | the middle of the hero's feet, less the pond's own position: a point in the pond's art pixels |
 
 The hero is the player ([10. Spawning](#10-spawning)), so `PlayerX` and `PlayerY` are its position. The
 script asks for the `Ripple` command, and the program's handler and shader draw the ripple
@@ -361,11 +365,11 @@ Input readInput(const retropp::InputState& in) {
 }
 ```
 
-`move` drives the hero's walker and `interact` drives the hero's Interact action. `interact` is true on
-the tick the button goes down, so one press performs the action once.
+`move` drives the hero's walker and `interact` the hero's Interact action. `interact` is true on the tick
+the button goes down, so one press performs the action once.
 
-The state holds the actors, the camera, what the farm's values and commands are bound to, and the
-ripples running on the pond:
+The state holds the actors, the camera, what the farm's values and commands are bound to, and the ripples
+running on the pond:
 
 ```cpp
 // A ripple running over one actor's sprite: from `center`, in the sprite's art pixels, for kRippleTicks.
@@ -384,6 +388,9 @@ struct State {
     std::vector<Rippling> ripples;
 };
 ```
+
+The set and the camera are the program's own, side by side in its state. A game that runs its world as a
+scene keeps a `WorldKit::Scene` there in their place ([scene.md](scene.md)).
 
 ## 8. The actors
 
@@ -406,7 +413,7 @@ ActorKit::Actor Hero(const Art& art) {
 |---|---|---|
 | `slot` | `"actors"` | drawn at the `"actors"` slot |
 | `solid` | `true` | other walkers stop at the hero |
-| `mover` | an `InputWalker`, driven by `Input::move` | the pad steers it. `Walk(…)` builds its `WalkerConfig`: the hero's row of the sheet, its palette, and a 10×6 collision box at its feet. |
+| `mover` | an `InputWalker`, driven by `Input::move` | the pad steers it. `Walk(…)` builds its `WalkerConfig`: the hero's row of the sheet, its palette, and a 10 × 6 collision box at its feet. |
 | `actions` | Interact, driven by `Input::interact` | pressing X performs Interact on the actor the hero faces |
 | `setsOff` | `Touch` and `Near` | the hero's body sets off the touch scripts of the puddle, the eggs and the pond, and the dog's near script |
 
@@ -423,7 +430,7 @@ ActorKit::Actor Gate(const Art& art) {
 }
 ```
 
-The dog owns two values, shows its sleeping look until it is awake, and is moved by a `Walker` that its
+The dog owns two values, shows its sleeping look until it is awake, and is moved by a `Walker` its
 `Heading` drives:
 
 ```cpp
@@ -438,7 +445,7 @@ ActorKit::Actor Dog(const Art& art) {
 }
 ```
 
-While `Awake` is false the look applies. Once it is true, the dog shows its walker's frame.
+While `Awake` is false the look applies; once it is true, the dog shows its walker's frame.
 
 A hen is a function of its colors and the way it flees, so the four hens are four calls:
 
@@ -465,12 +472,9 @@ ActorKit::Actor PondActor(const Art& art) {
 }
 ```
 
-The water is the middle 80 rows of the pond's 128-pixel art, so the box starts 32 pixels down.
-
-The bell, the puddle and the egg are objects like the gate. The puddle's and the pond's `slot` is
-`"underfoot"`, which is how they are drawn under the hero.
-
-[actors.md](actors.md#actor) covers every field.
+The water is the middle 80 rows of the pond's 128-pixel art, so the box starts 32 pixels down. The bell,
+the puddle and the egg are objects like the gate. The puddle's and the pond's `slot` is `"underfoot"`,
+which is how they are drawn under the hero. [actors.md](actors.md#actor) covers every field.
 
 ## 9. The config
 
@@ -506,9 +510,7 @@ const ActorKit::Config config{
 | `handlers` | `Collect` and `Ripple` | what the program does when an egg's script asks to be counted, and when the pond's script asks for a ripple |
 
 The `Ripple` handler is handed the asking actor's id, the pond's, and records a new ripple on it at the
-point the script worked out.
-
-The config is built once and handed to every `tick` and `Sprites` call.
+point the script worked out. The config is built once and handed to every `tick` and `Sprites` call.
 
 ## 10. Spawning
 
@@ -524,16 +526,27 @@ state.actors.spawn(Puddle(art), {Layout::Farm, Area::Yard}, {32, 96});
 state.actors.spawn(PondActor(art), {Layout::Farm, Area::Pond}, {16, 4});
 ```
 
-`spawn` takes the actor value, the place and the position of the actor's top-left in that area's
-pixels, and returns the actor's id. The program keeps the hero's id.
+`spawn` takes the actor value, the place and the position of the actor's top-left in that area's pixels,
+and returns the actor's id. The program keeps the hero's id.
 
-- `state.actors.player(hero)` records the hero as the player: the one actor that walks out through the
-  gate and the gap, and the one every script reads through `PlayerX` and `PlayerY`.
-- `state.camera.place(…)` is WorldKit's. It puts the camera on the hero's box before the first tick.
+- **`state.actors.player(hero)`** records the hero as the player: the one actor that walks out through
+  the gate and the gap, and the one every script reads through `PlayerX` and `PlayerY`.
+- **`state.camera.place(…)`** is WorldKit's: it puts the camera on the hero's box before the first tick.
 
-The four hens are spawned into the field from the one function, each with its colors, the way it
-flees and its position. They are live from the start. Their scripts start on `Enter`, when the camera
-comes into the field.
+The four hens are spawned into the field from the one function, each with its colors, the way it flees
+and its position:
+
+```cpp
+for (const HenAt& hen : std::array<HenAt, 4>{{{art.henBrown, retropp::Dir::Left, {80, 56}},
+                                              {art.henWhite, retropp::Dir::Up, {136, 112}},
+                                              {art.henBlack, retropp::Dir::Right, {216, 80}},
+                                              {art.henGold, retropp::Dir::Down, {176, 88}}}}) {
+    state.actors.spawn(Hen(art, hen.colors, hen.flees), {Layout::Farm, Area::Field}, hen.at);
+}
+```
+
+`HenAt` is a struct of the program's own: a palette, a direction and a position. The hens are live from
+the start and their scripts start on `Enter`, when the camera comes into the field.
 
 ## 11. The tick
 
@@ -556,21 +569,17 @@ loop.simTick([&](const retropp::InputState& in) {
 });
 ```
 
-**`AdvanceRipples`** ages every running ripple by a tick and drops the ones that have run their course
-([13. The pond's ripples](#13-the-ponds-ripples)).
+| Line | What it does |
+|---|---|
+| `AdvanceRipples` | ages every running ripple by a tick and drops the ones that have run their course ([13. The pond's ripples](#13-the-ponds-ripples)) |
+| `ActorKit::tick` | runs every actor: writes what the scripts asked for on the tick before, walks the hero by the pad and the dog and the hens by their `Heading`s, performs the hero's Interact, detects the triggers and steps the scripts ([concepts.md](concepts.md#a-tick-of-actors)) |
+| `camera.follow` | follows the hero's box, and returns how far to carry the hero and, on the tick the camera changes area, the place it entered ([concepts.md](concepts.md#a-tick-of-following)) |
+| `moveTo` | applies both: while the screen scrolls through an opening, `ActorKit::tick` holds every walker still and this line carries the hero across |
+| `fresh` | on the tick the hero lands in the next area, its position jumps to that area's pixels and its sprite to that area's layer, so the program reports it fresh and the engine shows it in place ([drawing.md](drawing.md#fresh-keys)) |
 
-**`ActorKit::tick`** runs every actor: it writes what the scripts asked for on the tick before, walks
-the hero by the pad and the dog and the hens by their `Heading`s, performs the hero's Interact,
-detects the triggers and steps the scripts ([concepts.md](concepts.md#a-tick)).
-
-**The camera lines** are the program's own WorldKit code. `camera.follow` follows the hero's box and
-returns how far to carry the hero and, on the tick the camera changes area, the place it entered.
-`moveTo` applies both. While the screen scrolls through an opening, `ActorKit::tick` holds every walker
-still and these lines carry the hero across.
-
-**`fresh`** is for the tick the hero lands in the next area. Its position jumps to that area's pixels
-and its sprite moves to that area's layer, so the program reports it fresh and the engine shows it in
-place ([drawing.md](drawing.md#fresh-keys)).
+These camera lines are what a [scene](scene.md#what-the-scene-does-in-a-tick) does in its own `tick` for
+the actor it follows. While a scroll runs here, the hens' scripts keep running and their walking waits; a
+scene holds the whole world still instead ([concepts.md](concepts.md#a-tick-of-actors)).
 
 ## 12. Drawing
 
@@ -591,10 +600,8 @@ renderer.renderFrame(frame);
 
 `state.camera.shown(world)` lists the areas on screen: the camera's, and during a scroll the area
 scrolling in, each with the scroll its layers take. For each, the program draws that area's actors at
-each slot.
-
-`ActorKit::Sprites` returns the sprites of one area's actors at one slot. `AreaSlot` puts them on a
-layer of their own:
+each slot. `ActorKit::Sprites` returns the sprites of one area's actors at one slot, and `AreaSlot` puts
+them on a layer of their own:
 
 ```cpp
 retropp::DrawLayer AreaSlot(const WorldKit::World& world, const WorldKit::Shown& shown, std::string_view slot,
@@ -609,24 +616,22 @@ retropp::DrawLayer AreaSlot(const WorldKit::World& world, const WorldKit::Shown&
 
 | Part | Why |
 |---|---|
-| a key naming the area and the slot | each area keeps its own layer, so a layer's scroll moves only with the camera |
+| a key naming the area and the slot | each area keeps its own layer, so a layer's scroll moves with the camera alone |
 | `WorldKit::ActorZ(world, shown, slot)` | the depth the slot is drawn at for that area: its declared depth while the area is alone on screen, spread among the areas on screen otherwise |
 | `.scroll = shown.scroll` | the area's own scroll, so an area scrolling in brings its actors with it |
 | `WorldKit::ViewStencil(view)` | keeps the layer inside the part of the screen the world is drawn in |
 
-[drawing.md](drawing.md#a-layer-for-each-area) explains the layer for each area.
+This is the second of the [three ways to draw actors](drawing.md#three-ways-to-draw-actors): a layer per
+area on screen.
 
-`Underfoot` is `ActorKit::Sprites` for the `"underfoot"` slot, with the pond's ripples put on the pond's
-sprite ([13. The pond's ripples](#13-the-ponds-ripples)).
-
-Each sprite's `z` is the bottom of its actor's box, so the hero is drawn in front of the bell when it
-stands below it and behind the bell when it stands above.
-
-`hudZ` is `WorldKit::TopZ(world) + 1`, read once after the world is built: a depth above every layer
-of the world, whatever is on screen.
-
-`EggRow` is the program's own component: one sprite along the top of the screen for each egg in
-`state.eggs`.
+- **`Underfoot`** is `ActorKit::Sprites` for the `"underfoot"` slot, with the pond's ripples put on the
+  pond's sprite ([13. The pond's ripples](#13-the-ponds-ripples)).
+- **Each sprite's `z` is the bottom of its actor's box,** so the hero is drawn in front of the bell when it
+  stands below it and behind the bell when it stands above.
+- **`hudZ` is `WorldKit::TopZ(world) + 1`,** read once after the world is built: a depth above every layer
+  of the world, whatever is on screen.
+- **`EggRow`** is the program's own component: one sprite along the top of the screen for each egg in
+  `state.eggs`.
 
 ## 13. The pond's ripples
 
@@ -639,8 +644,8 @@ A ripple goes from the pond's script to the screen in four steps.
 | 3. The tick ages it. | `AdvanceRipples`, at the top of each tick | Each ripple ages a tick, and one 60 ticks old is dropped. |
 | 4. The frame draws it. | `Underfoot`, each frame | The ripples running on the pond go onto the pond's sprite as one effect, which the ripple shader draws. |
 
-The shader is the example's own, `examples/farm/shaders/ripple_ring.frag.hlsl`. The program registers
-it by its path, and the build compiles it into the executable:
+The shader is the example's own, `examples/farm/shaders/ripple_ring.frag.hlsl`. The program registers it
+by its path, and the build compiles it into the executable:
 
 ```cpp
 const retropp::PostProcessStageId rippleShader =
@@ -669,7 +674,7 @@ LayerKit::Sprites Underfoot(const State& state, const ActorKit::Config& config, 
 ```
 
 `RipplesOn` builds that effect: a `ScreenSpaceEffectKind::Custom` naming the shader, with up to four
-ripples, each where the foot came down, how far its front has travelled and how strong it still is.
+ripples, each where the foot came down, how far its front has traveled and how strong it still is.
 
 | The shader draws | From |
 |---|---|
@@ -681,24 +686,25 @@ ripples, each where the foot came down, how far its front has travelled and how 
 
 - **One effect carries all of an actor's ripples.** A custom effect on a sprite reads the sprite's own
   art, so a second custom effect would draw over the first.
-- **The pond's art is square.** The shader works in the sprite's own pixels on any size; the square
-  sheet keeps the pond's look the same in every direction.
+- **The pond's art is square.** The shader works in the sprite's own pixels at any size; the square
+  sheet keeps the rings round.
 - **The ripples are the program's.** ActorKit tells the program where the hero's feet were, through
-  `PlayerX` and `PlayerY` and the `Ripple` command. The program keeps the ripples and draws them.
+  `PlayerX` and `PlayerY` and the `Ripple` command; the program keeps the ripples and draws them.
 
 The engine's `docs/guide/rendering.md`, "Custom shader stages", covers registering a shader, and its
 `docs/guide/blend-modes.md`, "Custom effects on a sprite", covers running one on a sprite.
 
-## 14. Next
+## 14. Where to go next
 
-| To learn | Read |
+| To | Read |
 |---|---|
-| How the parts fit together and what a tick does | [concepts.md](concepts.md) |
-| Every field of an actor, and the set of actors | [actors.md](actors.md) |
-| What starts a script, and triggers of your own | [triggers.md](triggers.md) |
-| Values, commands and sharing a script | [scripts.md](scripts.md) |
-| Movers and what drives them | [movers.md](movers.md) |
-| Looks, slots and sprite keys | [drawing.md](drawing.md) |
-| How to do a specific task | [how-to.md](how-to.md) |
-| How to fix a problem | [troubleshooting.md](troubleshooting.md) |
-| How to test code that uses the module | [testing.md](testing.md) |
+| learn how the parts fit together and what a tick does | [concepts.md](concepts.md) |
+| run the same world with a scene in place of the camera lines and the layers per area | [scene.md](scene.md), [getting-started.md](getting-started.md) |
+| look up every field of an actor, and the set | [actors.md](actors.md) |
+| see what starts a script, and triggers of your own | [triggers.md](triggers.md) |
+| use values, commands and a shared script | [scripts.md](scripts.md) |
+| use movers and what drives them | [movers.md](movers.md) |
+| draw looks, slots and sprite keys | [drawing.md](drawing.md) |
+| do a specific task | [how-to.md](how-to.md) |
+| fix a problem | [troubleshooting.md](troubleshooting.md) |
+| test code that uses the module | [testing.md](testing.md) |

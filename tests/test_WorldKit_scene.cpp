@@ -436,7 +436,8 @@ TEST_F(Scenes, FollowTakesAnIdOrANameAndRecordsTheSetsPlayer) {
 
     EXPECT_NE(thrown([&] { scene().follow(Id{99}); }).find("99"), std::string::npos);
     EXPECT_NE(thrown([&] { scene().follow("nobody"); }).find("'nobody'"), std::string::npos);
-    EXPECT_THROW(scene().follow("guard"), std::out_of_range);   // removed: its name is no one's
+    EXPECT_THROW(scene().follow("guard"), std::out_of_range);   // removed: its name is free
+
 }
 
 // ── The tick and the followed actor ────────────────────────────────────────────────────────────────
@@ -629,7 +630,7 @@ TEST_F(Scenes, LayersAreTheWorldsAndOneSpriteLayerPerSlotAcrossTheAreasOnScreen)
     ASSERT_NE(underfoot, nullptr);
     ASSERT_NE(standing, nullptr);
     EXPECT_EQ(underfoot->z, 2);
-    EXPECT_TRUE(spritesOf(*underfoot).empty());   // a slot with no sprite still has its layer
+    EXPECT_TRUE(spritesOf(*underfoot).empty());   // an empty slot still has its layer
     EXPECT_EQ(standing->z, WorldKit::ActorZ(world, shown[0], "actors"));
     EXPECT_EQ(standing->z, 5);
     EXPECT_EQ(standing->scroll, shown[0].scroll);

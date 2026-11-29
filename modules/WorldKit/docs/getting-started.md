@@ -250,9 +250,9 @@ public:
 
 `walk` takes a `Way`, four flags, and the `ActorKit::Solids` the scene hands it each tick: the area's
 walls, the solid inhabitants beside it, and what its reach holds it inside. ActorKit takes any mover type
-with a `walk`, a `facing`, a `collision` and a `frame` ([actors/movers.md](actors/movers.md)); a game
-with a movement module hands its walkers in the same way. The marker's rover is driven by the input's
-`way`; each other inhabitant's by its own `Heading`, which its scripts set.
+with a `walk`, a `facing`, a `collision` and a `frame` ([movers.md](movers.md)); a game with a movement
+module hands its walkers in the same way. The marker's rover is driven by the input's `way`; each other
+inhabitant's by its own `Heading`, which its scripts set.
 
 ## 6. The inhabitants and their scripts
 
@@ -281,7 +281,7 @@ ActorKit::Actor Hound(const Art& art) {
 
 The marker is solid and sets off `Touch` in what it walks onto. The hound owns a `Heading`, which its
 rover walks by; the guard, the gardener and the bat are written the same way, with scripts of their own.
-Each script starts on `ActorKit::Enter`, when the camera comes into the inhabitant's area, and loops:
+Each script starts on `ActorKit::Enter`, when the camera comes into the inhabitant's area:
 
 ```cpp
 // The guard paces the hall: east to the door, where it is held at the edge for the rest of the leg,
@@ -299,13 +299,13 @@ const ScriptKit::Script pace{
 | `roam` | the hound | a round of four legs with a pause between: up to the north edge, right to the east wall, down, left; the leg up the longer, so once the hound goes anywhere it takes it across the seam |
 | `goAnywhere` | the hound | on `ActorKit::Touch`, asks the program for `GoAnywhere` |
 | `tend` | the gardener | east through the garden's door to the orchard's far wall, back west into the middle of the garden, south to the garden's south edge, north to the door's rows |
+| `flit` | the bat | east, onto the cellar's stairs |
 
 A leg is a heading held for a number of ticks, so anything that stops an inhabitant on its way — the
 marker standing in its path — shortens that leg. Each round has legs that end against a wall or a seam
 that holds the inhabitant, held there for the rest of the leg, so the next round starts from the same
-place again. While the screen scrolls or fades, the scene holds every inhabitant still, scripts
-included, so every leg keeps its full length.
-| `flit` | the bat | east, onto the cellar's stairs |
+place again. While the screen scrolls or fades, the scene holds every inhabitant still, scripts included,
+so every leg keeps its full length.
 
 What each script's walk meets is the scene's work: the guard's reach is the hall, so the east door holds
 it; the gardener's is the grounds, so it goes through the orchard's door and back, and the seam into the
@@ -410,7 +410,8 @@ sprites, in the garden's pixels, placed by `state.ticks`.
 | To | Read |
 |---|---|
 | see everything the scene does, and every call on it | [scene.md](scene.md) |
-| learn the model: areas, layouts, openings, transitions, the camera | [concepts.md](concepts.md) |
+| learn the model: areas, layouts, openings, transitions, the camera, the actors | [concepts.md](concepts.md) |
 | follow recipes: a shut door, a layer over the player, a seam, an actor that roams, one that hides | [how-to.md](how-to.md) |
-| write actors of your own: values, triggers, scripts, movers | [actors/README.md](actors/README.md) |
+| see ActorKit wired by hand, in the second program | [farm.md](farm.md) |
+| write actors of your own: values, triggers, scripts, movers | [actors.md](actors.md), [triggers.md](triggers.md), [scripts.md](scripts.md), [movers.md](movers.md) |
 | look up a type | [areas.md](areas.md), [camera.md](camera.md), [drawing.md](drawing.md) |

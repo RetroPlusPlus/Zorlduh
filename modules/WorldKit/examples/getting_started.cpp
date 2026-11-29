@@ -75,7 +75,7 @@ enum GroundsArea : std::uint8_t { Garden, Orchard };
 
 constexpr int kCell = 8;
 
-// The whole screen is the view: nothing sits above or beside the world.
+// The whole screen is the view: the world fills it.
 constexpr CameraKit::View kView{.size = {.width = 160, .height = 144}};
 
 // The values in a map, drawn as the tiles of the same name.
@@ -235,8 +235,9 @@ Art uploadArt(retropp::Renderer& renderer) {
             }
         }
     }
-    // Slot 0 is every pixel index 0, so it draws nothing; slot 1 is leaves with gaps between them; slot 2
-    // is one leaf, a small diamond.
+    // Slot 0 is every pixel index 0, so it is clear throughout; slot 1 is leaves with gaps between them;
+    // slot 2 is one leaf, a small diamond.
+
     std::array<std::uint8_t, 24 * 8> overhead{};
     for (int y = 0; y < kCell; ++y) {
         for (int x = 0; x < kCell; ++x) {
