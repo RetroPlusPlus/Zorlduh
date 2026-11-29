@@ -69,7 +69,7 @@ A world runs its actors in one of three ways, all in the one module:
 |---|---|
 | the actor, the set, the config, the tick, the sprites | `modules/WorldKit/include/ActorKit/` — `actor.h`, `actors.h`, `config.h`, `tick.h`, `sprites.h`, with `look.h`, `mover.h`, `values.h`, `triggers.h`, `commands.h` |
 | the actor entries of the world, and the scene | `modules/WorldKit/include/WorldKit/area.h`, `scene.h` |
-| the guide | `modules/WorldKit/docs/actors/` (ten pages and an index), and `modules/WorldKit/docs/scene.md` |
+| the guide | WorldKit's one guide, `modules/WorldKit/docs/`: `actors.md`, `triggers.md`, `scripts.md`, `movers.md` and `farm.md`, the actors' parts of `concepts.md`, `drawing.md`, `how-to.md`, `troubleshooting.md` and `testing.md`, and `scene.md` |
 | the example program | `WorldKit-example-farm`, `modules/WorldKit/examples/farm/`: a farmyard of three areas, its pond rippling under a shader of its own |
 | the tests | `tests/test_ActorKit.cpp`, `test_ActorKit_confinement.cpp`, `test_ActorKit_freezing.cpp`, `test_WorldKit_scene.cpp`, `test_WorldKit_scene_actors.cpp` |
 
