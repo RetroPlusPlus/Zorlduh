@@ -4,7 +4,7 @@
 //     walker.walk(config, move, camera.solids(world));   // a Camera hands out the current area's
 //
 // Anything that moves asks it about rectangles, in the area's own pixels, and decides for itself what to
-// do with the answer; WorldKit moves nothing.
+// do with the answer.
 #pragma once
 
 #include <cstddef>
@@ -16,12 +16,12 @@
 
 namespace WorldKit {
 
-// The solid query for one area of a world. A cell is solid unless its collision value is its layout's
-// `open`. Every cell off the map is solid too, except the cells straight out through an edge opening
-// that leads somewhere: past a scroll or a fade those are open as far out as anything cares to go, so
-// a thing walking out through an exit can cross the edge; past a seamless join they are the next area's
-// cells, read from its own collision map where it is attached, and solid beyond its edge. The world
-// must outlive the query.
+// The solid query for one area of a world. A cell on the map is open when its collision value is its
+// layout's `open`, and solid at every other value. Off the map, the cells straight out through an edge
+// opening that leads somewhere are open past a scroll or a fade, as far out as anything goes, so a thing
+// walking out through an exit crosses the edge; past a seamless join they are the next area's cells,
+// read from its own collision map where it is attached, and solid beyond its edge. Every other cell off
+// the map is solid. The world must outlive the query.
 struct AreaSolids {
     const World* world = nullptr;
     int layout = 0;
@@ -33,7 +33,8 @@ struct AreaSolids {
         return solidCell(detail::cellOf(pixel.x, cellSize), detail::cellOf(pixel.y, cellSize));
     }
 
-    // Whether any pixel of `box` is in a solid cell. An empty box covers no cell and is never solid.
+    // Whether any pixel of `box` is in a solid cell. An empty box, its width or height 0 or less, is open.
+
     [[nodiscard]] bool solidBox(retropp::IntRect box) const noexcept {
         if (box.width <= 0 || box.height <= 0) {
             return false;

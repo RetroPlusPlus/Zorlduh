@@ -1,48 +1,38 @@
-// What a world is made of: layouts of areas, each area with its own maps and art, joined only by the
-// openings in them.
+// What a world is made of: layouts of areas, each area with its own maps and art, joined by the openings
+// in them, and the actors that start in each.
 //
-//     const WorldKit::World world{.layouts = {
-//         WorldKit::Layout{
-//             .name = "overworld",
-//             .areas = {
-//                 WorldKit::Area{.name = "meadow",
-//                                .layers = {{.name = "ground", .tiles = &meadowTiles, .art = overworldArt,
-//                                            .z = depths.ground},
-//                                           {.name = "overhang", .tiles = &meadowRock, .art = overlayArt,
-//                                            .z = depths.overhead},
-//                                           WorldKit::ReservedLayer{.name = "rain", .z = depths.rain}},
-//                                .actorSlots = {{.name = "actors", .z = depths.actors}},
-//                                .collision = &meadowCollision,
-//                                .openings = {{.name = "east door", .side = WorldKit::Side::East, .span = {6, 9},
-//                                              .transition = WorldKit::Transition::Scroll,
-//                                              .leadsTo = {.area = Area::Lake, .opening = "west door"}},
-//                                             {.name = "cave mouth", .at = {.x = 12, .y = 4, .width = 2, .height = 1},
-//                                              .transition = WorldKit::Transition::Fade,
-//                                              .leadsTo = {.area = Area::Cave, .opening = "cave exit"}}},
-//                                .actors = {{.actor = Sheep(art), .at = {40, 64}}}},   // stays in the meadow
-//                 ...
-//             },
-//             .actors = {{.actor = Fox(art), .in = Area::Lake, .at = {96, 40}}},     // roams the overworld
-//             .cellSize = 8, .open = Cell::Open, .view = kView},
-//         WorldKit::Layout{ ... the dungeon ... }},
-//         .actors = {{.name = "hero", .actor = Hero(art), .in = {Layout::Overworld, Area::Meadow}, .at = {72, 56}}},
-//     };
+//     const WorldKit::World world{.layouts = {WorldKit::Layout{
+//         .name = "keep",
+//         .areas = {WorldKit::Area{.name = "court",
+//                                  .layers = {{.name = "ground", .tiles = &courtTiles, .art = stoneArt, .z = 0}},
+//                                  .actorSlots = {{.name = "actors", .z = 10}},
+//                                  .collision = &courtCollision,
+//                                  .openings = {{.name = "east door", .side = WorldKit::Side::East, .span = {6, 9},
+//                                                .leadsTo = {.area = Keep::Hall, .opening = "west door"}}},
+//                                  .actors = {{.name = "guard", .actor = Guard(art), .at = {40, 64}}}},
+//                   WorldKit::Area{.name = "hall",
+//                                  .layers = {{.name = "ground", .tiles = &hallTiles, .art = stoneArt, .z = 0}},
+//                                  .actorSlots = {{.name = "actors", .z = 10}},
+//                                  .collision = &hallCollision,
+//                                  .openings = {{.name = "west door", .side = WorldKit::Side::West, .span = {6, 9},
+//                                                .leadsTo = {.area = Keep::Court, .opening = "east door"}}}}},
+//         .open = Cell::Open,
+//         .view = kView}}};
 //     WorldKit::validate(world);
-//     const WorldKit::Place lake = WorldKit::placeOf(world, "overworld", "lake");
+//     const WorldKit::Place hall = WorldKit::placeOf(world, "keep", "hall");
 //
-// An area is a dungeon room, an overworld screen, a cave: any place with a name, a collision map, one or more
+// An area is a dungeon room, an overworld screen, a cave: a place with a name, a collision map, one or more
 // tile maps each drawn through its own art on a layer of its own, the depths it reserves for layers the
 // game builds itself, and the slots its moving things are drawn at, every one at a depth the game declares.
 // An area alone on screen is drawn at those depths; with more areas on screen, every lower depth is
 // drawn under every higher one across all of them (camera.h, detail::spread). A layout is a named set of
-// areas that share a cell size, a view and the settings of their transitions; a world is one or more
-// layouts. An area, a layout and the world each list the actors that start there, and the level an actor
+// areas that share a cell size, a view, and the settings of their transitions; a world is one or more
+// layouts. An area, a layout, and the world each list the actors that start there, and the level an actor
 // is written at is how far it may roam; a WorldKit::Scene (scene.h) spawns and runs them. A place is
-// found by its index or, through placeOf, by the names of its layout and area. Areas have
-// no position in a larger world. An opening in one leads to an opening in another, in the same layout
-// or in any other, and that link is the only thing joining them; two areas sit side by side only while
-// a scroll between them runs, or for as long as they are joined seamlessly. Every position inside an
-// area is in that area's own pixels, from its map's top-left.
+// found by its index or, through placeOf, by the names of its layout and area. An opening in one area
+// leads to an opening in another, in the same layout or in any other, and that link is the only thing
+// joining two areas; they sit side by side while a scroll between them runs, and for as long as they are
+// joined seamlessly. Every position inside an area is in that area's own pixels, from its map's top-left.
 #pragma once
 
 #include <concepts>
@@ -69,7 +59,7 @@
 
 namespace WorldKit {
 
-// A side of an area: the wall an edge opening is in. None marks an opening that is not in a wall.
+// A side of an area: the wall an edge opening is in. A spot opening, inside the area, has Side::None.
 enum class Side : std::uint8_t { None, North, South, East, West };
 
 // How an opening is gone through: the next area scrolls in, lined up with the opening; the screen
@@ -96,8 +86,8 @@ inline constexpr int kSameLayout = -1;
 // Where an opening leads: a layout by its index in the world (or the opening's own), an area by its
 // index in that layout, and the name of an opening in it. A game names its layouts and areas with
 // enums whose enumerators are the indices. `offset` shifts the next area, in cells, from where the
-// opening pair lines it up (positive right and down); a scroll or a seamless join takes it, a fade has
-// nothing to shift.
+// opening pair lines it up (positive right and down); a scroll or a seamless join takes it, and a fade's
+// offset is {0, 0}.
 struct Destination {
     int layout = kSameLayout;
     int area = kNoArea;
@@ -108,7 +98,7 @@ struct Destination {
 // An opening in an area. An edge opening is a gap in a wall: `side` says which wall and `span` which
 // cells of it. A spot opening is a rectangle of cells inside the area, `at`, such as stairs or a cave
 // mouth. Exactly one of the two is set. The opening's `transition` is how it is gone through, and
-// `leadsTo` is where; an opening that leads nowhere is only an entrance.
+// `leadsTo` is where; an opening whose `leadsTo.area` is kNoArea is an entrance alone.
 struct Opening {
     std::string name;
     Side side = Side::None;
@@ -131,9 +121,9 @@ struct CellValue {
 
 // One layer of an area: its name, which is part of the layer's key; the map, one value per cell, the
 // size of the area's collision map; the catalog its values are drawn through; and the depth the game
-// declares for the layer on the engine's z axis, where lower is below. A map that covers only part of
-// an area draws nothing in its other cells: their catalog entries name a slot whose every pixel is in
-// the sheet's transparent-index set, and what is below shows through. A layer whose `tiles` is null is a
+// declares for the layer on the engine's z axis, where lower is below. A map that covers part of an
+// area leaves its other cells clear: their catalog entries name a slot whose every pixel is in the
+// sheet's transparent-index set, and what is below shows through. A layer whose `tiles` is null is a
 // depth the area reserves for a layer the game builds itself (ReservedLayer); WorldLayers skips it.
 struct MapLayer {
     std::string name;
@@ -161,10 +151,10 @@ struct ReservedLayer {
 };
 
 // A named depth in an area for the things that move in it — the player, the people and creatures in
-// it. A slot holds nothing: a game draws its sprites there through Actors (world_layers.h), or on a
+// it. A slot is a depth alone: a game draws its sprites there through Actors (world_layers.h), or on a
 // layer of its own at the depth ActorZ gives for the area on screen (camera.h), and they land among
 // the area's map layers, over those below the slot and under those above it. An area has as many
-// slots as it needs, or none.
+// slots as it needs, zero included.
 struct ActorSlot {
     std::string name;
     std::int32_t z = 0;
@@ -187,9 +177,9 @@ enum class Reach : std::uint8_t { Area, Layout, World };
 //
 //   Stop     It is held at the opening. A spot it walks across, and stays in its area. The default.
 //   Despawn  It goes out through the opening and is removed: its id is retired.
-//   Hide     It goes out through the opening and is put away. A hidden actor is out of the world: not
-//            drawn, not ticked, not solid, not touchable, until the game puts it somewhere again with
-//            Actors::moveTo. It keeps its id, its values and where its scripts are.
+//   Hide     It goes out through the opening and is put away. A hidden actor is out of the world —
+//            the tick, the drawing, solidity, and touch all pass it over — until the game puts it
+//            somewhere again with Actors::moveTo. It keeps its id, its values, and where its scripts are.
 //
 // At a spot, Despawn and Hide act on the tick the actor's center steps onto it.
 enum class AtEdge : std::uint8_t { Stop, Despawn, Hide };
@@ -262,7 +252,7 @@ struct WorldActor {
 };
 
 // One area: its name, unique within its layout; its layers, its actor slots, its collision map, its
-// openings and the actors that start in it. The layers and slots are in any order; each one's `z` places
+// openings, and the actors that start in it. The layers and slots are in any order; each one's `z` places
 // it. The maps are the game's and must outlive the world; every one is the size of the collision map,
 // which is the area's size.
 struct Area {
@@ -275,12 +265,12 @@ struct Area {
 };
 
 // A camera law: where the camera should be, given the rectangle it may show (an area, in that area's
-// pixels, reaching straight across any seamless join into the area beyond), the view's size and the
+// pixels, reaching straight across any seamless join into the area beyond), the view's size, and the
 // point it is looking at. CameraKit::follow is one; any function of this shape fits.
 using CameraLaw = std::function<retropp::Vec2i(retropp::IntRect bounds, retropp::PixelSize view,
                                                retropp::Vec2i focus)>;
 
-// A named set of areas that share one cell size, one open value, one view and the settings below, and
+// A named set of areas that share one cell size, one open value, one view, and the settings below, and
 // the actors that start in its areas and roam it. Its name is unique within the world. Area indices are
 // positions in `areas`.
 struct Layout {
@@ -291,7 +281,7 @@ struct Layout {
     // The side of one map cell, in pixels.
     int cellSize = 8;
 
-    // The one collision-map value that is not solid.
+    // The one collision-map value a walker may enter; every other value is solid.
     CellValue open{};
 
     // The screen the camera shows and where it sits on a layer.
@@ -491,7 +481,7 @@ void eachSeamless(const World& world, int layout, int area, Fn&& fn) {
     }
 }
 
-// A layout, an area and an opening of a world as a message names them: by index and by name.
+// A layout, an area, and an opening of a world as a message names them: by index and by name.
 [[nodiscard]] inline std::string where(const World& world, int layout) {
     return "WorldKit: layout " + std::to_string(layout) + " '" +
            world.layouts[static_cast<std::size_t>(layout)].name + "'";
@@ -512,25 +502,31 @@ void eachSeamless(const World& world, int layout, int area, Fn&& fn) {
 
 }  // namespace detail
 
-// Checks the world and throws std::invalid_argument, naming the layout, the area and the layer, slot
-// or opening, for: a layout or an area whose name is empty or is the name of another layout of the world
-// or another area of its layout; a cell size of zero or less; an area with no collision map or no layers; a layer or
-// an actor slot with no name, or with the name of another layer or slot of its area; a layer that sets
-// `art` and leaves `tiles` null (a map layer missing its map); a layer whose map is of another size than
-// the collision map; a layer or slot at the depth of another of its area, or
-// at a depth `z` for which `z × N` or `z × N + N − 1` leaves the range of std::int32_t, N being the
-// number of areas in the world (the lowest and highest depths it can be drawn at); an opening with no
-// name or a name used twice in its area; an opening that is
-// neither in a wall nor a spot, or both; a span off its wall or a spot off the map; two openings that
-// overlap; a destination naming a layout, an area or an opening that does not exist; a fade with an
-// offset; a scroll that is not from a wall to the facing wall of the next area through a span of the
-// same length; a seamless join from a spot, or that is not wall to facing wall through spans of one
-// length, into a layout of another cell size, or whose far end is not seamless, does not lead back to
-// it, or does not carry the negated offset; an actor entry whose `actor` is empty; an actor name
-// used twice anywhere in the world, every level together; a layout's actor in an area the layout lacks;
-// a world's actor in a place the world lacks. An actor entry is named by its level, its index and its
-// name: `WorldKit: layout 0 'castle' actor 1 'hound' …`, `WorldKit: actor 0 'marker' …`. The type an
-// entry's `actor` holds is the scene's to check. A game calls it once, after building the world.
+// Checks the world. A game calls it once, after building the world. Throws std::invalid_argument, the
+// message naming the layout, the area, and the layer, slot, opening, or actor entry, for:
+//
+//   - a layout or an area whose name is empty or is the name of another layout of the world, or of
+//     another area of its layout; a cell size of zero or less;
+//   - an area with no collision map or no layers;
+//   - a layer or an actor slot with an empty name, or the name of another layer or slot of its area; a
+//     layer that sets `art` and leaves `tiles` null; a layer whose map is of another size than the
+//     collision map;
+//   - a layer or slot at the depth of another of its area, or at a depth `z` for which `z × N` or
+//     `z × N + N − 1` leaves the range of std::int32_t, N being the number of areas in the world (the
+//     lowest and highest depths it can be drawn at);
+//   - an opening with an empty name or a name used twice in its area; an opening in a wall and at a spot,
+//     or in neither; a span off its wall or a spot off the map; two openings that overlap;
+//   - a destination naming a layout, an area, or an opening that the world lacks; a fade with an offset;
+//   - a scroll other than from a wall to the facing wall of the next area through a span of the same
+//     length;
+//   - a seamless join from a spot; one other than wall to facing wall through spans of one length; one
+//     into a layout of another cell size; one whose far end is another transition, leads elsewhere, or
+//     carries an offset other than the negated one;
+//   - an actor entry whose `actor` is empty; an actor name used twice anywhere in the world, every level
+//     together; a layout's actor in an area the layout lacks; a world's actor in a place the world lacks.
+//
+// An actor entry is named by its level, its index, and its name: `WorldKit: layout 0 'castle' actor 1
+// 'hound' …`, `WorldKit: actor 0 'marker' …`. The type an entry's `actor` holds is the scene's to check.
 inline void validate(const World& world) {
     std::int64_t areaCount = 0;
     for (const Layout& layout : world.layouts) {
@@ -610,7 +606,7 @@ inline void validate(const World& world) {
                     throw std::invalid_argument(here + " has a layer with no name");
                 }
                 const std::string named = here + " layer '" + layer.name + "'";
-                // A reserved layer sets neither; a map layer sets both.
+                // A reserved layer leaves both unset; a map layer sets both.
                 if (layer.tiles == nullptr && !layer.art.entries.empty()) {
                     throw std::invalid_argument(named + " has art but no map");
                 }
@@ -752,7 +748,7 @@ inline void validate(const World& world) {
 // The depth the game declares for the actor slot named `slot` in the area at `place`: the depth it is
 // drawn at while that area is alone on screen. The depth it is drawn at among the areas on screen is
 // the form that takes the area's Shown (camera.h). Throws std::out_of_range, naming the layout, the
-// area and the slot, when `slot` is missing from the area's slots.
+// area, and the slot, when `slot` is missing from the area's slots.
 [[nodiscard]] inline std::int32_t ActorZ(const World& world, Place place, std::string_view slot) {
     const Area& area = world.layouts[static_cast<std::size_t>(place.layout)].areas[static_cast<std::size_t>(place.area)];
     for (const ActorSlot& candidate : area.actorSlots) {
@@ -766,7 +762,7 @@ inline void validate(const World& world) {
 // The depth the game declares for the layer named `name` in the area at `place`, a reserved layer or a
 // map layer: the depth it is drawn at while that area is alone on screen. The depth it is drawn at
 // among the areas on screen is the form that takes the area's Shown (camera.h). Throws
-// std::out_of_range, naming the layout, the area and the layer, when `name` is missing from the area's layers.
+// std::out_of_range, naming the layout, the area, and the layer, when `name` is missing from the area's layers.
 [[nodiscard]] inline std::int32_t LayerZ(const World& world, Place place, std::string_view name) {
     const Area& area = world.layouts[static_cast<std::size_t>(place.layout)].areas[static_cast<std::size_t>(place.area)];
     for (const MapLayer& candidate : area.layers) {

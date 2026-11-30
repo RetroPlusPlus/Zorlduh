@@ -2,7 +2,7 @@
 // field larger than the screen through a gate in the yard's east fence, and a pond one screen big through
 // a gap in its south fence — and the actors in them.
 //
-//   - The hero is steered with the arrow keys, WASD or a d-pad; X or a pad's A button is Interact.
+//   - The hero is steered with the arrow keys, WASD, or a d-pad; X or a pad's A button is Interact.
 //   - The bell rings when the hero presses Interact standing below it; from any other side it stays still.
 //   - The dog sleeps by its kennel until the hero comes near, and once it is awake the bell sends it
 //     trotting over to the bell and back.
@@ -153,7 +153,7 @@ retropp::PaletteId loadPalette(retropp::Renderer& renderer, const std::string& n
     return renderer.uploadPalette(std::span<const retropp::Rgba16>(colors));
 }
 
-// The slots of the sprite sheet: 16×16 frames, eight to a row. The hero, the dog and the hen each have
+// The slots of the sprite sheet: 16×16 frames, eight to a row. The hero, the dog, and the hen each have
 // a row of walking frames — two facing down, two up, two left, two right — and the last row holds the
 // things.
 enum Sprite : std::size_t {
@@ -406,7 +406,7 @@ ActorKit::Actor Hen(const Art& art, retropp::PaletteId colors, retropp::Dir flee
 
 // ── What is drawn under the actors' feet ─────────────────────────────────────────────────────────
 
-// One ripple as the shader takes it: where the foot came down, how far the front has travelled, and how
+// One ripple as the shader takes it: where the foot came down, how far the front has traveled, and how
 // strong the ripple still is.
 retropp::Vec4 RippleSlot(const Rippling& ripple) {
     const float age = static_cast<float>(ripple.age);

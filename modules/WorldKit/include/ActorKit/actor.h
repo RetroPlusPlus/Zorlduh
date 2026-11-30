@@ -11,8 +11,8 @@
 //                 .mover     = ActorKit::movedBy<TopDownMovement::Walker>(henWalk(colors), Heading)};
 //     }
 //
-// A sign, a gate, a hen and the hero are the same type. An object is an actor whose `mover` is left
-// empty.
+// A sign, a gate, a hen, and the hero are the same type. An object, a sign or a gate, is an actor with an
+// empty `mover`.
 #pragma once
 
 #include <cstdint>
@@ -119,7 +119,8 @@ struct Actor {
     std::string slot;
 
     // What of it collides and is touched, relative to its position. An actor with a mover takes its
-    // box from the mover — the bounds of the mover's collision shape — and leaves this empty.
+    // box from the mover — the bounds of the mover's collision shape — and its `box` stays {}.
+
     retropp::IntRect box{};
 
     // Whether walkers stop against it: an expression over its values, its own or the game's.

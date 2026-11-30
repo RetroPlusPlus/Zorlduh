@@ -1,9 +1,10 @@
 # Scripts
 
 How an actor's scripts are written and run: the scripts on an actor, the three kinds of value they read
-and set, when what they ask for is written, sharing one script among many actors, and commands.
+and set, when what they ask for is written, one script shared among many actors, commands, and the
+reference for `values.h` and `commands.h`.
 
-A script is a `ScriptKit::Script`. ScriptKit's `docs/scripts.md` covers what a script is written in.
+A script is a `ScriptKit::Script`, and ScriptKit's `docs/scripts.md` covers what a body is written in.
 This page covers what ActorKit adds.
 
 ```cpp
@@ -22,12 +23,14 @@ This page covers what ActorKit adds.
 - [Share a script with a function](#share-a-script-with-a-function)
 - [Commands](#commands)
 - [Count with a command](#count-with-a-command)
-- [`OwnValue`](#ownvalue)
+- [`OwnValue`, `OwnValues`](#ownvalue-ownvalues)
 - [The six values](#the-six-values)
 - [`spawn` and `remove`](#spawn-and-remove)
-- [`Handlers`](#handlers)
+- [`Handler`, `Handlers`](#handler-handlers)
 
 ## Overview
+
+A slime that takes three hits and leaves a coin, and a coin the hero picks up:
 
 ```cpp
 // A value each slime owns, and a command of the game's.
@@ -36,62 +39,67 @@ const ScriptKit::Command Collect{"collect"};
 
 // A coin: touched, it is counted and removed.
 const ScriptKit::Script pickUp{.name = "pick up", .on = ActorKit::Touch, .body = {Collect(), ActorKit::remove()}};
-const ActorKit::Actor coin{.slot = "actors", .box = {.x = 4, .y = 4, .width = 8, .height = 8},
-                           .look = coinLook, .scripts = {&pickUp}};
+
+ActorKit::Actor Coin() {
+    return {.slot = "actors", .box = {.x = 4, .y = 4, .width = 8, .height = 8}, .look = coinLook, .scripts = {&pickUp}};
+}
 
 // A slime: each hit takes one of its three health. At zero it leaves a coin and is removed.
 const ScriptKit::Script hurt{
     .name = "hurt",
     .on = Hit,
-    .body = {set(Health, Health - 1), when(Health <= 0, {ActorKit::spawn(coin), ActorKit::remove()})},
+    .body = {set(Health, Health - 1), when(Health <= 0, {ActorKit::spawn(Coin()), ActorKit::remove()})},
 };
-const ActorKit::Actor slime{.slot = "actors", .box = {.x = 0, .y = 8, .width = 16, .height = 8}, .solid = true,
-                            .ownValues = {{Health, 3}}, .look = slimeLook, .scripts = {&hurt}};
+
+ActorKit::Actor Slime() {
+    return {.slot = "actors", .box = {.x = 0, .y = 8, .width = 16, .height = 8}, .solid = true,
+            .ownValues = {{Health, 3}}, .look = slimeLook, .scripts = {&hurt}};
+}
 
 // What the game does for its command.
 const ActorKit::Handlers<State> handlers{
     {Collect, [](State& state, ActorKit::Id, const ScriptKit::Arguments&) { ++state.coins; }},
 };
+```
+
+```cpp
 const ActorKit::Config config{.world = &world, .triggers = triggers, .handlers = &handlers};
 ```
 
-Names from your game:
-
-| Name | What it is |
+| Name | What it is in your program |
 |---|---|
-| `Hit` | a trigger of your own, bound in `triggers` to `ActorKit::actedOn(Action::Attack)` ([triggers.md](triggers.md#triggers-of-your-own)) |
+| `Hit` | a trigger of your own, a `ScriptKit::Trigger`, bound in `triggers` to `ActorKit::actedOn(Action::Attack)` ([triggers.md](triggers.md#triggers-of-your-own)) |
 | `triggers` | your `ActorKit::TriggerMap` |
 | `coinLook`, `slimeLook` | `ActorKit::Look`s |
 | `State` | your game state's type, with an `int coins` member |
 | `world` | your `WorldKit::World` |
 
-Every slime spawned from `slime` has its own `Health`. The third hit on one slime brings that slime's
-`Health` to 0, and two ticks later a coin stands where the slime was. A hero that walks onto the coin
-adds one to `state.coins`, and the coin is removed.
+Every slime spawned from `Slime()` has its own `Health`. The third hit on one slime brings that slime's
+`Health` to 0, and two ticks after the hit a coin stands where the slime was. A hero that walks onto the
+coin adds one to `state.coins`, and the coin is removed.
 
 ## Scripts on an actor
 
-An actor lists its scripts in `scripts`. Each actor spawned runs its own copy of each one: its own
-place in the body and its own waits.
+An actor lists its scripts in `scripts`. Each actor spawned runs its own copy of each one: its own place
+in the body and its own waits.
 
 | A script's field | What ActorKit does with it |
 |---|---|
-| `on` | Starts the script when that trigger happens to the actor ([triggers.md](triggers.md)). |
-| `from` | For an acted-on trigger, starts the script from that side only ([actors.md](actors.md#side)). |
-| `when` | Tests it at the moment the trigger happens. The script starts if it holds. |
-| `body` | Runs it, one step per tick, in step 6 of the [tick](actors.md#tick). |
-| `priority`, `interrupts` | ScriptKit's, among the scripts of the one actor (ScriptKit's `docs/scripts.md`, "Script"). |
+| `on` | starts the script when that trigger happens to the actor ([triggers.md](triggers.md)) |
+| `from` | for an acted-on trigger, starts the script from that side alone ([actors.md](actors.md#side)) |
+| `when` | tests it at the moment the trigger happens; the script starts if it holds |
+| `body` | runs it, one step per tick, in step 6 of the [tick](actors.md#tick) |
+| `priority`, `interrupts` | ScriptKit's, among the scripts of the one actor (ScriptKit's `docs/scripts.md`, "Script") |
 
 - **An actor is live wherever it is, while it is awake.** Its scripts start and run in every area,
   whichever area the camera is in. A frozen actor's scripts hold where they are, every wait with the
   ticks it had left, until it wakes ([actors.md](actors.md#freeze-wake-and-frozen)).
-- **A script reaches its own actor's scripts by name.** `call`, `stop`, `restart` and `interrupts`
-  name scripts of the same actor's list, by address. List those scripts by address:
-  `.scripts = {&patrol, &flee}`.
-- **A script reaches other actors through values and commands.** It sets a value another actor reads,
-  or asks for a command your handler carries out.
-- **The entry functions** `wait` and `loop` take a number or a braced list, so name them where you
-  write scripts (ScriptKit's `docs/scripts.md`, "Finding the entry functions"):
+- **A script reaches its own actor's scripts by name.** `call`, `stop`, `restart`, and `interrupts` name
+  scripts of the same actor's list, by address, so list those by address: `.scripts = {&patrol, &flee}`.
+- **A script reaches other actors through values and commands.** It sets a value another actor reads, or
+  asks for a command your handler carries out.
+- **Name `wait` and `loop` where you write scripts.** They take a number or a braced list, so the
+  compiler finds them once a `using` names them (ScriptKit's `docs/scripts.md`, "Finding the entry functions"):
 
 ```cpp
 using ScriptKit::loop;
@@ -101,8 +109,8 @@ using namespace std::chrono_literals;
 
 ## Values
 
-A script reads and sets `ScriptKit::Value`s. For each value a script names, ActorKit decides where its
-worth is kept:
+A script reads and sets `ScriptKit::Value`s. For each value an actor's scripts name, ActorKit decides
+where its worth is kept:
 
 | The value is | Kind | Worth kept |
 |---|---|---|
@@ -123,15 +131,15 @@ const ActorKit::Actor dog{.slot = "actors",
                           .scripts = {&wake}};
 ```
 
-Each element of `ownValues` is a value and the worth every new actor starts it at. The actor's scripts,
-its `solid`, its looks and its mover's drive all read the actor's own instance.
+`wake` is a `ScriptKit::Script` that sets `Awake`. Each element of `ownValues` is a value and the worth
+every new actor starts it at. The actor's scripts, its `solid`, its looks, and its mover's drive all read
+the actor's own instance.
 
-- One `Value` constant serves any number of actors and kinds of actor. A dog and a hen can both list
+- **One `Value` constant serves any number of actors and kinds of actor.** A dog and a hen can both list
   `Heading`, and each actor has its own.
-- From your code, read and write an actor's own value with
-  [`Actors::get` and `set`](actors.md#get-and-set).
-- Use an own value for anything that differs from one actor to the next: health, a timer, a heading,
-  whether this door is open.
+- **From your code,** read and write an actor's own value with [`Actors::get` and `set`](actors.md#get-and-set).
+- **Use an own value for what differs from one actor to the next:** health, a timer, a heading, whether
+  this door is open.
 
 ### Your game's values
 
@@ -149,19 +157,19 @@ const ScriptKit::Bindings<State> bindings{
 const ActorKit::Config config{.world = &world, .bindings = &bindings};
 ```
 
-`State` has the members `bool gateOpen`, `int keys` and `int hour`. `ScriptKit::Bindings` is ScriptKit's
-(its `docs/commands.md`, "Bindings"): each row says how one value is read from your state and written
-to it.
+`State` has the members `bool gateOpen`, `int keys`, and `int hour`. `ScriptKit::Bindings` is ScriptKit's
+(its `docs/commands.md`, "Bindings"): each row says how one value is read from your state and written to
+it.
 
-- There is one instance of each of these values. Every actor's scripts read the same worth.
-- A value bound with a getter alone is read-only. A script's `set` of it leaves it as it is.
-- Use a value of your game's for what actors share: a switch that opens a gate elsewhere, the time of
+- **There is one instance of each.** Every actor's scripts read the same worth.
+- **A value bound with a getter alone is read-only.** A script's `set` of it leaves it as it is.
+- **Use a value of your game's for what actors share:** a switch that opens a gate elsewhere, the time of
   day, a quest flag.
 
 ## When a request is written
 
-A `set`, a command, `ActorKit::spawn` and `ActorKit::remove` are requests. A script records a request
-when it reaches the entry, in step 6 of a tick. The request is carried out in step 1 of the next tick.
+A `set`, a command, `ActorKit::spawn`, and `ActorKit::remove` are requests. A script records a request
+when it reaches the entry, in step 6 of a tick, and the request is carried out in step 1 of the next.
 
 The slime's `hurt` script, hit on tick N with its `Health` at 1:
 
@@ -178,17 +186,17 @@ The slime's `hurt` script, hit on tick N with its `Health` at 1:
 - **A frozen asker's requests wait.** What its scripts asked for on its last tick awake is written in
   step 1 of its first tick awake.
 - **A script that has asked for something reads on the next tick.** After a `set` or a command, the
-  script stops at the next entry that reads a value, and runs that entry a tick later, when the request
-  has been written (ScriptKit's `docs/script-processor.md`, "Reading after asking").
-- **A hit that lands while `hurt` is still running is missed.** Here that is a hit on tick N + 1
+  script stops at the next entry that reads a value and runs it a tick later, once the request is written
+  (ScriptKit's `docs/script-processor.md`, "Reading after asking").
+- **A hit that lands while `hurt` is still running is missed:** here, a hit on tick N + 1
   ([triggers.md](triggers.md#how-a-trigger-starts-a-script)).
-- **Two scripts that set the same value on one tick both read the old worth.** The later write
-  replaces the earlier. To add things up, [count with a command](#count-with-a-command).
+- **Two scripts that set one value on one tick both read the old worth,** and the later write replaces
+  the earlier. To add things up, [count with a command](#count-with-a-command).
 
 ## Share a script with a function
 
-To use one script on many actors, write a function that takes the values the script acts on and
-returns the script:
+To use one script on many actors, write a function that takes the values the script acts on and returns
+the script:
 
 ```cpp
 // Touched, it makes `pressed` true, holds while `held` does, and makes it false again.
@@ -207,12 +215,12 @@ const ActorKit::Actor lever{.slot = "actors", .box = {.x = 0, .y = 0, .width = 8
                             .scripts = {pressWhile(Pulled, ActorKit::Touched)}};
 ```
 
-`Pressed` and `Pulled` are `ScriptKit::Value<bool>` constants and the four looks are
-`ActorKit::Look`s. The plate and the lever are two kinds of actor with one script between them. Each
-hands the function the value it wants set: the plate its own `Pressed`, the lever its own `Pulled`.
+`Pressed` and `Pulled` are `ScriptKit::Value<bool>` constants and the four looks are `ActorKit::Look`s.
+The plate and the lever are two kinds of actor with one script between them, each handing the function
+the value it wants set.
 
-This is the recommended way to share a script. A script constant names fixed values. A function lets
-each actor say which values the script acts on, and anything else that varies:
+A script constant names fixed values. A function lets each actor say which values the script acts on, and
+anything else that varies:
 
 ```cpp
 // A hen's first move: it runs the way it is handed for half a second.
@@ -224,22 +232,21 @@ ScriptKit::Script scatter(retropp::Dir flees) {
 
 | A parameter can be | Used in the body as |
 |---|---|
-| a `ScriptKit::Value` | the value a `set`, a `waitWhile` or a condition names |
+| a `ScriptKit::Value` | the value a `set`, a `waitWhile`, or a condition names |
 | a number, a direction, any enumerator | what a `set` writes, or a command's argument |
 | a duration or a count of ticks | a `wait` |
 | an `ActorKit::Actor` | what `ActorKit::spawn` spawns |
 
 Watch for:
 
-- **A script made by a function is started by its trigger alone.** The script is listed by value and
-  has an address of its own, and `call`, `stop`, `restart` and `interrupts` name a script by address.
-  Scripts that name each other are constants, listed by address.
-- **Two scripts from one function have one name.** An actor that lists
-  `pressWhile(Pressed, ActorKit::Touched)` and `pressWhile(Pulled, ActorKit::Touched)` has two scripts
-  named `"press"`, and `spawn` throws `std::logic_error`. Give the function a name parameter for an
-  actor that lists it twice.
-- **Build the actor value once.** Every actor spawned from one value shares the one script. Calling
-  the function again makes another script, which the `Actors` value compiles and keeps.
+- **A script made by a function is started by its trigger alone.** It is listed by value, with an address
+  of its own, and `call`, `stop`, `restart`, and `interrupts` name a script by address. Scripts that name
+  each other are constants, listed by address.
+- **Two scripts from one function have one name.** An actor that lists `pressWhile(Pressed, …)` and
+  `pressWhile(Pulled, …)` has two scripts named `"press"`, and `spawn` throws `std::logic_error`. Give the
+  function a name parameter for an actor that lists it twice.
+- **Build the actor value once.** Every actor spawned from one value shares the one script; calling the
+  function again makes another script, which the `Actors` value compiles and keeps.
 
 ## Commands
 
@@ -265,37 +272,38 @@ const ActorKit::Handlers<State> handlers{
 |---|---|
 | `ActorKit::spawn(actor, offset)` | ActorKit ([`spawn` and `remove`](#spawn-and-remove)) |
 | `ActorKit::remove()` | ActorKit |
-| any command of yours | your handler for it, which is handed the asking actor's id ([`Handlers`](#handlers)) |
+| any command of yours | your handler for it, handed the asking actor's id ([`Handlers`](#handler-handlers)) |
 
-- A handler runs in step 1 of the tick after the script asked.
-- The id says which actor asked. Ask the set about it: `state.actors.position(asker)`.
-- A command is the way a script does anything beyond setting a value: show a message, play a sound,
-  give an item, start a battle.
+- **A handler runs in step 1 of the tick after the script asked.**
+- **The id says which actor asked.** Ask the set about it: `state.actors.position(asker)`, or
+  `state.scene.actor(asker)` on a scene.
+- **A command is how a script does anything beyond setting a value:** show a message, play a sound, give
+  an item, start a battle, widen its own reach in a scene.
 
 ## Count with a command
 
-To count things that can happen on the same tick, use a command.
+To count things that can happen on one tick, use a command.
 
 A `set` of a shared value loses counts. Three eggs touched on one tick:
 
 ```cpp
 // Each of the three scripts reads the same Eggs, and each asks for that plus one.
-const ScriptKit::Script pickUp{.name = "pick up", .on = ActorKit::Touch,
+const ScriptKit::Script gather{.name = "gather", .on = ActorKit::Touch,
                                .body = {set(Eggs, Eggs + 1), ActorKit::remove()}};
 ```
 
-All three eggs are removed and `Eggs` goes up by one.
+`Eggs` is a `ScriptKit::Value<int>` of your game's. All three eggs are removed and `Eggs` goes up by one.
 
 A command is carried out once for every script that asks:
 
 ```cpp
-const ScriptKit::Command Collect{"collect"};
+const ScriptKit::Command Counted{"counted"};
 
-const ScriptKit::Script pickUp{.name = "pick up", .on = ActorKit::Touch,
-                               .body = {Collect(), ActorKit::remove()}};
+const ScriptKit::Script collect{.name = "collect", .on = ActorKit::Touch,
+                                .body = {Counted(), ActorKit::remove()}};
 
-const ActorKit::Handlers<State> handlers{
-    {Collect, [](State& state, ActorKit::Id, const ScriptKit::Arguments&) { ++state.eggs; }},
+const ActorKit::Handlers<State> counting{
+    {Counted, [](State& state, ActorKit::Id, const ScriptKit::Arguments&) { ++state.eggs; }},
 };
 ```
 
@@ -306,7 +314,7 @@ All three eggs are removed and `state.eggs` goes up by three.
 | a command | pickups, hits, kills, score: anything several actors add to |
 | a `set` | a value one script writes at a time: an actor's own value, a switch, a flag |
 
-## `OwnValue`
+## `OwnValue`, `OwnValues`
 
 ```cpp
 class OwnValue {
@@ -322,17 +330,24 @@ public:
 using OwnValues = std::vector<OwnValue>;
 ```
 
-One value an actor owns, with its starting worth. `OwnValues` is the type of `Actor::ownValues`. You
+One value an actor owns, with its starting worth. `OwnValues` is the type of `Actor::ownValues`, and you
 write braces:
 
 ```cpp
 .ownValues = {{Health, 3}, {Awake, false}, {Heading, retropp::Dir::None}},
 ```
 
-- **The worth has exactly the value's type:** an `int` for a `Value<int>`, a `bool` for a
-  `Value<bool>`, the enum's own enumerator for an enum. `{Health, true}` fails to compile.
-- **A value listed twice** makes `spawn` throw `std::invalid_argument`.
-- `id`, `start` and `apply` are what `spawn` and `tick` call.
+| Member | Returns |
+|---|---|
+| `id()` | the value's id |
+| `start()` | the starting worth, as the integer a `ScriptKit::Values` stores it as |
+| `apply(request, own)` | writes `request` into `own` and returns `true` when it is a `set` of this value; returns `false` for any other request, leaving `own` as it is |
+
+- **The worth has exactly the value's type:** an `int` for a `Value<int>`, a `bool` for a `Value<bool>`,
+  the enum's own enumerator for an enum. `{Health, true}` fails to compile.
+- **`id`, `start`, and `apply` are what `spawn` and `tick` call.**
+
+A value listed twice makes `spawn` throw `std::invalid_argument`.
 
 ## The six values
 
@@ -345,16 +360,8 @@ inline constexpr ScriptKit::Value<int> PlayerX = ScriptKit::detail::ValueAccess:
 inline constexpr ScriptKit::Value<int> PlayerY = ScriptKit::detail::ValueAccess::named<int>(0x40000005);
 ```
 
-Values ActorKit fills in for each actor. A script reads them like any value, and each actor's scripts
-read that actor's own worths. The six are compile-time constants with fixed ids, so a script constant in
-any file of your game can read them, whatever order your constants are built in.
-
-| Value | Worth, for the actor whose script reads it |
-|---|---|
-| `ActorKit::Touched` | True on a tick an actor that sets off a touch trigger overlaps this actor's box. |
-| `ActorKit::X`, `ActorKit::Y` | This actor's position: the top-left of its art, in its area's pixels. |
-| `ActorKit::PlayerHere` | True when the [player](actors.md#player) is in this actor's area. |
-| `ActorKit::PlayerX`, `ActorKit::PlayerY` | The player's position, while it is in this actor's area. Otherwise this actor's own position. |
+Values ActorKit fills in for each actor. A script reads them like any value, and each actor's scripts read
+that actor's own worths.
 
 ```cpp
 // The dog trots right until it is beside the bell, then stops.
@@ -371,14 +378,23 @@ const ScriptKit::Script answer{
 `BellRung` is a `ScriptKit::Value<bool>` of your game's, `Heading` a `ScriptKit::Value<retropp::Dir>`
 the dog owns and its mover is driven by, and `kBellX` an `int`.
 
+| Value | Worth, for the actor whose script reads it |
+|---|---|
+| `ActorKit::Touched` | true on a tick an actor that sets off a touch trigger overlaps this actor's box |
+| `ActorKit::X`, `ActorKit::Y` | this actor's position: the top-left of its art, in its area's pixels |
+| `ActorKit::PlayerHere` | true when the [player](actors.md#player) is in this actor's area |
+| `ActorKit::PlayerX`, `ActorKit::PlayerY` | the player's position while it is in this actor's area; this actor's own position the rest of the time |
+
 - **They are read-only.** A script's `set` of one is dropped.
 - **They work wherever a value does:** in a body, a `when`, an actor's `solid`, a look's condition, a
   mover's drive, and `ActorKit::Becomes(ActorKit::Touched)`.
+- **They are compile-time constants with fixed ids,** above every id ScriptKit hands out, so a script
+  constant in any file of your game reads them, whatever order your constants are built in.
 - **With the player in another area, or before a player is recorded,** `PlayerHere` is false and
-  `PlayerX` and `PlayerY` equal `X` and `Y`. An actor that walks toward the player's position then
-  stands where it is.
+  `PlayerX` and `PlayerY` equal `X` and `Y`: an actor that walks toward the player's position stands.
 - **`X` and `Y` in a script are the position after this tick's walking.** Scripts run in step 6, after
   step 3 has walked the actor.
+- **In a scene,** the player is the actor the camera follows.
 
 ## `spawn` and `remove`
 
@@ -401,8 +417,8 @@ ScriptKit::Script lay(const ActorKit::Actor& egg) {
 
 | Entry | What it asks for |
 |---|---|
-| `ActorKit::spawn(actor, offset)` | A copy of `actor` in the asking actor's area, at the asking actor's position plus `offset`. |
-| `ActorKit::remove()` | The removal of the asking actor. |
+| `ActorKit::spawn(actor, offset)` | a copy of `actor` in the asking actor's area, at the asking actor's position plus `offset` |
+| `ActorKit::remove()` | the removal of the asking actor |
 
 A spawn asked for on tick N:
 
@@ -412,15 +428,17 @@ A spawn asked for on tick N:
 | N + 1 | Step 1 spawns the actor. `Sprites` reports it from this tick's frame. |
 | N + 2 | The new actor takes part in the tick. Its `Enter` scripts start here, if it is in the camera's area. |
 
-- **`spawn` copies `actor` when the entry is written,** and keeps the copy for the life of the program.
-  A value made on the spot works: `ActorKit::spawn(Egg(art))`. Write the scripts that spawn once, at
+- **`spawn` copies `actor` when the entry is written,** and keeps the copy for the life of the program. A
+  value made on the spot works, `ActorKit::spawn(Egg(art))`, so write the scripts that spawn once, at
   startup.
 - **`remove` takes effect once the tick's requests are all written.** What the same script asked for
   after its `remove`, on the same tick, is still carried out.
-- **Write both qualified:** `ActorKit::spawn`, `ActorKit::remove`.
-- From your own code, call [`Actors::spawn`](actors.md#spawn) and [`Actors::remove`](actors.md#remove).
+- **Write both qualified,** `ActorKit::spawn` and `ActorKit::remove`, beside ScriptKit's entry functions.
+- **In a scene,** an actor a script spawns takes `Reach::Area`, `AtEdge::Stop`, and `AwakeWhen::Always`
+  ([scene.md](scene.md#spawn)).
+- **From your own code,** call [`Actors::spawn`](actors.md#spawn) and [`Actors::remove`](actors.md#remove).
 
-## `Handlers`
+## `Handler`, `Handlers`
 
 ```cpp
 template <class State>
@@ -440,33 +458,32 @@ public:
 ```
 
 What your game does for each of its commands: one function per command. Build it once, at startup, and
-put its address in `Config::handlers`.
+put its address in `Config::handlers`. `Handler` is one row, written in braces.
 
 ```cpp
-const ActorKit::Handlers<State> handlers{
+const ActorKit::Handlers<State> both{
     {Collect, [](State& state, ActorKit::Id, const ScriptKit::Arguments&) { ++state.coins; }},
     {Say, [](State& state, ActorKit::Id asker, const ScriptKit::Arguments& arguments) {
          state.message = {.text = arguments.text(0), .at = state.actors.position(asker)};
      }},
 };
-
-const ActorKit::Config config{.world = &world, .handlers = &handlers};
 ```
 
-A handler's function takes three things:
-
-| Parameter | What it is |
+| A handler's parameter | What it is |
 |---|---|
-| `State& state` | Your game state, the one handed to `tick`. |
-| `ActorKit::Id asker` | The actor whose script asked. |
-| `const ScriptKit::Arguments& arguments` | The command's arguments, each read by kind: `text(n)`, `number(n)`, `truth(n)`, `word<E>(n)` (ScriptKit's `docs/commands.md`, "Arguments"). |
+| `State& state` | your game state, the one handed to `tick` |
+| `ActorKit::Id asker` | the actor whose script asked |
+| `const ScriptKit::Arguments& arguments` | the command's arguments, each read by kind: `text(n)`, `number(n)`, `truth(n)`, `word<E>(n)` (ScriptKit's `docs/commands.md`, "Arguments") |
 
 - **`ActorKit::Handlers` is the type `Config` takes.** It is `ScriptKit::Handlers` with the asking
   actor's id added.
-- **A handler can change the set.** `state.actors.spawn`, `moveTo` and `set` act at once. A `remove`
-  takes effect once the tick's requests are all written.
-- **A command listed twice** keeps its first function.
+- **A handler can change the set.** `state.actors.spawn`, `moveTo`, `set`, `freeze`, and `wake` act at
+  once; a `remove` takes effect once the tick's requests are all written. A scene's handler reaches
+  `state.scene` the same way.
+- **A command listed twice keeps its first function.**
 - **The commands outlive the handlers.** Declare each `ScriptKit::Command` as a constant.
-- `apply` is the call `tick` makes. It throws `std::out_of_range`, naming the command, for a command
-  outside the list. `tick` throws the same when `Config::handlers` is empty and a script asks for one
-  of your commands.
+- **`apply` is the call `tick` makes.** A request that is a `set` is left for the bindings.
+
+`apply` throws `std::out_of_range`, `ActorKit::Handlers: no handler for command '…'`, for a command
+outside the list. `tick` throws `ActorKit: no handler for command '…'` when `Config::handlers` is empty
+and a script asks for one of your commands.

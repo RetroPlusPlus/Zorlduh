@@ -1,16 +1,16 @@
 # Scene
 
-A `WorldKit::Scene` is your world running: the camera you hand it, every actor your world lists, and
-the calls that tick them, follow one with the camera and draw them. This page covers what the scene does
-each tick, how its actors go through openings, when they are awake, how it draws, and every type and
-member of `scene.h`.
+A `WorldKit::Scene` is your world running: the camera you hand it, every actor your world lists, and the
+calls that tick them, follow one with the camera, and draw them. This page covers what the scene does each
+tick, how its actors go through openings, when they are awake, how it draws, and every type and member of
+`scene.h`.
 
 ```cpp
 #include "WorldKit/scene.h"   // Scene, SceneActor, SceneLayerKey
 ```
 
-`scene.h` includes ActorKit's headers, so a game that includes it links `ActorKit::ActorKit`. A game
-with a system of its own for what lives in its world includes the other WorldKit headers alone.
+`scene.h` includes ActorKit's headers, so a game that includes it links `ActorKit::ActorKit`. A game with
+a system of its own for what lives in its world includes the other WorldKit headers alone.
 
 ## Contents
 
@@ -83,11 +83,11 @@ loop.renderLoop([&] {
 | `Guard`, `Hound`, `Marker`, `art` | your functions returning an `ActorKit::Actor`, and what they make the actor from |
 | `Cell::Open` | the open value of your collision maps |
 | `kView` | your `CameraKit::View` |
-| `config` | your `ActorKit::Config`, with its `world` left out: the interact action, your triggers, values and commands |
+| `config` | your `ActorKit::Config`, with its `world` left out: the interact action, your triggers, values, and commands |
 | `readInput` | your function from the engine's input to your game's input value |
-| `loop`, `renderer`, `frame` | your `retropp::RunLoop`, `retropp::Renderer` and `retropp::FrameDrawState` |
+| `loop`, `renderer`, `frame` | your `retropp::RunLoop`, `retropp::Renderer`, and `retropp::FrameDrawState` |
 
-1. **The world lists its actors** at three levels: `Area::actors`, `Layout::actors` and `World::actors`
+1. **The world lists its actors** at three levels: `Area::actors`, `Layout::actors`, and `World::actors`
    ([areas.md](areas.md#areaactor-layoutactor-worldactor)). The level is the actor's reach.
 2. **The scene spawns them** into one `ActorKit::Actors` set when it is built, in the order the world is
    written.
@@ -107,13 +107,13 @@ in order:
 
 | Step | What happens |
 |---|---|
-| 1. New actors | Every live actor new to the scene — one a script spawned, or one you spawned through `actors()` — takes `Reach::Area`, `AtEdge::Stop` and `AwakeWhen::Always`. |
+| 1. New actors | Every live actor new to the scene — one a script spawned, or one you spawned through `actors()` — takes `Reach::Area`, `AtEdge::Stop`, and `AwakeWhen::Always`. The settings of an actor removed are dropped. |
 | 2. Back from hiding | A hidden actor your game has put in a place of the world comes back, shown fresh. |
-| 3. The camera's place | When the followed actor is in another place than the camera, the camera goes there, on the actor's box, and the actor is shown fresh. |
+| 3. The camera's place | When the followed actor is in another place than the camera, the camera goes there, on the actor's box, any transition dropped, and the actor is shown fresh. Checked again before step 7. |
 | 4. Awake or frozen | Each actor wakes or freezes by its rule, for the areas the camera shows as the tick begins ([Awake or frozen](#awake-or-frozen)). |
 | 5. Boxes | Each awake actor's box is noted. |
-| 6. ActorKit | `ActorKit::tick` runs every awake actor, against the camera. While a scroll or a fade runs, this step and step 8 wait: the whole world holds still, and only the followed actor is carried. |
-| 7. The followed actor | The camera follows its box, and the actor goes where the camera says. |
+| 6. ActorKit | `ActorKit::tick` runs every awake actor, against the camera. While a scroll or a fade runs, this step and step 8 wait: the whole world holds still, and the followed actor alone is carried. |
+| 7. The followed actor | The camera follows its box, and the actor goes where the camera says. While `following()` is `kNoId`, a scroll or a fade the last followed actor started runs to its end, and otherwise the camera is left as it is. |
 | 8. Every other actor | Each awake actor that went through an opening this tick goes on by the opening's transition, or meets the edge of its reach ([below](#where-an-actor-goes-through-an-opening)). |
 
 To hold the whole world still, under a menu or a message, leave `tick` out for those ticks. The world
@@ -126,8 +126,8 @@ spot from outside it.
 
 **The followed actor** goes through every opening that leads somewhere, and the camera takes it through:
 a scroll carries it the layout's `carry` in while the screen slides, a fade lands it on the entrance at
-the middle, and a seam takes it into the next area's pixels with the picture holding still
-([camera.md](camera.md#camera)). Through a fade it is shown fresh on the tick it lands; through a scroll
+the switch, and a seam takes it into the next area's pixels with the picture holding still
+([camera.md](camera.md#follow)). Through a fade it is shown fresh on the tick it lands; through a scroll
 or a seam its sprite runs on unbroken under its own key ([Drawing](#drawing)).
 
 **Every other actor** goes through an opening inside its reach by the opening's `transition`, on the tick
@@ -145,18 +145,16 @@ key.
 
 | Reach | The openings inside it |
 |---|---|
-| `Reach::Area` | its area's openings all lead outside it |
+| `Reach::Area` | every opening of its area is its edge |
 | `Reach::Layout` | those that lead to an area of the actor's own layout |
 | `Reach::World` | every opening that leads somewhere |
 
 An opening outside its reach is [the edge of its reach](#the-edge-of-a-reach).
 
-Watch for:
-
-- **The whole world holds still while a scroll or a fade runs.** Every actor's scripts, waits, triggers
-  and walking wait for the transition to end, so a script timed in ticks keeps every tick of its walk.
-  The followed actor is carried by the camera meanwhile. (ActorKit used by hand steps scripts and holds
-  only the walking: [actors/actors.md](actors/actors.md#tick).)
+- **The whole world holds still while a scroll or a fade runs.** Every actor's scripts, waits, triggers and
+  walking wait for the transition to end, so a script timed in ticks keeps every tick of its walk. The
+  followed actor is carried by the camera meanwhile. (ActorKit used by hand steps scripts and holds the
+  walking alone: [actors.md](actors.md#tick).)
 - **The followed actor's reach and `atEdge` wait.** While the camera follows it, it goes through every
   opening that leads somewhere, as the player does. Following another actor hands it back to its own.
 
@@ -168,11 +166,11 @@ An actor's edge is an opening that leads outside its reach. What it does there i
 |---|---|---|
 | `AtEdge::Stop` (the default) | It is held there, its box inside its area. | It walks across the spot and stays in its area. |
 | `AtEdge::Despawn` | It walks out through the gap and is removed on the tick its center crosses. | It is removed on the tick its center steps onto the spot. |
-| `AtEdge::Hide` | It walks out through the gap and is hidden on the tick its center crosses. | It is hidden on the tick its center steps onto the spot. |
+| `AtEdge::Hide` | It walks out through the gap and is put away on the tick its center crosses. | It is put away on the tick its center steps onto the spot. |
 
-**A hidden actor is out of the world: not drawn, not ticked, not solid, not touchable, until your game
-puts it somewhere again.** It keeps its id, its values and where its scripts are; the ticks left in a
-wait hold. Put it back with `actors().moveTo`:
+**A hidden actor is out of the world, outside every area:** every layer leaves it out, every tick passes
+over it, and walkers pass through where it stood. It keeps its id, its values, and where its scripts are;
+the ticks left in a wait hold. Put it back with `actors().moveTo`:
 
 ```cpp
 if (state.scene.actor(bat).hidden()) {
@@ -189,7 +187,7 @@ A removed actor's id is retired. To bring one back, spawn it again from its entr
 ## Awake or frozen
 
 Every actor of a scene is awake or frozen. An awake actor takes part in each tick. A frozen actor stays
-exactly as it is: its position, its values and where its scripts are all hold, and its waits keep the
+exactly as it is: its position, its values, and where its scripts are all hold, and its waits keep the
 ticks they had left. It is still there, drawn if it is on screen and solid if it was solid, and it carries
 on from exactly there when it wakes.
 
@@ -231,20 +229,20 @@ for each actor slot name among the areas the camera shows, the current area's sl
 | the depth | `ActorZ(world, shown, slot)` for the first area on screen with that slot, the current area when it has it ([camera.md](camera.md#actorz-layerz-by-shown)) |
 | the scroll | the current area's |
 | the regions | [`ViewStencil`](drawing.md#viewstencil) of the current layout's view |
-| the sprites | `ActorKit::Sprites` of that slot in every area on screen, each keyed and at the depth of its feet, as ActorKit reports them ([actors/drawing.md](actors/drawing.md)), moved into the current area's pixels |
+| the sprites | `ActorKit::Sprites` of that slot in every area on screen, each keyed and at the depth of its feet, as ActorKit reports them ([drawing.md](drawing.md#sprites)), moved into the current area's pixels |
 
 A sprite of another area on screen is moved by where that area sits in the current area's pixels: its
-`x`, `y` and `z` all shift by that offset. So the actors on both sides of a seam sort by their feet
+`x`, `y`, and `z` all shift by that offset. So the actors on both sides of a seam sort by their feet
 together, and an actor keeps its key through a seam or a scroll: when it changes area, or the current
-area changes, its position and the layer's scroll shift by the same amount, and the engine eases the
-two together. An actor is shown fresh where it really jumps: through a fade, back from hiding, and when
-the camera is put onto the followed actor.
+area changes, its position and the layer's scroll shift by the same amount, and the engine eases the two
+together. An actor is shown fresh where it really jumps: through a fade, back from hiding, and when the
+camera is put onto the followed actor.
 
 | On screen | The `"scene:actors"` layer holds |
 |---|---|
-| The hall alone | the hall's actors, in the hall's pixels |
-| The wide hall, and the garden across the seam above it | the wide hall's actors as they are, and the garden's 96 pixels up |
-| The hall scrolling east into the wide hall | the hall's actors as they are, and the wide hall's 160 pixels to the right |
+| the hall alone | the hall's actors, in the hall's pixels |
+| the wide hall, and the garden across the seam above it | the wide hall's actors as they are, and the garden's 96 pixels up |
+| the hall scrolling east into the wide hall | the hall's actors as they are, and the wide hall's 160 pixels to the right |
 
 Every slot name gets its layer, empty or with sprites, so every layer keeps its key from frame to frame.
 A hidden actor is outside every area, so every layer leaves it out.
@@ -263,8 +261,8 @@ frame.layers = state.scene.layers(state, [&](WorldKit::Place place, std::string_
 
 `pond` is a `WorldKit::Place` of yours and `Ripple` your component returning a `retropp::Sprite`. The
 function is called once for each area on screen and each of its slots, with that area's sprites in that
-area's pixels. Write what it returns in that area's pixels too: the scene moves it into the current
-area's pixels and draws it at that slot.
+area's pixels. Write what it returns in that area's pixels too: the scene moves it into the current area's
+pixels and draws it at that slot.
 
 `fade()` is the fade over the screen while one runs ([`Fade`](drawing.md#fade)).
 
@@ -275,7 +273,7 @@ The scene is built from calls your game can make by hand, and every one of them 
 | Through | You have |
 |---|---|
 | `scene.camera()` | every `Camera` call: `place`, `position`, `scroll`, `shown`, `fade`, and `follow(world, box)` for a camera you drive by hand ([camera.md](camera.md)) |
-| `scene.actors()` | every `ActorKit::Actors` call on the scene's actors, with the ids the scene hands out: `spawn`, `remove`, `moveTo`, `get`, `set`, `act`, `box`, `key`, `fresh` ([actors/actors.md](actors/actors.md#actors)) |
+| `scene.actors()` | every `ActorKit::Actors` call on the scene's actors, with the ids the scene hands out: `spawn`, `remove`, `moveTo`, `get`, `set`, `act`, `box`, `key`, `fresh` ([actors.md](actors.md#actors)) |
 | `scene.world()`, `scene.config()` | the world, and the config the scene hands ActorKit |
 
 Three things the scene keeps for you, through calls of its own:
@@ -355,8 +353,6 @@ Every actor the world lists is spawned, in the order the world is written: for e
 Each also takes its entry's `atEdge` and `awakeWhen`, and its `name`. The scripts' waits are timed by the
 engine's active config, `retropp::EngineConfig::active`, which `EngineConfig::setActive` sets.
 
-Watch for:
-
 - **Call `validate` first.** The scene reads the world as `validate` accepts it.
 - **Place the camera first**, with `camera.place(world, box)`, for a first frame that looks at the
   followed actor; otherwise the camera comes to it on the first tick.
@@ -384,7 +380,7 @@ const ActorKit::Id marker = state.scene.following();
 |---|---|
 | the camera | follows its box each tick and takes it through every opening that leads somewhere |
 | its reach and `atEdge` | wait until another actor is followed |
-| `actors().player()` | is that actor, so `PlayerHere`, `PlayerX` and `PlayerY` are its |
+| `actors().player()` | is that actor, so `PlayerHere`, `PlayerX`, and `PlayerY` are its |
 | it is removed | `following()` is `kNoId`; a scroll or fade already running runs to its end |
 | `follow(ActorKit::kNoId)` | the camera stays where it is until the next `follow` |
 
@@ -434,7 +430,7 @@ const ActorKit::Id bat = state.scene.spawn(WorldKit::AreaActor{.actor = Bat(art)
 | `spawn(WorldActor)` | `entry.in` | `Reach::World` |
 
 The actor takes part from the next tick. An actor a script spawns, or one you spawn through
-`actors().spawn`, takes `Reach::Area`, `AtEdge::Stop` and `AwakeWhen::Always`.
+`actors().spawn`, takes `Reach::Area`, `AtEdge::Stop`, and `AwakeWhen::Always`.
 
 | Throws | When |
 |---|---|
@@ -449,7 +445,7 @@ template <class State, class Input> Step tick(const Input& input, State& state);
 ```
 
 One tick of the scene ([What the scene does in a tick](#what-the-scene-does-in-a-tick)). `input` is your
-game's input value and `state` your game state, the types your config's bindings, handlers and movers are
+game's input value and `state` your game state, the types your config's bindings, handlers, and movers are
 written for. It returns the camera's `Step`: `entered` is the place the camera came into, on the tick it
 changes area.
 
@@ -462,9 +458,7 @@ if (step.entered) {
 
 `areaName` is a member of your state.
 
-Watch for:
-
-- **A handler may call the scene** it runs in: `state.scene.actor(asker)`, `follow`, `spawn` and every
+- **A handler may call the scene** it runs in: `state.scene.actor(asker)`, `follow`, `spawn`, and every
   `actors()` call work from one.
 
 Throws what `ActorKit::tick` throws.
@@ -488,7 +482,7 @@ frame.regions = state.scene.fade();
 
 `Hud` is your component. Throws what `WorldLayers` and `ActorKit::Sprites` throw.
 
-### `camera`, `actors`, `world` and `config`
+### `camera`, `actors`, `world`, and `config`
 
 ```cpp
 Camera& camera() noexcept;
@@ -630,7 +624,7 @@ state.scene.actor(gardener).wake();     // and lets it go: awake if its rule hol
 
 Called from a handler, `freeze` holds the actor from that tick's walking on.
 
-### `frozen`, `awake` and `hidden`
+### `frozen`, `awake`, and `hidden`
 
 ```cpp
 bool frozen() const;
@@ -666,11 +660,11 @@ const std::string key = WorldKit::SceneLayerKey("actors");   // "scene:actors"
 | Call | Throws | When |
 |---|---|---|
 | the constructors | `std::logic_error` | An entry's `actor` holds another type than `ActorKit::Actor`. |
-| `follow(id)`, `actor(id)` | `std::out_of_range` | The id is any but a live actor's. |
-| `follow(name)`, `actor(name)` | `std::out_of_range` | The name is any but a live actor's. |
-| `spawn` | `std::invalid_argument` | A live actor has the entry's name. |
-| `spawn` | `std::logic_error` | The entry's `actor` holds another type than `ActorKit::Actor`. |
-| every `SceneActor` member but `id` | `std::out_of_range` | The actor has been removed. |
+| `follow(id)`, `actor(id)` | `std::out_of_range`, `WorldKit::Scene: no live actor has id N` | The id is any but a live actor's. |
+| `follow(name)`, `actor(name)` | `std::out_of_range`, `WorldKit::Scene: no actor is named '…'` | The name is any but a live actor's. |
+| `spawn` | `std::invalid_argument`, `WorldKit::Scene: an actor is already named '…'` | A live actor has the entry's name. |
+| `spawn` | `std::logic_error`, `WorldKit::Scene: actor '…' is not an ActorKit::Actor` | The entry's `actor` holds another type. |
+| every `SceneActor` member but `id` | `std::out_of_range`, naming the id | The actor has been removed. |
 | `tick` | what `ActorKit::tick` throws | |
 | `layers` | what `WorldLayers` and `ActorKit::Sprites` throw | |
 
@@ -682,5 +676,5 @@ const std::string key = WorldKit::SceneLayerKey("actors");   // "scene:actors"
 | the bindings and handlers `config` names | outlive the scene |
 | the camera, the config, the actors | the scene's own, copied in |
 | a `SceneActor` | valid while its scene is; it names the scene it came from |
-| a copy of a `Scene` | runs on by itself from where the original was: its own camera, actors and settings, the same world |
+| a copy of a `Scene` | runs on by itself from where the original was: its own camera, actors, and settings, the same world |
 | a copy of your state | carries the whole scene |

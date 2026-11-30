@@ -1,5 +1,5 @@
-// ActorKit's frozen actors: freeze, wake and frozen. A frozen actor stays exactly as it is — its
-// position, its values, where its scripts are and the ticks left in their waits, what they asked for,
+// ActorKit's frozen actors: freeze, wake, and frozen. A frozen actor stays exactly as it is — its
+// position, its values, where its scripts are, and the ticks left in their waits, what they asked for,
 // its solidity — and is still there: reported by Sprites, solid to walkers while it is solid, and a setter
 // of touch to the awake actors it meets. Its scripts stay off, an action aimed at it goes to the awake
 // actor behind it, and its place goes unchecked. On waking it carries on from what it held. The world is

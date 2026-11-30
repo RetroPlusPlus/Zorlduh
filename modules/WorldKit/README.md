@@ -4,12 +4,13 @@
 out of **areas** — dungeon rooms, overworld screens, caves — each with its own maps and art, drawn in
 layers at depths the game gives, grouped into **layouts** and joined only by the **openings** in them. A
 game says what each area is and where each opening leads; WorldKit says what is solid, takes the thing
-the screen follows through each opening — by a scroll, a fade, or seamlessly, with the next area simply
-there beyond the wall — keeps the camera within the area, and draws whatever is on screen, with the
-game's sprites at each area's actor slots: over a path, under a canopy. What walks through the world is the game's own, or a
-movement module's: WorldKit answers its questions. Its **scene** runs the whole world for a game that hands
-its camera over: every actor written in the world, the camera following one of them, each actor carried
-through the openings its reach allows, and the frame.
+the screen follows through each opening — by a scroll, a fade, or seamlessly, with the next area there
+beyond the wall — keeps the camera within the area, and draws whatever is on screen, with the game's
+sprites at each area's actor slots: over a path, under a canopy. What walks through the world is the
+game's own, a movement module's, or an **actor** of the module's own kind: a value with a mover, looks,
+and scripts. Its **scene** runs the whole world for a game that hands its camera over: every actor
+written in the world, the camera following one of them, each actor carried through the openings its
+reach allows, and the frame.
 
 The castle, [`examples/getting_started.cpp`](examples/getting_started.cpp), run by the scene (an excerpt:
 the file has the rest of each area):
@@ -31,7 +32,7 @@ return WorldKit::World{
                 …   // the wide hall, and the cellar with its bat
             },
             .actors = {{.actor = Hound(art), .in = CastleArea::WideHall, .at = {120, 80}}},
-            …   // its cell size, open value and view
+            …   // its cell size, open value, and view
         },
         …   // the grounds: the garden and the orchard, and the gardener
     },
@@ -50,29 +51,30 @@ frame.regions = state.scene.fade();
 
 | Piece | What it is | Page |
 |---|---|---|
-| `Area`, `MapLayer`, `ReservedLayer`, `ActorSlot`, `Opening`, `Layout`, `World`, `validate` | what a world is: named layouts of named areas, their layers, the depths they reserve for layers of the game's own, their slots and openings, where each leads | [docs/areas.md](docs/areas.md) |
+| `Area`, `MapLayer`, `ReservedLayer`, `ActorSlot`, `Opening`, `Layout`, `World`, `validate` | what a world is: named layouts of named areas, their layers, the depths they reserve for layers of the game's own, their slots, and their openings and where each leads | [docs/areas.md](docs/areas.md) |
 | `ActorZ`, `LayerZ`, `placeOf` | a slot's or a layer's depth, declared or drawn for an area on screen, and a place found by its names | [docs/areas.md](docs/areas.md#actorz), [docs/camera.md](docs/camera.md#actorz-layerz-by-shown) |
 | `Camera` | which layout and area the screen is in, where it looks, the scroll or fade running | [docs/camera.md](docs/camera.md) |
 | `AreaSolids` | what is solid in an area, for anything that moves | [docs/camera.md](docs/camera.md#areasolids) |
 | `WorldLayers`, `Actors`, `Fade`, `TopZ` | the areas on screen as tile layers, each alone at its declared depths and spread among the others when several are on screen, the game's sprites at an actor slot, confined to the view, the fade over them, and the depth above it all | [docs/drawing.md](docs/drawing.md) |
-| `AreaActor`, `LayoutActor`, `WorldActor`, `AnyActor`, `Reach`, `AtEdge`, `AwakeWhen` | the actors that start in an area, a layout or the world, how far each may roam, what it does at the edge of that, and when it is awake | [docs/areas.md](docs/areas.md#areaactor-layoutactor-worldactor) |
-| `Scene`, `SceneActor`, `SceneLayerKey` | the world running: the camera handed over and the actor it follows, every actor ticked, carried through openings and drawn, and each actor's reach, edge and freeze | [docs/scene.md](docs/scene.md) |
-
-The module is header-only and needs C++20. It includes the headers of the engine,
-[LayerKit](../LayerKit/README.md) and [CameraKit](../CameraKit/README.md) alone, and its actors add
-[ScriptKit](../ScriptKit/README.md)'s. It is meant to leave this repository as a standalone module.
+| `AreaActor`, `LayoutActor`, `WorldActor`, `AnyActor`, `Reach`, `AtEdge`, `AwakeWhen` | the actors that start in an area, a layout, or the world, how far each may roam, what it does at the edge of that, and when it is awake | [docs/areas.md](docs/areas.md#areaactor-layoutactor-worldactor) |
+| `Scene`, `SceneActor`, `SceneLayerKey` | the world running: the camera handed over and the actor it follows, every actor ticked, carried through openings, and drawn, and each actor's reach, edge, and freeze | [docs/scene.md](docs/scene.md) |
+| `Actor`, `Actors`, `Config`, `tick` | what an actor is, a set of live actors, the world and your triggers, bindings, and handlers, and one tick of every actor | [docs/actors.md](docs/actors.md) |
+| `Interact`, `Touch`, `Near`, `Enter`, `Becomes`, `TriggerMap` | the triggers that start scripts, ActorKit's and your own | [docs/triggers.md](docs/triggers.md) |
+| `OwnValue`, `Touched`, `X`, `Y`, `PlayerHere`, `PlayerX`, `PlayerY`, `spawn`, `remove`, `Handlers` | an actor's values, the six ActorKit fills in, and what a script asks of ActorKit and of your game | [docs/scripts.md](docs/scripts.md) |
+| `movedBy`, `Mover`, `Solids` | what moves an actor: a mover of your type, driven by your input, a value, or a function | [docs/movers.md](docs/movers.md) |
+| `Look`, `lookOf`, `Looks`, `Sprites` | what an actor shows, and the sprites of a slot | [docs/drawing.md](docs/drawing.md#look-lookof) |
 
 ## Actors
 
-ActorKit is the part of the module for the people, creatures and objects in a world: a hero, a hen, a
+ActorKit is the part of the module for the people, creatures, and objects in a world: a hero, a hen, a
 gate, a sign. You describe an actor as a plain value and spawn as many from it as you like, at any time.
 One call each tick walks every actor, works out what happened between them, and steps their scripts.
 Asked, an actor reports where it is, and a set of actors reports its sprites for you to draw.
 
 ActorKit has its own headers, `"ActorKit/…"`, its own namespace, `ActorKit`, and its own target,
 `ActorKit::ActorKit`. A game with a system of its own for what lives in the world links
-`WorldKit::WorldKit` alone. [docs/actors/concepts.md](docs/actors/concepts.md#overview) opens with an
-example of the whole use and explains each line.
+`WorldKit::WorldKit` alone. [docs/concepts.md](docs/concepts.md#an-actor-is-a-value) explains an actor,
+a set, and a tick.
 
 The scene, `WorldKit::Scene` in `"WorldKit/scene.h"`, runs ActorKit for a game: you write the actors in
 the world, hand the scene your camera, and name the actor it follows ([docs/scene.md](docs/scene.md)).
@@ -80,22 +82,9 @@ Every ActorKit call stays yours on the scene's actors. Three ways to work, in th
 
 | You want | You use |
 |---|---|
-| A world with your own system for what lives in it | WorldKit's world, camera, solids and layers. No ActorKit header is included. |
-| ActorKit, wired your own way | ActorKit's set, `tick` and `Sprites` by hand beside the camera, as the farm does. |
-| The whole world run for you | `WorldKit::Scene`, as the castle does. |
-
-| Type or function | Purpose | Reference |
-|---|---|---|
-| `Actor` | What an actor is: slot, box, solidity, own values, looks, scripts, mover, actions, the triggers it sets off. | [docs/actors/actors.md](docs/actors/actors.md#actor) |
-| `Actors`, `Id`, `Confinement` | A set of live actors. Spawn and remove them, ask one where it is, set what its walk is held inside, and freeze and wake it. | [docs/actors/actors.md](docs/actors/actors.md#actors) |
-| `Config` | The world, your Interact action, your triggers, your values and your commands. | [docs/actors/actors.md](docs/actors/actors.md#config) |
-| `tick` | One tick of every actor in a set. | [docs/actors/actors.md](docs/actors/actors.md#tick) |
-| `Interact`, `Touch`, `Near`, `Enter`, `Becomes` | ActorKit's own triggers, ready to use in a script's `on`. | [docs/actors/triggers.md](docs/actors/triggers.md#actorkits-own-triggers) |
-| `TriggerMap`, `actedOn`, `touched`, `near`, `entered`, `becomes` | Triggers of your own, each bound to a detection. | [docs/actors/triggers.md](docs/actors/triggers.md#triggers-of-your-own) |
-| `OwnValue`, `Touched`, `X`, `Y`, `PlayerHere`, `PlayerX`, `PlayerY` | An actor's own values, and the six ActorKit fills in for each actor. | [docs/actors/scripts.md](docs/actors/scripts.md#values) |
-| `spawn`, `remove`, `Handlers` | What a script asks of ActorKit, and your handlers for your own commands. | [docs/actors/scripts.md](docs/actors/scripts.md#commands) |
-| `movedBy`, `Mover`, `Solids` | What moves an actor: a mover of your type, driven by your input, a value or a function. | [docs/actors/movers.md](docs/actors/movers.md) |
-| `Look`, `lookOf`, `Looks`, `Sprites` | What an actor shows, and the sprites of a slot. | [docs/actors/drawing.md](docs/actors/drawing.md) |
+| a world with your own system for what lives in it | WorldKit's world, camera, solids, and layers; every ActorKit header stays out |
+| ActorKit, wired your own way | ActorKit's set, `tick`, and `Sprites` by hand beside the camera, as the farm does ([docs/farm.md](docs/farm.md)) |
+| the whole world run for you | `WorldKit::Scene`, as the castle does ([docs/getting-started.md](docs/getting-started.md)) |
 
 The movers are yours: `movedBy` takes any mover type with the members it lists, and `TopDownMovement`'s
 walkers are two.
@@ -104,6 +93,13 @@ walkers are two.
 |---|---|
 | `ActorKit/sprites.h` | The only ActorKit header that creates a draw type (`retropp::Sprite`). The other ActorKit headers are for simulation code. |
 | `ActorKit/tick.h` | Reads the `WorldKit::Camera` it is handed: its area, and whether a scroll or fade is running. |
+
+## Requirements
+
+C++20. The engine as the CMake target `retropp::engine`, [LayerKit](../LayerKit/README.md) as
+`LayerKit::LayerKit` and [CameraKit](../CameraKit/README.md) as `CameraKit::CameraKit`; for the actors
+and the scene, [ScriptKit](../ScriptKit/README.md) as `ScriptKit::ScriptKit`. The module is header-only
+and is meant to leave this repository as a standalone module.
 
 ## Using it
 
@@ -120,37 +116,45 @@ The directory's `CMakeLists.txt` defines two INTERFACE targets on one include di
 
 | Target | Headers | Expects |
 |---|---|---|
-| `WorldKit::WorldKit` | `"WorldKit/…"` but `scene.h` | the engine as `retropp::engine`, the layer kit as `LayerKit::LayerKit` and the camera as `CameraKit::CameraKit` |
+| `WorldKit::WorldKit` | `"WorldKit/…"` but `scene.h` | the engine as `retropp::engine`, the layer kit as `LayerKit::LayerKit`, and the camera as `CameraKit::CameraKit` |
 | `ActorKit::ActorKit` | `"ActorKit/…"` and `"WorldKit/scene.h"` | `WorldKit::WorldKit` and ScriptKit as `ScriptKit::ScriptKit`; defined when `ScriptKit::ScriptKit` exists as the directory is added |
 
 A game that includes `WorldKit/scene.h` links `ActorKit::ActorKit`.
 
 | CMake option | Default | Effect |
 |---|---|---|
-| `WORLDKIT_BUILD_EXAMPLES` | `ON` when this directory is the top-level project, otherwise `OFF` | Builds `WorldKit-example-getting-started`, the castle [docs/getting-started.md](docs/getting-started.md) walks through, and `WorldKit-example-farm`, the farmyard [docs/actors/getting-started.md](docs/actors/getting-started.md) walks through. The castle is built when `ActorKit::ActorKit` exists: it runs on the scene, with a mover of its own. The farm is built when `ActorKit::ActorKit` and `TopDownMovement::TopDownMovement` exist. |
+| `WORLDKIT_BUILD_EXAMPLES` | `ON` when this directory is the top-level project, otherwise `OFF` | Builds `WorldKit-example-getting-started`, the castle [docs/getting-started.md](docs/getting-started.md) walks through, and `WorldKit-example-farm`, the farmyard [docs/farm.md](docs/farm.md) walks through. The castle is built when `ActorKit::ActorKit` exists: it runs on the scene, with a mover of its own. The farm is built when `ActorKit::ActorKit` and `TopDownMovement::TopDownMovement` exist. |
 
 ## Documentation
 
 **Start with [docs/getting-started.md](docs/getting-started.md)**, then [docs/concepts.md](docs/concepts.md)
-for the model. The full index is [docs/README.md](docs/README.md).
+for the model. The index is [docs/README.md](docs/README.md): every page, a task index, a name index over
+both header sets, and what the module provides and what it leaves to your game.
 
-For the actors, start with [docs/actors/getting-started.md](docs/actors/getting-started.md), then
-[docs/actors/concepts.md](docs/actors/concepts.md). Their index is
-[docs/actors/README.md](docs/actors/README.md): every page, a task index, a name index, and what
-ActorKit provides and what it leaves to your game.
+| Page | Covers |
+|---|---|
+| [docs/getting-started.md](docs/getting-started.md) | the castle, run by the scene, part by part |
+| [docs/farm.md](docs/farm.md) | the farm: ActorKit wired by hand beside the game's own camera calls |
+| [docs/concepts.md](docs/concepts.md) | the model: areas, openings, solids, the camera, drawing, actors, the scene, lifetimes |
+| [docs/how-to.md](docs/how-to.md) | recipes |
+| [docs/scene.md](docs/scene.md) | the scene, and its reference |
+| [docs/areas.md](docs/areas.md), [docs/camera.md](docs/camera.md), [docs/drawing.md](docs/drawing.md) | the world's reference: `area.h`, `camera.h` with `solids.h`, `world_layers.h` with `look.h` and `sprites.h` |
+| [docs/actors.md](docs/actors.md), [docs/triggers.md](docs/triggers.md), [docs/scripts.md](docs/scripts.md), [docs/movers.md](docs/movers.md) | the actors' reference |
+| [docs/troubleshooting.md](docs/troubleshooting.md), [docs/testing.md](docs/testing.md) | symptoms and every exception; testing code that uses the module |
 
 ## Layout
 
 ```
 modules/WorldKit/
   CMakeLists.txt                    the WorldKit::WorldKit and ActorKit::ActorKit targets and the example option
+  LICENSE                           MIT
   include/WorldKit/
     area.h                          Side, Transition, Span, Destination, Opening, CellValue, MapLayer,
                                     ReservedLayer, ActorSlot, Place, Reach, AtEdge, AwakeWhen, AnyActor,
                                     AreaActor, LayoutActor, WorldActor, Area, CameraLaw, Layout, World,
                                     validate, ActorZ, LayerZ, placeOf
     solids.h                        AreaSolids
-    camera.h                        Step, Shown, ActorZ and LayerZ by Shown, Camera
+    camera.h                        Step, Shown, ActorZ and LayerZ by Shown, and Camera
     world_layers.h                  AreaLayerKey, ActorsKey, TopZ, ViewStencil, WorldLayers, Actors, Fade
     scene.h                         SceneLayerKey, SceneActor, Scene (with ActorKit::ActorKit)
   include/ActorKit/
@@ -166,14 +170,18 @@ modules/WorldKit/
     sprites.h                       Sprites
   examples/getting_started.cpp      the getting-started program: the castle and its grounds, run by the scene
   examples/farm/
-    farm.cpp                        the actors' example program: a farmyard
-    farm.h                          its places, values and commands
+    farm.cpp                        the second program: a farmyard, ActorKit wired by hand
+    farm.h                          its places, values, and commands
     scripts/                        its scripts, a file each
     shaders/                        the pond's ripple shader
     assets/                         its sheets and palette images
-  docs/                             the guide; docs/scene.md the scene
-  docs/actors/                      the actors' guide
+  docs/                             the guide: one index, fourteen pages
 ```
 
-`world_layers.h` and `scene.h` are the headers under `include/WorldKit/` that build draw types, so a
-game's simulation includes the rest and stays plain data.
+`world_layers.h` and `scene.h` are the headers under `include/WorldKit/` that build draw types, and
+`sprites.h` the one under `include/ActorKit/`, so a game's simulation includes the rest and stays plain
+data.
+
+## License
+
+MIT, in [LICENSE](LICENSE). The engine keeps its own license.

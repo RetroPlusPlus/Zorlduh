@@ -6,7 +6,7 @@
 //     const ScriptKit::Script pickUp{.name = "pick up", .on = Touch, .body = {ActorKit::remove()}};
 //
 //     const ActorKit::Handlers<State> handlers{
-//         {Cluck, [](State& state, ActorKit::Id asker, const ScriptKit::Arguments& arguments) { … }},
+//         {Cluck, [](State& state, ActorKit::Id asker, const ScriptKit::Arguments&) { state.clucking = asker; }},
 //     };
 //
 // spawn and remove are answered by ActorKit itself. Every other command a script asks for goes to the
@@ -63,7 +63,8 @@ template <class State>
 class Handlers;
 
 // What the game does for one of its commands, handed the asking actor's id:
-// {Cluck, [](State& state, ActorKit::Id asker, const ScriptKit::Arguments& arguments) { … }}.
+// {Cluck, [](State& state, ActorKit::Id asker, const ScriptKit::Arguments&) { state.clucking = asker; }}.
+
 template <class State>
 class Handler {
 public:

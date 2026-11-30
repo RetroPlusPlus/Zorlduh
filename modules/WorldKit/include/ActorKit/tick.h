@@ -1,5 +1,5 @@
 // tick — one call a tick that runs every awake actor: their scripts' requests, their walking, their
-// actions, the triggers that happen to them and their scripts. A frozen actor holds as it is.
+// actions, the triggers that happen to them, and their scripts. A frozen actor holds as it is.
 //
 //     loop.simTick([&](const retropp::InputState& in) {
 //         ActorKit::tick(state.actors, config.actors, state.camera, readInput(in), state);
@@ -142,8 +142,8 @@ inline void otherLayoutStrips(std::vector<retropp::IntRect>& strips, const World
 //      solidity it last had; one whose `solid` is yet to be worked out has it worked out here, once.
 //   3. Walking, while `camera.transitioning()` is false: each awake actor with a mover, in spawn order,
 //      is walked by its drive against its area's collision map, the boxes of the other solid actors in
-//      its area that lie apart from its own as its walk begins, frozen ones included — so two solid
-//      actors that overlap walk apart —, and what its confinement holds it inside: for every actor but
+//      its area that lie apart from its own as its walk begins, frozen ones included (so two solid
+//      actors that overlap walk apart), and what its confinement holds it inside: for every actor but
 //      the player, everything outside its area's own rectangle under Confinement::Area, and the strip
 //      beyond each edge opening that leads to another layout under Confinement::Layout. Under
 //      Confinement::None, and for the player, the map and the actors are all that stop it.
@@ -165,10 +165,10 @@ inline void otherLayoutStrips(std::vector<retropp::IntRect>& strips, const World
 //
 // Throws std::invalid_argument when `config.world` is null; std::out_of_range naming the actor for an
 // awake actor in a place outside the world or for an actor reading an unbound value — one outside its
-// own, ActorKit's six and the game's bindings — and naming the command for one missing from the
+// own, ActorKit's six, and the game's bindings — and naming the command for one missing from the
 // handlers; std::logic_error when a mover's or an action's drive is a member of another type than Input,
 // or the config's bindings or handlers are written for another type than State. Whatever a binding, a
-// handler or ScriptKit throws passes through.
+// handler, or ScriptKit throws passes through.
 template <class State, class Input>
 void tick(Actors& actors, const Config& config, const WorldKit::Camera& camera, const Input& input, State& state) {
     using detail::ActorsAccess;

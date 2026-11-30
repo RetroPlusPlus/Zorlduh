@@ -105,7 +105,7 @@ struct Detection {
 // enumerators of a game's own trigger enum, so the two sets of names stay apart.
 enum class On : std::uint32_t { Interact = 0x40000000, Touch, Near, Enter, Becomes };
 
-// ActorKit's own triggers, for a script's `on`. Touch, Near, Enter and Becomes are bound in every
+// ActorKit's own triggers, for a script's `on`. Touch, Near, Enter, and Becomes are bound in every
 // TriggerMap; Interact is the input action named in Config::interactAction.
 inline constexpr ScriptKit::Trigger Interact{On::Interact};   // an actor facing this one performs the interact action
 inline constexpr ScriptKit::Trigger Touch{On::Touch};         // an actor whose setsOff lists On::Touch meets its box
@@ -117,7 +117,7 @@ inline constexpr ScriptKit::Trigger Enter{On::Enter};         // its area become
     return {On::Becomes, value};
 }
 
-// Triggers, each bound to a detection. Every map binds ActorKit's own Touch, Near, Enter and Becomes;
+// Triggers, each bound to a detection. Every map binds ActorKit's own Touch, Near, Enter, and Becomes;
 // the rows it is built from bind the game's own triggers. Two triggers may share a detection; a trigger
 // bound twice throws std::invalid_argument when the map is built.
 class TriggerMap {

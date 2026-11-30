@@ -1,4 +1,4 @@
-// Config — what the game hands ActorKit: the world, its interact action, and its own triggers, values
+// Config — what the game hands ActorKit: the world, its interact action, and its own triggers, values,
 // and commands.
 //
 //     const ActorKit::Config config{.world = &world, .interactAction = Action::Interact};
@@ -142,7 +142,7 @@ namespace detail {
 // Fills `values` with everything the actor `live` reads: the game's values through `bindings`, its own,
 // and ActorKit's six, worked out against `player`, the player or null. Throws
 // std::out_of_range naming the actor and the value for an unbound value: one outside the actor's own,
-// ActorKit's six and the game's bindings.
+// ActorKit's six, and the game's bindings.
 template <class State>
 void gatherValues(ScriptKit::Values& values, const Live& live, const Live* player, const AnyBindings& bindings,
                   const State& state) {

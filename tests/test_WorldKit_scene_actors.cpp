@@ -202,7 +202,7 @@ private:
     Vec2i* at_;
 };
 
-// ── The game's names, input and state ──────────────────────────────────────────────────────────────
+// ── The game's names, input, and state ──────────────────────────────────────────────────────────────
 
 struct Input {
     Way way;
@@ -485,7 +485,7 @@ TEST_F(SceneActors, DespawnRemovesAnActorAsItGoesOutOfItsReachAndNeverTheFollowe
     actors().moveTo(roamer, kCourt, {66, 110});
     actors().set(roamer, Heading, Dir::Down);
     ticks(20);
-    EXPECT_FALSE(actors().has(roamer));   // the moat is not
+    EXPECT_FALSE(actors().has(roamer));   // the moat is outside it
 
     const Id marker = scene().actor("marker").id();
     scene().actor(marker).reach(Reach::Area);
@@ -539,7 +539,7 @@ TEST_F(SceneActors, HideTakesAnActorOutOfTheWorldUntilTheGamePutsItBackAndItCarr
             twinMarked = n;
         }
     }
-    EXPECT_FALSE(actors().get(plate, Pressed));     // nothing touches the plate now
+    EXPECT_FALSE(actors().get(plate, Pressed));     // the plate is untouched now
     EXPECT_EQ(actors().place(passer), kHall);        // the passer walked on through where it stood
     EXPECT_EQ(actors().get(hidden, Mine), 0);        // its wait held
 
@@ -571,7 +571,7 @@ TEST_F(SceneActors, AwakeWhenAlwaysInLayoutAndOnScreenWakeAndFreezeByTheAreasOnS
     scene().follow("marker");   // at (72, 56), the camera at y −4: the garden in view across the seam
     ticks(5);
     EXPECT_EQ(actors().position(always), (Vec2i{45, 40}));     // walks with the camera in the court
-    EXPECT_EQ(actors().position(inLayout), (Vec2i{40, 60}));   // stands: no area of the moat on screen
+    EXPECT_EQ(actors().position(inLayout), (Vec2i{40, 60}));   // stands: the moat is off screen
     EXPECT_TRUE(scene().actor(inLayout).frozen());
     EXPECT_GT(actors().position(inGarden).x, 40);               // on screen, beyond the seam
 
@@ -606,7 +606,8 @@ TEST_F(SceneActors, AnOnScreenActorWakesWhenAScrollBringsItsAreaOnScreenAndWalks
     }
     tick();   // the hall is on screen as this tick begins
     EXPECT_TRUE(scene().actor(inHall).awake());
-    EXPECT_EQ(actors().position(inHall), (Vec2i{100, 100}));   // nothing walks while a scroll runs
+    EXPECT_EQ(actors().position(inHall), (Vec2i{100, 100}));   // the world holds still while a scroll runs
+
     while (scene().camera().transitioning()) {
         tick();
     }

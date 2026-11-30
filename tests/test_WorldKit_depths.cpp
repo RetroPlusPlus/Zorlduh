@@ -1,6 +1,6 @@
 // WorldKit's depths: an area alone on screen drawn at the depths the world declares for it, and the
 // areas on screen spread so that every lower declared depth is drawn under every higher one and each
-// layer has a depth of its own — across a seam, during a scroll and through a chain of seams; the declared and
+// layer has a depth of its own — across a seam, during a scroll, and through a chain of seams; the declared and
 // the drawn depth of an actor slot and an extra layer; the world's top depth; the check on depths that
 // leave the engine's range once spread. The world is built in code, and the tests run headless.
 
@@ -119,8 +119,8 @@ struct Maps {
 enum Area : std::uint8_t { Yard, Lane, Cellar, Field };
 enum PitArea : std::uint8_t { Pit, Ledge };
 
-// An area of layout 0: its ground and canopy, the depth it reserves for rain unless `rain` is false,
-// and its actor slot.
+// An area of layout 0: its ground and canopy, the depth it reserves for rain when `rain` is true, and
+// its actor slot.
 WorldKit::Area layoutZeroArea(std::string name, const retropp::IndexGrid& map,
                               std::vector<WorldKit::Opening> openings, bool rain = true) {
     WorldKit::Area area{.name = std::move(name),
@@ -215,7 +215,7 @@ WorldKit::Camera scrollingDown(const WorldKit::World& world) {
     return camera;
 }
 
-// A camera in the lane looking at a box in its middle: the view takes in the yard to its west, the lane
+// A camera in the lane looking at a box in its middle: the view takes in the yard to its west, the lane,
 // and the field to its east.
 WorldKit::Camera alongTheChain(const WorldKit::World& world) {
     WorldKit::Camera camera{0, Area::Lane};
@@ -272,8 +272,8 @@ bool reservesRain(const WorldKit::World& world, const WorldKit::Shown& shown) {
     return false;
 }
 
-// No two drawn at one depth, every lower declared depth drawn under every higher one, and every drawn
-// depth at or under the world's top.
+// Each drawn at a depth of its own, every lower declared depth drawn under every higher one, and every
+// drawn depth at or under the world's top.
 void expectInOrder(const std::vector<Placed>& placed, const WorldKit::World& world) {
     for (std::size_t i = 0; i < placed.size(); ++i) {
         EXPECT_LE(placed[i].drawn, WorldKit::TopZ(world)) << placed[i].what;
@@ -528,9 +528,9 @@ TEST_F(Depths, ValidateRejectsADepthOutOfRangeOnceSpreadAndChecksAReservedLayerA
     EXPECT_EQ(rejection(world), "WorldKit: layout 0 'farm' area 0 'yard' layer 'rain' is at the same depth as layer 'canopy'");
 }
 
-// ── No two layers at one depth ───────────────────────────────────────────────────────────────────────
+// ── Every layer at a depth of its own ────────────────────────────────────────────────────────────────
 
-// The defect: two areas on screen, every layer at a depth of its own.
+// Two areas on screen, every layer at a depth of its own.
 TEST_F(Depths, TwoAreasAcrossASeamSubmitNoTwoLayersAtOneDepth) {
     const WorldKit::Camera camera = acrossTheSeam(world);
     ASSERT_EQ(camera.shown(world).size(), 2u);
@@ -547,7 +547,8 @@ TEST_F(Depths, DuringAScrollNoTwoLayersShareADepth) {
 
 TEST_F(Depths, AWholeFrameBuiltAsAGameBuildsItHasNoTwoLayersAtOneDepth) {
     const LayerKit::Layers seam = frameOf(acrossTheSeam(world), world);
-    EXPECT_EQ(seam.size(), 4u + 2u * 2u + 1u);   // four map layers, a slot and rain for each area, the HUD
+    EXPECT_EQ(seam.size(), 4u + 2u * 2u + 1u);   // four map layers, a slot and rain for each area, and the HUD
+
     expectNoTwoAtOneDepth(seam);
     expectNoTwoAtOneDepth(frameOf(scrollingDown(world), world));
     const LayerKit::Layers chain = frameOf(alongTheChain(world), world);

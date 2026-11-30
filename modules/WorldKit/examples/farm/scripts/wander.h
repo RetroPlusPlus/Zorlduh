@@ -1,5 +1,5 @@
 // A hen's third script: from a second after the camera comes into the field, the hen wanders — it walks
-// for most of a second, stands for about a second, turns clockwise and walks again, round and round. Each
+// for most of a second, stands for about a second, turns clockwise, and walks again, round and round. Each
 // hen is handed the way it sets off first. It steers its walker through its own Heading, and the walker
 // stops it at the fence and at anything solid in its way.
 #pragma once
