@@ -213,7 +213,7 @@ namespace detail {
 // The depth the actor slot named `slot` is drawn at in the area `shown`, an entry of Camera::shown: its
 // declared depth while the area is alone on screen, and among the areas on screen otherwise. A game
 // building a layer for an area's actors calls it with the Shown it is drawing. Throws
-// std::out_of_range, naming the layout, the area and the slot, when `slot` is missing from the area's slots.
+// std::out_of_range, naming the layout, the area, and the slot, when `slot` is missing from the area's slots.
 template <std::same_as<Shown> AreaOnScreen>
 [[nodiscard]] std::int32_t ActorZ(const World& world, const AreaOnScreen& shown, std::string_view slot) {
     return detail::spread(shown, ActorZ(world, Place{.layout = shown.layout, .area = shown.area}, slot));
@@ -222,7 +222,7 @@ template <std::same_as<Shown> AreaOnScreen>
 // The depth the layer named `name` is drawn at in the area `shown`, an entry of Camera::shown: its
 // declared depth while the area is alone on screen, and among the areas on screen otherwise. A game
 // building its own layer at a reserved layer calls it with the Shown it is drawing. Throws
-// std::out_of_range, naming the layout, the area and the layer, when `name` is missing from the area's layers.
+// std::out_of_range, naming the layout, the area, and the layer, when `name` is missing from the area's layers.
 template <std::same_as<Shown> AreaOnScreen>
 [[nodiscard]] std::int32_t LayerZ(const World& world, const AreaOnScreen& shown, std::string_view name) {
     return detail::spread(shown, LayerZ(world, Place{.layout = shown.layout, .area = shown.area}, name));

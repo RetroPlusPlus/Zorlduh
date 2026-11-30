@@ -202,7 +202,7 @@ private:
     Vec2i* at_;
 };
 
-// ── The game's names, input and state ──────────────────────────────────────────────────────────────
+// ── The game's names, input, and state ──────────────────────────────────────────────────────────────
 
 struct Input {
     Way way;

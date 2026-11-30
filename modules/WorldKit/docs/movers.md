@@ -45,15 +45,15 @@ const ActorKit::Actor hen{
 
 | Name | What it is in your program |
 |---|---|
-| `heroWalk`, `henWalk` | `TopDownMovement::WalkerConfig`s: speed, collision shape and walk animations |
+| `heroWalk`, `henWalk` | `TopDownMovement::WalkerConfig`s: speed, collision shape, and walk animations |
 | `Input` | your input struct, with `move`, a `TopDownMovement::DirectionalInput` |
 | `Heading` | a `ScriptKit::Value<retropp::Dir>` |
 | `wander` | a `ScriptKit::Script` that sets `Heading` |
 
-The walking is your mover's. `movedBy<M>(config, drive)` names a mover type, that type's config and what
+The walking is your mover's. `movedBy<M>(config, drive)` names a mover type, that type's config, and what
 drives it. For each actor spawned, ActorKit makes one `M` bound to the actor's position. Every tick it
 calls the mover's `walk` with the drive's heading and with what is solid, and reads back the mover's
-facing, box and frame.
+facing, box, and frame.
 
 `TopDownMovement::Walker` and `TopDownMovement::InputWalker` are two mover types that fit. Any type with
 the same members fits too ([A mover of your own](#a-mover-of-your-own)).
@@ -101,13 +101,13 @@ const ScriptKit::Script pace{
 
 | The value holds | The actor |
 |---|---|
-| `Dir::Up`, `Down`, `Left` or `Right` | walks that way, a tick at a time, for as long as the value holds it |
+| `Dir::Up`, `Down`, `Left`, or `Right` | walks that way, a tick at a time, for as long as the value holds it |
 | `Dir::None` | stands |
 
 - **The value is the actor's own,** listed in `ownValues`, **or one of your game's.** With a value of your
   game's, every actor driven by it walks the same way.
 - **The direction reaches the mover as its own heading type.** Any heading type with the `bool` members
-  `up`, `down`, `left` and `right` works.
+  `up`, `down`, `left`, and `right` works.
 - **A `retropp::Dir` is one of four directions.** For a diagonal heading, use a function.
 
 ### A function of the actor's values
@@ -130,7 +130,7 @@ returns. `slimeWalk` is a `TopDownMovement::WalkerConfig`.
 
 - **The function returns the heading type the mover's `walk` takes.**
 - **It is handed the actor's own values and ActorKit's six.** A value of your game's is there too when
-  one of the actor's scripts, its `solid` or one of its looks reads it. `ScriptKit::Values::get` throws
+  one of the actor's scripts, its `solid`, or one of its looks reads it. `ScriptKit::Values::get` throws
   `std::out_of_range` for a value left out.
 - **With the player in another area,** `PlayerX` and `PlayerY` equal the actor's own position, so this
   slime stands until the hero comes into its area.
@@ -314,7 +314,7 @@ Returns the `Mover` for `Actor::mover`: a mover of type `M`, walked under `confi
 | Argument | What it is |
 |---|---|
 | `M` | the mover type ([requirements](#a-mover-of-your-own)) |
-| `config` | the config `M`'s `walk`, `collision` and `frame` take; copied once, kept, and shared by every actor spawned from the value |
+| `config` | the config `M`'s `walk`, `collision`, and `frame` take; copied once, kept, and shared by every actor spawned from the value |
 | `drive` | one of [the three drives](#the-three-drives) |
 
 - **Call it where you build the actor value, after the art is loaded.** A `TopDownMovement::WalkerConfig`

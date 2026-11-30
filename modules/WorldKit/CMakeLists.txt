@@ -1,6 +1,6 @@
 # The WorldKit module: header-only, in two targets that share the include directory.
 #
-#   WorldKit::WorldKit  the world, its solids, its camera and its layers (headers "WorldKit/…"), on the
+#   WorldKit::WorldKit  the world, its solids, its camera, and its layers (headers "WorldKit/…"), on the
 #                       targets retropp::engine, LayerKit::LayerKit and CameraKit::CameraKit.
 #   ActorKit::ActorKit  the actors of a WorldKit world (headers "ActorKit/…"), on WorldKit::WorldKit and
 #                       the targets LayerKit::LayerKit and ScriptKit::ScriptKit. Defined when the project
@@ -23,7 +23,7 @@ if(TARGET ScriptKit::ScriptKit)
     target_link_libraries(ActorKit INTERFACE WorldKit::WorldKit LayerKit::LayerKit ScriptKit::ScriptKit)
 endif()
 
-# Warnings, dead-code removal at link and a stripped Release build, for each example program.
+# Warnings, dead-code removal at link, and a stripped Release build, for each example program.
 function(worldkit_example _target)
     if(MSVC)
         target_compile_options(${_target} PRIVATE /W4)

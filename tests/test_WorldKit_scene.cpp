@@ -2,7 +2,7 @@
 // world is written; the camera follows the actor named to it and carries it through the openings as the
 // camera's own calls do by hand; the frame is the world's layers and one sprite layer per slot across the
 // areas on screen, in the current area's pixels, each actor under one key across a seam or a scroll; a
-// copy runs on by itself; spawn, validate and the scene's lookups throw what they say. The
+// copy runs on by itself; spawn, validate, and the scene's lookups throw what they say. The
 // world is built in code, the actors are moved by a mover of the test's own, and the tests run headless.
 
 #include <gtest/gtest.h>
@@ -202,7 +202,7 @@ private:
     Vec2i* at_;
 };
 
-// ── The game's names, input and state ──────────────────────────────────────────────────────────────
+// ── The game's names, input, and state ──────────────────────────────────────────────────────────────
 
 struct Input {
     Way way;
@@ -449,7 +449,7 @@ TEST_F(Scenes, TheFollowedActorGoesThroughTheEastDoorExactlyAsTheCamerasOwnCalls
     scene().follow("marker");
     const Id id = markerId();
 
-    // The same marker taken through by hand: ActorKit's tick, then the camera's follow and moveTo.
+    // The same marker taken through by hand: ActorKit's tick, then the camera's follow, and moveTo.
     ActorKit::Actors hand{retropp::EngineConfig::active};
     const Id mine = hand.spawn(marker(), kCourt, {72, 56});
     hand.player(mine);

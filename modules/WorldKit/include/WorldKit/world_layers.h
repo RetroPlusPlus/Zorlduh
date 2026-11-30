@@ -7,7 +7,7 @@
 //
 // Each map layer is keyed "area:<layout>:<area>:<layer>", assembled from its map through its art,
 // placed by the camera's scroll for that area, and confined to the layout's view: the world is drawn
-// inside that rectangle of the screen alone, whatever the camera looks at, and a HUD strip, a border or a
+// inside that rectangle of the screen alone, whatever the camera looks at, and a HUD strip, a border, or a
 // panel around it is the game's. Beside the current area's layers are those of each area reached through seams that
 // is in view, as many seams away as the layout's `seamDepth` allows, and during a scroll those of the
 // area scrolling in. An area alone on screen is drawn at the depths the world declares for it; with

@@ -94,7 +94,7 @@ in the body and its own waits.
 - **An actor is live wherever it is, while it is awake.** Its scripts start and run in every area,
   whichever area the camera is in. A frozen actor's scripts hold where they are, every wait with the
   ticks it had left, until it wakes ([actors.md](actors.md#freeze-wake-and-frozen)).
-- **A script reaches its own actor's scripts by name.** `call`, `stop`, `restart` and `interrupts` name
+- **A script reaches its own actor's scripts by name.** `call`, `stop`, `restart`, and `interrupts` name
   scripts of the same actor's list, by address, so list those by address: `.scripts = {&patrol, &flee}`.
 - **A script reaches other actors through values and commands.** It sets a value another actor reads, or
   asks for a command your handler carries out.
@@ -132,7 +132,7 @@ const ActorKit::Actor dog{.slot = "actors",
 ```
 
 `wake` is a `ScriptKit::Script` that sets `Awake`. Each element of `ownValues` is a value and the worth
-every new actor starts it at. The actor's scripts, its `solid`, its looks and its mover's drive all read
+every new actor starts it at. The actor's scripts, its `solid`, its looks, and its mover's drive all read
 the actor's own instance.
 
 - **One `Value` constant serves any number of actors and kinds of actor.** A dog and a hen can both list
@@ -157,7 +157,7 @@ const ScriptKit::Bindings<State> bindings{
 const ActorKit::Config config{.world = &world, .bindings = &bindings};
 ```
 
-`State` has the members `bool gateOpen`, `int keys` and `int hour`. `ScriptKit::Bindings` is ScriptKit's
+`State` has the members `bool gateOpen`, `int keys`, and `int hour`. `ScriptKit::Bindings` is ScriptKit's
 (its `docs/commands.md`, "Bindings"): each row says how one value is read from your state and written to
 it.
 
@@ -168,7 +168,7 @@ it.
 
 ## When a request is written
 
-A `set`, a command, `ActorKit::spawn` and `ActorKit::remove` are requests. A script records a request
+A `set`, a command, `ActorKit::spawn`, and `ActorKit::remove` are requests. A script records a request
 when it reaches the entry, in step 6 of a tick, and the request is carried out in step 1 of the next.
 
 The slime's `hurt` script, hit on tick N with its `Health` at 1:
@@ -232,7 +232,7 @@ ScriptKit::Script scatter(retropp::Dir flees) {
 
 | A parameter can be | Used in the body as |
 |---|---|
-| a `ScriptKit::Value` | the value a `set`, a `waitWhile` or a condition names |
+| a `ScriptKit::Value` | the value a `set`, a `waitWhile`, or a condition names |
 | a number, a direction, any enumerator | what a `set` writes, or a command's argument |
 | a duration or a count of ticks | a `wait` |
 | an `ActorKit::Actor` | what `ActorKit::spawn` spawns |
@@ -240,7 +240,7 @@ ScriptKit::Script scatter(retropp::Dir flees) {
 Watch for:
 
 - **A script made by a function is started by its trigger alone.** It is listed by value, with an address
-  of its own, and `call`, `stop`, `restart` and `interrupts` name a script by address. Scripts that name
+  of its own, and `call`, `stop`, `restart`, and `interrupts` name a script by address. Scripts that name
   each other are constants, listed by address.
 - **Two scripts from one function have one name.** An actor that lists `pressWhile(Pressed, …)` and
   `pressWhile(Pulled, …)` has two scripts named `"press"`, and `spawn` throws `std::logic_error`. Give the
@@ -345,7 +345,7 @@ write braces:
 
 - **The worth has exactly the value's type:** an `int` for a `Value<int>`, a `bool` for a `Value<bool>`,
   the enum's own enumerator for an enum. `{Health, true}` fails to compile.
-- **`id`, `start` and `apply` are what `spawn` and `tick` call.**
+- **`id`, `start`, and `apply` are what `spawn` and `tick` call.**
 
 A value listed twice makes `spawn` throw `std::invalid_argument`.
 
@@ -434,7 +434,7 @@ A spawn asked for on tick N:
 - **`remove` takes effect once the tick's requests are all written.** What the same script asked for
   after its `remove`, on the same tick, is still carried out.
 - **Write both qualified,** `ActorKit::spawn` and `ActorKit::remove`, beside ScriptKit's entry functions.
-- **In a scene,** an actor a script spawns takes `Reach::Area`, `AtEdge::Stop` and `AwakeWhen::Always`
+- **In a scene,** an actor a script spawns takes `Reach::Area`, `AtEdge::Stop`, and `AwakeWhen::Always`
   ([scene.md](scene.md#spawn)).
 - **From your own code,** call [`Actors::spawn`](actors.md#spawn) and [`Actors::remove`](actors.md#remove).
 
@@ -477,7 +477,7 @@ const ActorKit::Handlers<State> both{
 
 - **`ActorKit::Handlers` is the type `Config` takes.** It is `ScriptKit::Handlers` with the asking
   actor's id added.
-- **A handler can change the set.** `state.actors.spawn`, `moveTo`, `set`, `freeze` and `wake` act at
+- **A handler can change the set.** `state.actors.spawn`, `moveTo`, `set`, `freeze`, and `wake` act at
   once; a `remove` takes effect once the tick's requests are all written. A scene's handler reaches
   `state.scene` the same way.
 - **A command listed twice keeps its first function.**

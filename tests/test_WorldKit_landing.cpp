@@ -1,5 +1,5 @@
 // Where a box other than the one the camera follows goes through an opening, as WorldKit works it out:
-// an empty step while the box is inside its area, beside an opening or at one that leads nowhere; through a
+// an empty step while the box is inside its area, beside an opening, or at one that leads nowhere; through a
 // scroll, carried in and into the next area's pixels, where a camera leaves the box it follows; across a
 // seam and onto a spot, the move a camera hands the box it follows; one cell in from a wall entrance;
 // into another layout with the leaving layout's carry. The world is built in code, and the tests run headless.

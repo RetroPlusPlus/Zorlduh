@@ -2,7 +2,7 @@
 
 How the world and its actors reach the screen: the layers of the areas in view, the three ways to draw
 actors, how the layers stack, what an actor shows, sprite keys, and the reference for `world_layers.h`,
-`look.h` and `sprites.h`.
+`look.h`, and `sprites.h`.
 
 ```cpp
 #include "WorldKit/world_layers.h"   // AreaLayerKey, ActorsKey, TopZ, ViewStencil, WorldLayers, Actors, Fade
@@ -117,7 +117,7 @@ The `"farm:"` prefix is the farm's; use one of your own. The frame calls it for 
 ## How the layers stack
 
 Depth is the engine's z axis: a layer with a higher `z` is drawn over one with a lower `z`. An area's map
-layers, its reserved layers and its actor slots are all on that axis, so one area says:
+layers, its reserved layers, and its actor slots are all on that axis, so one area says:
 
 | Depth | What | Kind |
 |---|---|---|
@@ -176,14 +176,14 @@ const ActorKit::Actor dog{.slot = "actors", .solid = true,
                           .mover = ActorKit::movedBy<TopDownMovement::Walker>(dogWalk, Heading)};
 ```
 
-`Awake` and `Heading` are values the dog owns, `dogAsleep` is an `ActorKit::Look` and `dogWalk` a
+`Awake` and `Heading` are values the dog owns, `dogAsleep` is an `ActorKit::Look`, and `dogWalk` a
 `TopDownMovement::WalkerConfig`.
 
 - **Conditions are read on the frame the actor is drawn.** A condition reads the actor's own values,
-  ActorKit's six and your game's, like any expression of the actor's.
+  ActorKit's six, and your game's, like any expression of the actor's.
 - **Order matters.** The first look that holds is shown. Put an unconditional look last, as the default.
 - **A look can be mirrored:** `Look::flipX` and `Look::flipY` flip the art.
-- **An actor with a box, scripts and an empty look is an area that reacts:** a tripwire, a zone that
+- **An actor with a box, scripts, and an empty look is an area that reacts:** a tripwire, a zone that
   starts a script when the hero walks in.
 - **One sprite per actor.** For a shadow or a carried item, add sprites of your own to the same layer,
   placed from `Actors::position` ([actors.md](actors.md#actors)).
@@ -283,8 +283,8 @@ goes out under a throwaway key, which the engine mounts as a new sprite, in plac
 | Tick | Your code | The sprite's key |
 |---|---|---|
 | 1 | `tick` alone | `actor:3:1` |
-| 2 | `tick`, then `moveTo` and `fresh` | `actor:3:1:a` |
-| 3 | `tick`, then `moveTo` and `fresh` again | `actor:3:1:b` |
+| 2 | `tick`, then `moveTo`, and `fresh` | `actor:3:1:a` |
+| 3 | `tick`, then `moveTo`, and `fresh` again | `actor:3:1:b` |
 | 4 | `tick`, then `fresh`, the actor standing where it was | `actor:3:1:b` |
 | 5 | `tick` alone | `actor:3:1` |
 
@@ -394,7 +394,7 @@ world — an effect, the HUD — takes a depth above it:
 inline std::int32_t HudZ(const WorldKit::World& world) { return WorldKit::TopZ(world) + 1; }
 ```
 
-It is worked out over every map layer, reserved layer and actor slot of every area, with N the number of
+It is worked out over every map layer, reserved layer, and actor slot of every area, with N the number of
 areas in the world:
 
 | A layer declared at `z` | Drawn at most at |
@@ -446,7 +446,7 @@ frame.layers.push_back(LayerKit::SpriteLayer("rain", rainZ, {Rain(state)},
                                              {.scroll = state.camera.scroll(world), .regions = WorldKit::ViewStencil(view)}));
 ```
 
-`Rain` is your component, `rainZ` its depth and `view` your `CameraKit::View`.
+`Rain` is your component, `rainZ` its depth, and `view` your `CameraKit::View`.
 
 ## `Look`, `lookOf`
 
@@ -477,7 +477,7 @@ arrowLeft.flipX = true;
 ```
 
 `sheet` is the `retropp::AtlasManifest` the renderer returned for your sheet, `kArrow` a slot number on
-it and `arrowPalette` a `retropp::PaletteId`.
+it, and `arrowPalette` a `retropp::PaletteId`.
 
 | `lookOf` argument | What it is |
 |---|---|
@@ -579,7 +579,7 @@ for (const WorldKit::Shown& shown : state.camera.shown(world)) {
 
 | Throws | When |
 |---|---|
-| `std::out_of_range` | a look's condition reads a value outside the actor's own, ActorKit's six and your bindings |
+| `std::out_of_range` | a look's condition reads a value outside the actor's own, ActorKit's six, and your bindings |
 | `std::logic_error` | `config.bindings` is written for another type than `State` |
 | what the mover's `frame` throws | a `TopDownMovement` walker throws `std::logic_error` when the walk animation for its direction is empty |
 

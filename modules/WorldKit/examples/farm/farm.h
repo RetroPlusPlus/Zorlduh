@@ -1,4 +1,4 @@
-// What the farmyard's scripts are written in: its places, ActorKit's triggers, its values and its one
+// What the farmyard's scripts are written in: its places, ActorKit's triggers, its values, and its one
 // command. Each script is a file of its own in scripts/, and every one of them includes this.
 #pragma once
 

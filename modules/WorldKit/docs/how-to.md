@@ -1,7 +1,7 @@
 # How-to
 
 Recipes for the tasks a game meets once it has more than one area and things living in them: the world,
-layers and depth, movement by hand, the scene, switches, values and scripts, and sets of actors. Each
+layers and depth, movement by hand, the scene, switches, values, and scripts, and sets of actors. Each
 recipe is independent.
 
 The snippets use these names from your game:
@@ -63,7 +63,7 @@ The scene
 - [React to a new area](#react-to-a-new-area)
 - [Save and load by copying the scene](#save-and-load-by-copying-the-scene)
 
-Switches, values and scripts
+Switches, values, and scripts
 
 - [Open and shut something with Interact](#open-and-shut-something-with-interact)
 - [Make an actor solid while a value holds](#make-an-actor-solid-while-a-value-holds)
@@ -139,8 +139,8 @@ walker.walk(walkConfig, directions, solids);
 ```
 
 `doorShut` is a `bool` of your game's, `doorCells` the door's `retropp::IntRect` in the area's pixels,
-`overlaps` your rectangle test, and `walker`, `walkConfig` and `directions` a `TopDownMovement::InputWalker`,
-its config and the tick's `TopDownMovement::DirectionalInput`. TopDownMovement's walkers take any callable
+`overlaps` your rectangle test, and `walker`, `walkConfig`, and `directions` a `TopDownMovement::InputWalker`,
+its config, and the tick's `TopDownMovement::DirectionalInput`. TopDownMovement's walkers take any callable
 `bool(retropp::IntRect)` as their solid query. Draw the shut door yourself, as a sprite in the doorway.
 
 ## Draw areas with different art
@@ -311,7 +311,7 @@ const WorldKit::Area glade{
 ```
 
 `renderer` is your `retropp::Renderer`, `pixels` the sheet's indices, `leaves` a `retropp::PaletteId`, and
-`kGroundZ`, `kActorsZ` and `kOverheadZ` depths from your depth table.
+`kGroundZ`, `kActorsZ`, and `kOverheadZ` depths from your depth table.
 
 The player, drawn at the `"actors"` slot, is over the ground and under the canopy; the ground shows
 through the canopy's gaps and everywhere the canopy's map holds 0.
@@ -336,7 +336,7 @@ frame.layers.push_back(WorldKit::Actors(camera, world, "actors", {Player(state),
 frame.layers.push_back(WorldKit::Actors(camera, world, "flyers", {Birds(state)}));
 ```
 
-`Player`, `Walkers` and `Birds` are your components returning `LayerKit::Sprites`. An actor of ActorKit
+`Player`, `Walkers`, and `Birds` are your components returning `LayerKit::Sprites`. An actor of ActorKit
 names its slot in `slot`, and a [scene](scene.md#drawing) draws every slot its areas declare.
 
 - **Each slot is a sprite layer of its own,** with its own key.
@@ -380,7 +380,7 @@ under every area's canopy ([drawing.md](drawing.md#how-the-layers-stack)).
 - **Every area you draw it for reserves it.** `LayerZ` throws `std::out_of_range` for an area that lacks
   the layer: reserve it in every area, or build the layer for the areas that have it.
 - **The key names the area,** so each area's layer keeps its own scroll as the camera moves.
-- **Any layer kind fits.** A `TileLayer`, `RasterLayer` or `ImageLayer` takes the same depth, scroll and
+- **Any layer kind fits.** A `TileLayer`, `RasterLayer`, or `ImageLayer` takes the same depth, scroll and
   regions.
 - **With a scene,** walk `state.scene.camera().shown(world)` in the same way, as the castle does for its
   leaves ([getting-started.md](getting-started.md#9-drawing-it)).
@@ -395,7 +395,7 @@ std::map<std::pair<int, int>, std::vector<Thing>> things;   // by layout and are
 ```
 
 `Thing` is your type. `step.entered` says when the camera's place changes, so that is where an area's
-things come into being, wake or are put away; `camera.layout()` and `camera.area()` say where the screen
+things come into being, wake, or are put away; `camera.layout()` and `camera.area()` say where the screen
 is at any moment.
 
 Across a seam the next area is on screen before the thing followed crosses, so its things are too. Draw
@@ -443,7 +443,7 @@ if (step.move != retropp::Vec2i{}) {
 }
 ```
 
-`walker` is a `TopDownMovement::InputWalker`, `walkConfig` its `WalkerConfig` and `directions` the tick's
+`walker` is a `TopDownMovement::InputWalker`, `walkConfig` its `WalkerConfig`, and `directions` the tick's
 `TopDownMovement::DirectionalInput`.
 
 - **The walker is placed only when the camera moves it,** so its stride and facing stay its own: a
@@ -639,7 +639,7 @@ loop.renderLoop([&] {
 
 `world` is your validated world with its actors written in it, including one named `"marker"`;
 `Castle` and `Hall` your layout and area numbers; `config` your `ActorKit::Config` with its `world` left
-out; and `readInput`, `loop` and `renderer` your input function, run loop and renderer.
+out; and `readInput`, `loop`, and `renderer` your input function, run loop, and renderer.
 
 - **`config` names your bindings and handlers** for `State`, the type you hand `tick`. A game whose actors
   use the world alone writes `WorldKit::Scene{world, camera}`.
@@ -716,7 +716,7 @@ const WorldKit::AreaActor bat{.actor = Bat(art), .at = {24, 24}, .atEdge = World
 
 `Despawn` removes it as its center steps onto the stairs, or crosses a door's gap, and retires its id. To
 keep it for later, `Hide` puts it out of the world instead: a hidden actor is outside every area, passed
-over by every layer and every tick, with its id, its values and its scripts kept. Put it back when your
+over by every layer and every tick, with its id, its values, and its scripts kept. Put it back when your
 game wants it:
 
 ```cpp
@@ -753,14 +753,14 @@ into view.
 | `InLayout` | any area of its layout is on screen |
 | `OnScreen` | its own area is on screen |
 
-- **On screen** is the camera's area, the areas across seams in view and the area scrolling in.
+- **On screen** is the camera's area, the areas across seams in view, and the area scrolling in.
 - **A frozen actor carries on from exactly where it stopped:** its waits keep the ticks they had left.
 - **To hold one still by hand,** call `state.scene.actor(id).freeze()`; `wake()` hands it back to its
   rule.
 
 ## Change a slot's sprites on their way to the screen
 
-Hand `layers` a function. It is called with each area on screen, each of its slots and that slot's
+Hand `layers` a function. It is called with each area on screen, each of its slots, and that slot's
 sprites, and what it returns is drawn:
 
 ```cpp
@@ -808,7 +808,7 @@ if (step.entered) {
 }
 ```
 
-`music`, `themeOf` and `in` are your game's. By hand, `camera.follow` returns the same `Step`.
+`music`, `themeOf`, and `in` are your game's. By hand, `camera.follow` returns the same `Step`.
 
 | To know | Read |
 |---|---|
@@ -823,7 +823,7 @@ if (step.entered) {
 
 ## Save and load by copying the scene
 
-A scene is a plain value: its camera, its config and every actor, with their positions, values and
+A scene is a plain value: its camera, its config, and every actor, with their positions, values and
 scripts' progress. Copying your state copies all of it.
 
 ```cpp
@@ -1011,7 +1011,7 @@ Each actor hands it the values it wants:
 ```
 
 - **A script made this way is started by its trigger.** Scripts that other scripts name in `call`, `stop`,
-  `restart` or `interrupts` are constants listed by address.
+  `restart`, or `interrupts` are constants listed by address.
 - **Build each actor value once and spawn from it.** Every actor spawned from one value shares the one
   script.
 
@@ -1108,7 +1108,7 @@ Keep one `Actors` value for each group, tick each, and send each group's sprites
 
 ```cpp
 struct State {
-    ActorKit::Actors actors;   // the hero and everything it touches, blocks and acts on
+    ActorKit::Actors actors;   // the hero and everything it touches, blocks, and acts on
     ActorKit::Actors lights;   // torches and lamps: they share values alone with the rest
     WorldKit::Camera camera{0, 0};
     bool night = false;
@@ -1150,7 +1150,7 @@ const ScriptKit::Script kindle{.name = "kindle", .on = ActorKit::Becomes(Night),
 | sprites on one layer | join both `Sprites` results into one list for the area's layer; each sprite's `z` sorts it among all of them |
 | sprites on separate layers | give the sets' actors different `slot` names |
 
-- **Touch, near, Interact and solidity work inside a set.** Keep actors that touch, block or act on each
+- **Touch, near, Interact, and solidity work inside a set.** Keep actors that touch, block, or act on each
   other in one set, as the hero and everything it meets are here.
 - **Each set counts its ids from 1.** Keep each id with the set it came from.
 - **A set you leave out of a tick stays as it is.** Skip `actors` while a menu is open and the torches

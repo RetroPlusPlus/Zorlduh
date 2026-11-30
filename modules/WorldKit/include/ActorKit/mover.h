@@ -10,7 +10,7 @@
 //
 // The mover's type is the game's. movedBy is instantiated in the game's code, where that type is seen,
 // and ActorKit makes one mover per actor spawned, bound to that actor's position, walks it every tick by
-// its drive, and reads back its facing, its collision box and its frame.
+// its drive, and reads back its facing, its collision box, and its frame.
 #pragma once
 
 #include <concepts>
@@ -100,7 +100,7 @@ public:
     [[nodiscard]] virtual const retropp::AnimationFrame& frame() const = 0;
 };
 
-// What movedBy captured: the mover's type, its config and its drive.
+// What movedBy captured: the mover's type, its config, and its drive.
 class MoverKind {
 public:
     virtual ~MoverKind() = default;
@@ -113,7 +113,7 @@ public:
 };
 
 // A heading of one direction, handed to a mover's walk: it converts to any heading type with `up`,
-// `down`, `left` and `right` flags, setting the one flag `direction` names. Dir::None leaves all four false.
+// `down`, `left`, and `right` flags, setting the one flag `direction` names. Dir::None leaves all four false.
 struct Heading {
     retropp::Dir direction = retropp::Dir::None;
 
@@ -260,7 +260,7 @@ private:
 //     tick (&Input::move);
 //   - a ScriptKit::Value<retropp::Dir>, the actor's own or the game's: the mover is walked toward that
 //     one direction, handed over as a value that converts to the mover's heading type — any type with
-//     bool `up`, `down`, `left` and `right` — and Dir::None holds it where it is;
+//     bool `up`, `down`, `left`, and `right` — and Dir::None holds it where it is;
 //   - a function of the actor's values, `D(const ScriptKit::Values&)`, for a heading the game works out.
 //
 // The drive by a member is checked against the type of the input handed to tick, and walking with

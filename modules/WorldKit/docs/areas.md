@@ -135,7 +135,7 @@ struct Span {
 The cells an edge opening covers along its wall, both ends included, counted from the map's top-left.
 
 ```cpp
-const WorldKit::Opening eastDoor{.name = "east door", .side = WorldKit::Side::East, .span = {6, 9}};      // rows 6, 7, 8 and 9
+const WorldKit::Opening eastDoor{.name = "east door", .side = WorldKit::Side::East, .span = {6, 9}};      // rows 6, 7, 8, and 9
 const WorldKit::Opening northWall{.name = "north wall", .side = WorldKit::Side::North, .span = {1, 18}};  // columns 1 to 18
 ```
 
@@ -281,7 +281,7 @@ struct MapLayer {
 ```
 
 One tile map of an area, drawn on a layer of its own at the depth you declare. The ground is a map layer;
-a path under the player's feet, a canopy over the player's head and the roof of a cave mouth are more of
+a path under the player's feet, a canopy over the player's head, and the roof of a cave mouth are more of
 them.
 
 ```cpp
@@ -434,7 +434,7 @@ changed with `SceneActor::atEdge`.
 | `Hide` | It goes out and is put away. | It is put away on the tick its center steps onto the spot. |
 
 A hidden actor is out of the world, outside every area: every layer leaves it out, every tick passes over
-it, and walkers pass through where it stood. It keeps its id, its values and where its scripts are, and
+it, and walkers pass through where it stood. It keeps its id, its values, and where its scripts are, and
 comes back when the game puts it in a place of the world with `actors().moveTo`
 ([scene.md](scene.md#the-edge-of-a-reach)).
 
@@ -522,7 +522,7 @@ struct WorldActor {
 };
 ```
 
-An actor that starts in the world: an entry of an area's, a layout's or the world's `actors`. Where you
+An actor that starts in the world: an entry of an area's, a layout's, or the world's `actors`. Where you
 write it is how far it may roam, its [`Reach`](#reach):
 
 ```cpp
@@ -531,8 +531,8 @@ const WorldKit::LayoutActor hound{.actor = Hound(art), .in = CastleArea::WideHal
 const WorldKit::WorldActor marker{.name = "marker", .actor = Marker(art), .in = {Castle, Hall}, .at = {76, 68}};   // in the world's: anywhere
 ```
 
-`Guard`, `Hound`, `Marker` and `art` are your functions returning an `ActorKit::Actor` and what they make
-it from; `Castle`, `Hall` and `CastleArea::WideHall` are your layout and area numbers.
+`Guard`, `Hound`, `Marker`, and `art` are your functions returning an `ActorKit::Actor` and what they make
+it from; `Castle`, `Hall`, and `CastleArea::WideHall` are your layout and area numbers.
 [scene.md](scene.md#overview) shows the three written in a world.
 
 | Field | Meaning | Default |
@@ -590,7 +590,7 @@ WorldKit::Area meadow{.name = "meadow",
 - **Every depth is your game's,** from the one table it keeps its depths in. An area alone on screen is
   drawn at exactly those depths; with more areas on screen, the depths are spread so every lower one stays
   under every higher one ([drawing.md](drawing.md#how-the-layers-stack)).
-- **Collision, the openings and the camera read the collision map alone.** The layers are drawn.
+- **Collision, the openings, and the camera read the collision map alone.** The layers are drawn.
 - **The maps are yours and outlive the world.**
 
 ## `CameraLaw`
@@ -599,7 +599,7 @@ WorldKit::Area meadow{.name = "meadow",
 using CameraLaw = std::function<retropp::Vec2i(retropp::IntRect bounds, retropp::PixelSize view, retropp::Vec2i focus)>;
 ```
 
-Where the camera should be within an area, given the rectangle it may show, the view's size and the point
+Where the camera should be within an area, given the rectangle it may show, the view's size, and the point
 it looks at. `CameraKit::follow` is one, and the default; any function of this shape fits, including a
 lambda that reads your game's own state.
 
@@ -637,7 +637,7 @@ struct Layout {
 };
 ```
 
-A named set of areas that share one cell size, one open value, one view, one camera law and the settings
+A named set of areas that share one cell size, one open value, one view, one camera law, and the settings
 of their transitions: an overworld, a dungeon. Area indices are positions in `areas`.
 
 ```cpp
@@ -652,7 +652,7 @@ WorldKit::Layout dungeon{
 };
 ```
 
-`entrance`, `hall` and `treasury` are `WorldKit::Area`s of yours.
+`entrance`, `hall`, and `treasury` are `WorldKit::Area`s of yours.
 
 | Field | Meaning | Default |
 |---|---|---|
@@ -715,7 +715,7 @@ void validate(const World& world);
 
 Checks the world and throws `std::invalid_argument` for the first problem it finds. Call it once after
 building the world, so a wrong link is found at startup. Each message names the layout and the area by
-index and by name, and the layer, slot, opening or actor by name:
+index and by name, and the layer, slot, opening, or actor by name:
 `WorldKit: layout 0 'overworld' area 1 'lake' opening 'east door' …`.
 
 ```cpp
@@ -724,7 +724,7 @@ WorldKit::validate(world);
 ```
 
 The checks run layout by layout, and within a layout area by area — each area's names, maps, layers,
-slots, openings and actors in that order — then the layout's actors; then the world's actors.
+slots, openings, and actors in that order — then the layout's actors; then the world's actors.
 
 | Rejected | Message ends |
 |---|---|
@@ -764,7 +764,7 @@ slots, openings and actors in that order — then the layout's actors; then the 
 | a layout's actor whose `in` is an area the layout lacks | `actor N '…' is in area A, which the layout lacks` |
 | a world's actor whose `in` is a place the world lacks | `actor N '…' is in layout L area A, which the world lacks` |
 
-An actor entry is named by its level, its index among that level's `actors` and its name:
+An actor entry is named by its level, its index among that level's `actors`, and its name:
 `WorldKit: layout 0 'castle' area 0 'hall' actor 0 'guard' …` for an area's,
 `WorldKit: layout 0 'castle' actor 0 '' …` for a layout's, and `WorldKit: actor 0 'marker' …` for the
 world's. The entries are checked in the order the scene spawns them, so the second use of a name is the

@@ -6,7 +6,7 @@
 //     wall and walking into it the picture holds still, with trees whose canopy the marker passes under
 //     and leaves falling from them; and an orchard east of the garden through a door that scrolls.
 //   - Five inhabitants, each written in the world where it belongs: the marker, steered with the arrow
-//     keys, WASD or a d-pad, goes anywhere and the camera follows it; a guard paces the hall and stops at
+//     keys, WASD, or a d-pad, goes anywhere and the camera follows it; a guard paces the hall and stops at
 //     its door; a gardener tends the grounds, through the orchard's door and back, and stops at the seam
 //     into the castle; a hound roams the castle and stops at the seam until the marker touches it, and from
 //     then on goes anywhere; a bat in the cellar flies onto the stairs and is gone.
@@ -191,7 +191,7 @@ enum Tile : std::uint16_t { kFloor, kWall, kStairs, kMarker, kGuard, kGardener, 
 
 // The art: a sheet of eight 8×8 tiles; a sheet of three for what hangs over the grounds (a clear slot,
 // the canopy, and a falling leaf), whose index 0 is transparent so the ground shows through; and three
-// palettes, one for the halls, one for the cellar and one for the grounds.
+// palettes, one for the halls, one for the cellar, and one for the grounds.
 struct Art {
     retropp::AtlasId tiles{};
     retropp::AtlasId overhead{};
@@ -303,7 +303,7 @@ LayerKit::Sprites Leaves(std::uint32_t ticks, const retropp::IndexGrid& garden, 
 
 // ── The mover ────────────────────────────────────────────────────────────────────────────────────
 
-// Which way a rover is headed: up, down, left or right, or standing.
+// Which way a rover is headed: up, down, left, or right, or standing.
 struct Way {
     bool up = false;
     bool down = false;
@@ -404,7 +404,7 @@ const ScriptKit::Script pace{
 };
 
 // The hound roams a clockwise round of the wide hall, standing a moment between legs: up to the north
-// edge, where the seam into the grounds holds it, right to the east wall, down and left. The legs up and
+// edge, where the seam into the grounds holds it, right to the east wall, down, and left. The legs up and
 // right end against what holds it, so each round lines itself up again whatever stood in its way. The leg
 // up is the longer, so once the hound goes anywhere it takes it on across the seam into the garden, and
 // the leg down brings it back.

@@ -1,7 +1,7 @@
 // The ActorKit module: spawning and removing actors, ids, an Actors value copied whole; own values, the
-// game's values and ActorKit's six; scripts by address and by value, and a script function; the trigger
+// game's values, and ActorKit's six; scripts by address and by value, and a script function; the trigger
 // map and every detection; starting scripts; solidity by a value; walking by each drive, against the map,
-// other actors and an area's edge; the player carried through a scroll, a fade and a seam by the
+// other actors, and an area's edge; the player carried through a scroll, a fade, and a seam by the
 // game's own camera calls; the order of a tick; spawn and remove from a script; handlers; act; looks; and
 // the sprites the actors report, drawn through WorldKit beside a sprite of the game's own. The world is
 // built in code and the actors are moved by a mover of the test's own and by TopDownMovement's walkers.
@@ -423,7 +423,7 @@ Actor slider(SliderConfig config = {}) {
 // An actor with an empty mover and an 8×8 box.
 Actor block(ActorKit::Scripts scripts = {}) { return {.slot = "actors", .box = {.x = 0, .y = 0, .width = 8, .height = 8}, .scripts = scripts}; }
 
-// ── Spawning, ids and the live actors ──────────────────────────────────────────────────────────────
+// ── Spawning, ids, and the live actors ──────────────────────────────────────────────────────────────
 
 TEST_F(Farm, SpawnHandsOutIdsFromOneInOrderAndNeverHandsOneOutTwice) {
     ActorKit::Actors& actors = state.actors;
@@ -1084,7 +1084,7 @@ TEST_F(Farm, ARequestMadeOnOneTickIsWrittenAtTheTopOfTheNextBeforeAnythingWalks)
     EXPECT_EQ(state.actors.position(mover), (Vec2i{41, 40}));
 }
 
-// ── spawn, remove and handlers from a script ───────────────────────────────────────────────────────
+// ── spawn, remove, and handlers from a script ───────────────────────────────────────────────────────
 
 const ScriptKit::Script lightUp{.name = "light up", .on = Enter, .body = {set(Lit, true)}};
 const Actor kEgg{.slot = "actors", .box = {.x = 0, .y = 0, .width = 8, .height = 8}, .scripts = {&lightUp}};

@@ -90,16 +90,16 @@ loop.renderLoop([&] {
 | `Cell::Open` | the open value of your collision maps |
 | `kView` | your `CameraKit::View` |
 | `Guard`, `Hound`, `Marker`, `art` | your functions returning an `ActorKit::Actor`, and what they make the actor from |
-| `config` | your `ActorKit::Config` with its `world` left out: the interact action, your triggers, values and commands |
+| `config` | your `ActorKit::Config` with its `world` left out: the interact action, your triggers, values, and commands |
 | `readInput` | your function from the engine's input to your game's input value |
-| `loop`, `renderer`, `frame` | your `retropp::RunLoop`, `retropp::Renderer` and `retropp::FrameDrawState` |
+| `loop`, `renderer`, `frame` | your `retropp::RunLoop`, `retropp::Renderer`, and `retropp::FrameDrawState` |
 
 The result: the marker walks under the pad, the camera follows it, and walking out through the east door
 scrolls the wide hall in with the marker carried through. The guard paces the hall and is held at its
 door. The hound roams both rooms. [getting-started.md](getting-started.md) builds this out into a program
 you can run; the sections below explain each piece.
 
-A game with a system of its own for what lives in its world uses the world, the camera and the drawing
+A game with a system of its own for what lives in its world uses the world, the camera, and the drawing
 calls alone, and includes WorldKit's headers alone. [Where each part lives](#where-each-part-lives-in-a-game)
 lists both shapes.
 
@@ -125,7 +125,7 @@ WorldKit::Area glade{.name = "glade",
 | an area is its own map | where the view reaches past an edge of an area that stands alone there, the layers below show through |
 
 Areas are grouped in layouts, and a world is a list of layouts. A layout is a list of areas that share a
-cell size, an open collision value, a view, a camera law and the settings of their transitions: an
+cell size, an open collision value, a view, a camera law, and the settings of their transitions: an
 overworld is a layout, a dungeon is another. Every layout and area has a `name`, unique among its
 layout's areas or among the world's layouts, and an index, its position in the list.
 
@@ -160,7 +160,7 @@ An opening is a way out of an area and, through its `leadsTo`, a way into anothe
 ```
 
 Each opening carries its `transition`, how it is gone through, and its destination: a layout (its own
-unless it names another), an area and the name of an opening in it, and for a scroll or a seam an
+unless it names another), an area, and the name of an opening in it, and for a scroll or a seam an
 `offset` that shifts the next area, in cells, from where the pair of openings lines it up.
 
 | Transition | What happens going through | Constraints `validate` checks |
@@ -189,7 +189,7 @@ if (!camera.transitioning()) {
 }
 ```
 
-`walker` is a `TopDownMovement::InputWalker`, `config` its `WalkerConfig` and `directions` the tick's
+`walker` is a `TopDownMovement::InputWalker`, `config` its `WalkerConfig`, and `directions` the tick's
 `TopDownMovement::DirectionalInput`.
 
 | Pixel or cell | Solid |
@@ -310,7 +310,7 @@ frame.regions = WorldKit::Fade(camera, world);
 
 `Player` is your component returning the player's sprites, in the current area's pixels.
 
-Depth is the engine's z axis, and an area's map layers, reserved layers and actor slots share it. So the
+Depth is the engine's z axis, and an area's map layers, reserved layers, and actor slots share it. So the
 player walks over a path, under a canopy, into the shade of a cave mouth, by depth alone. A see-through
 cell of a layer is one drawn through a slot of its sheet whose pixels are all transparent indices, and the
 layers below show through it. Whatever is drawn over the whole world — effects, a HUD — takes a depth above
@@ -332,7 +332,7 @@ Every layer of a frame has a depth of its own, and the declared depths can be co
 ## An actor is a value
 
 `ActorKit::Actor` is a struct you fill in with designated initializers. Every field is optional. A sign,
-a gate, a hen and the hero are all `Actor`s, and differ in which fields are set.
+a gate, a hen, and the hero are all `Actor`s, and differ in which fields are set.
 
 ```cpp
 const ActorKit::Actor gate{.slot = "actors", .box = {.x = 0, .y = 0, .width = 8, .height = 16},
@@ -378,7 +378,7 @@ const ActorKit::Id hen = state.scene.actors().spawn(Hen(brown), {.layout = 0, .a
 state.scene.actors().set(hen, Heading, retropp::Dir::Left);
 ```
 
-`Hen` is your function returning an `ActorKit::Actor`, `brown` a `retropp::PaletteId` and `Heading` a
+`Hen` is your function returning an `ActorKit::Actor`, `brown` a `retropp::PaletteId`, and `Heading` a
 `ScriptKit::Value<retropp::Dir>` the hen owns.
 
 | Call | What it does |
@@ -394,7 +394,7 @@ state.scene.actors().set(hen, Heading, retropp::Dir::Left);
 
 - **Ids count from 1 in spawn order.** Each id is handed out once, so an id you kept names the same actor
   for as long as that actor lives. `ActorKit::kNoId` is 0.
-- **An `Actors` value is plain data.** Copying it copies every actor with its position, its values and its
+- **An `Actors` value is plain data.** Copying it copies every actor with its position, its values, and its
   scripts' progress, and the copy runs on by itself.
 
 [actors.md](actors.md#actors) has every member.
@@ -417,7 +417,7 @@ input value for the tick.
 | 2. Solidity | each actor's `solid` is evaluated |
 | 3. Walking | each actor with a mover walks by its drive; this step waits while the camera runs a scroll or a fade |
 | 4. Actions | each action an actor performs this tick starts the matching scripts of the actor it faces |
-| 5. Triggers | touch, near, enter and becomes are detected, and the scripts they set off start |
+| 5. Triggers | touch, near, enter, and becomes are detected, and the scripts they set off start |
 | 6. Scripts | every running script advances and records what it asks for |
 
 A script asks, and the next tick writes. With the gate above and a hero walking right into it:
@@ -432,19 +432,19 @@ The two ways of running actors hold the world differently while a scroll or a fa
 | Way | While a scroll or a fade runs |
 |---|---|
 | `ActorKit::tick` by hand | the actors stand still and their scripts keep running: a wait that began before a 32-tick scroll is 32 ticks further on when the scroll ends |
-| the scene | the whole world holds still: every actor's scripts, waits, triggers and walking wait for the transition to end, and the followed actor alone is carried |
+| the scene | the whole world holds still: every actor's scripts, waits, triggers, and walking wait for the transition to end, and the followed actor alone is carried |
 
 - **An actor spawned by a script takes part from the tick after its spawn;** `Sprites` reports it from the
   frame it is spawned on.
-- **A frozen actor holds as it is:** its position, values, scripts and waits, while it is still drawn,
+- **A frozen actor holds as it is:** its position, values, scripts, and waits, while it is still drawn,
   still solid if it was, and still touched by the awake actors it meets.
 
 [actors.md](actors.md#tick) has the exact rule of each step.
 
 ## Values
 
-Scripts, `solid`, looks and movers all read values. A value is a `ScriptKit::Value<T>` constant, where `T`
-is `bool`, `int` or an enum. There are three kinds, by where the worth is kept.
+Scripts, `solid`, looks, and movers all read values. A value is a `ScriptKit::Value<T>` constant, where `T`
+is `bool`, `int`, or an enum. There are three kinds, by where the worth is kept.
 
 ```cpp
 const ScriptKit::Value<bool> Awake;      // each dog's own
@@ -471,9 +471,9 @@ const ActorKit::Config config{.bindings = &bindings};
 - **Every value an actor reads is one of the three.** For any other value, `tick` throws
   `std::out_of_range` naming the actor and the value.
 - **Actors affect each other through values.** One actor's script sets a value of your game's, and
-  another actor's `solid`, look or `Becomes` trigger reads it.
+  another actor's `solid`, look, or `Becomes` trigger reads it.
 
-[scripts.md](scripts.md) covers values, scripts and commands in full.
+[scripts.md](scripts.md) covers values, scripts, and commands in full.
 
 ## Triggers
 
@@ -536,11 +536,11 @@ A walking actor stops at three things:
 | the box of every other solid actor in its area and its set, frozen ones included, once the two boxes are apart | all |
 | the edge of its confinement: by default the edge of its area | all but the set's player, which walks out through the area's openings |
 
-An actor's confinement is `Area`, `Layout` or `None`; the scene sets it from the actor's reach and what
+An actor's confinement is `Area`, `Layout`, or `None`; the scene sets it from the actor's reach and what
 it does at the edge. An actor with a mover takes its box and its facing from the mover, and shows the
 mover's frame while every one of its looks' conditions is false.
 
-[movers.md](movers.md) covers movers, confinement and a mover of your own.
+[movers.md](movers.md) covers movers, confinement, and a mover of your own.
 
 ## The scene
 
@@ -554,13 +554,13 @@ state.scene.follow("marker");
 
 | The scene | What it does |
 |---|---|
-| actors are written in the world, in an area's, a layout's or the world's `actors` | the level is how far each may roam, its reach: its area, its layout, or anywhere; the scene spawns them all into one ActorKit set, so every actor meets every other whatever its reach |
-| `follow` names the actor the camera follows | each tick the scene runs the actors, follows that actor's box with the camera and moves the actor where the camera says, as the by-hand calls above do |
-| every other actor goes through an opening inside its reach | by the opening's transition, the screen holding still for it; at an opening outside its reach it stops, despawns or hides, as its `atEdge` says |
+| actors are written in the world, in an area's, a layout's, or the world's `actors` | the level is how far each may roam, its reach: its area, its layout, or anywhere; the scene spawns them all into one ActorKit set, so every actor meets every other whatever its reach |
+| `follow` names the actor the camera follows | each tick the scene runs the actors, follows that actor's box with the camera, and moves the actor where the camera says, as the by-hand calls above do |
+| every other actor goes through an opening inside its reach | by the opening's transition, the screen holding still for it; at an opening outside its reach it stops, despawns, or hides, as its `atEdge` says |
 | each actor is awake or frozen by its rule | always, while its layout is on screen, or while its area is; a frozen actor holds exactly as it is and carries on when it wakes |
 | the frame is the world's layers and one sprite layer per slot | holding the actors of every area on screen in the current area's pixels, so they sort by their feet together and keep their sprites across a seam or a scroll |
 
-The camera, the actors and every call beneath them stay yours: `scene.camera()` and `scene.actors()`.
+The camera, the actors, and every call beneath them stay yours: `scene.camera()` and `scene.actors()`.
 [scene.md](scene.md) has the whole of it.
 
 ## Several sets
@@ -581,7 +581,7 @@ ActorKit::tick(state.lights, config, state.camera, input, state);
 | walking | actors stop at each other's solid boxes | actors pass through each other |
 | ids | count from 1 | each set counts from 1; sprite keys carry the set's own number, so every key in a frame is distinct |
 
-Put actors that touch, block or act on each other in one set. Use separate sets for groups that share only
+Put actors that touch, block, or act on each other in one set. Use separate sets for groups that share only
 values, or that you draw on different layers. A scene keeps one set. [how-to.md](how-to.md) has a worked
 example.
 
@@ -598,13 +598,13 @@ example.
 | **By hand:** `Camera` | at the start, then `place`d at the first thing it follows | the game state |
 | `Actors` | at startup, empty; `spawn` at startup, on entering an area, from a script | the game state |
 | `camera.solids(world)` | every tick | the tick, handed to whatever moves |
-| `ActorKit::tick`, then `camera.follow(world, box)` and `moveTo` | every tick | the tick |
+| `ActorKit::tick`, then `camera.follow(world, box)`, and `moveTo` | every tick | the tick |
 | `WorldLayers`, a layer per area over `Sprites`, `Fade` | every frame | the components that draw the world |
-| **The scene:** `Scene` | once, from the world, the camera and the game's `ActorKit::Config` | the game state, in place of the `Camera` and the `Actors` |
-| `scene.tick(input, state)` | every tick | the tick, in place of `tick`, `follow` and the moving lines |
-| `scene.layers(state)`, `scene.fade()` | every frame | the frame, in place of `WorldLayers`, the layers per area and `Fade` |
+| **The scene:** `Scene` | once, from the world, the camera, and the game's `ActorKit::Config` | the game state, in place of the `Camera` and the `Actors` |
+| `scene.tick(input, state)` | every tick | the tick, in place of `tick`, `follow`, and the moving lines |
+| `scene.layers(state)`, `scene.fade()` | every frame | the frame, in place of `WorldLayers`, the layers per area, and `Fade` |
 
-`world_layers.h`, `scene.h` and `ActorKit/sprites.h` are the headers that build draw types. Simulation
+`world_layers.h`, `scene.h`, and `ActorKit/sprites.h` are the headers that build draw types. Simulation
 code includes the others and runs with the engine library alone.
 
 ## Lifetimes
@@ -614,9 +614,9 @@ What the module keeps a pointer to, and what it copies.
 | Object | Rule |
 |---|---|
 | the maps | yours; the world keeps their addresses, so they outlive the world |
-| the `World` | outlives the camera, the solid query, a scene and the layers, all of which read it on each call; the camera and the layers take it as an argument, the scene keeps its address |
+| the `World` | outlives the camera, the solid query, a scene, and the layers, all of which read it on each call; the camera and the layers take it as an argument, the scene keeps its address |
 | a `Camera` | a plain value in your state; it copies |
-| a `Scene` | a plain value in your state: its camera, config and actors are its own, copied in; a copy runs on by itself from where the original was |
+| a `Scene` | a plain value in your state: its camera, config, and actors are its own, copied in; a copy runs on by itself from where the original was |
 | a `SceneActor` | valid while its scene is; it names the scene it came from |
 | an `Actor` value | copied by `spawn` and by the scene; a temporary works |
 | a script listed by address (`&release`) | outlives every `Actors` value with an actor that lists it: declare it at namespace scope |
@@ -643,5 +643,5 @@ void spawnBell(ActorKit::Actors& actors) {
 
 `BellRung` is a `ScriptKit::Value<bool>`. Declare the script at namespace scope, as a constant, or list it
 by value, `.scripts = {ring}`, so the actor keeps its own copy. A script that other scripts name in `call`,
-`stop`, `restart` or `interrupts` is named by address, so declare that one at namespace scope
+`stop`, `restart`, or `interrupts` is named by address, so declare that one at namespace scope
 ([scripts.md](scripts.md)).

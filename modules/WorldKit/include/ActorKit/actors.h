@@ -14,7 +14,7 @@
 //
 // Spawn copies the value it is handed, so any number of actors come from one value, at any time. Each
 // live actor has its place and position, its own values, its mover, its scripts' running state, its
-// confinement and whether it is frozen; the tick (tick.h) runs the awake ones and Sprites (sprites.h)
+// confinement, and whether it is frozen; the tick (tick.h) runs the awake ones and Sprites (sprites.h)
 // reports what they all show. An Actors value is plain data: a copy runs on by itself from where the
 // original was.
 #pragma once
@@ -245,8 +245,8 @@ public:
     }
 
     // Records `id` as the player; kNoId clears it. The player walks out through its area's openings, where
-    // every other actor stops at its area's edge, and the values PlayerHere, PlayerX and PlayerY are filled
-    // from it. Moving the camera is the game's own call to WorldKit, with what player(), box and place
+    // every other actor stops at its area's edge, and the values PlayerHere, PlayerX, and PlayerY are filled
+    // from it. Moving the camera is the game's own call to WorldKit, with what player(), box, and place
     // report.
     void player(Id id) {
         if (id != kNoId) {
@@ -268,7 +268,7 @@ public:
     [[nodiscard]] Confinement confinement(Id id) const { return require(id).confinement; }
 
     // Freezes the actor: from the next tick it stays exactly as it is until wake. Its position, its values,
-    // where its scripts are, what they asked for and the ticks left in their waits all hold, and so does
+    // where its scripts are, what they asked for, and the ticks left in their waits all hold, and so does
     // its solidity. It is still there: Sprites reports it, its box stops walkers while it is solid, and it
     // touches and nears the awake actors it meets. Each tick passes over it: it stands, its actions wait
     // for it to wake, an action aimed at it goes to the next actor whose box holds the point, and its
@@ -315,7 +315,7 @@ public:
     }
 
     // Puts the actor at `at` in `place` at once. It is how the game carries an actor where WorldKit's
-    // camera says it goes — through a scroll, a fade or a seam — and how it warps one.
+    // camera says it goes — through a scroll, a fade, or a seam — and how it warps one.
     void moveTo(Id id, WorldKit::Place place, retropp::Vec2i at) {
         detail::Live& live = require(id);
         live.place = place;
@@ -400,7 +400,7 @@ private:
     }
 
     // Every value the actor reads through the game's bindings — the ones outside its own and ActorKit's
-    // six: its scripts', its `solid`'s, its looks', its triggers' and its mover's.
+    // six: its scripts', its `solid`'s, its looks', its triggers', and its mover's.
     [[nodiscard]] static std::vector<ScriptKit::ValueId> gameReadsOf(const detail::Live& live) {
         std::vector<ScriptKit::ValueId> ids;
         const auto add = [&](ScriptKit::ValueId id) {

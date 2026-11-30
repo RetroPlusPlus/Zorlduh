@@ -1,6 +1,6 @@
 // WorldKit's depths: an area alone on screen drawn at the depths the world declares for it, and the
 // areas on screen spread so that every lower declared depth is drawn under every higher one and each
-// layer has a depth of its own — across a seam, during a scroll and through a chain of seams; the declared and
+// layer has a depth of its own — across a seam, during a scroll, and through a chain of seams; the declared and
 // the drawn depth of an actor slot and an extra layer; the world's top depth; the check on depths that
 // leave the engine's range once spread. The world is built in code, and the tests run headless.
 
@@ -215,7 +215,7 @@ WorldKit::Camera scrollingDown(const WorldKit::World& world) {
     return camera;
 }
 
-// A camera in the lane looking at a box in its middle: the view takes in the yard to its west, the lane
+// A camera in the lane looking at a box in its middle: the view takes in the yard to its west, the lane,
 // and the field to its east.
 WorldKit::Camera alongTheChain(const WorldKit::World& world) {
     WorldKit::Camera camera{0, Area::Lane};
@@ -547,7 +547,8 @@ TEST_F(Depths, DuringAScrollNoTwoLayersShareADepth) {
 
 TEST_F(Depths, AWholeFrameBuiltAsAGameBuildsItHasNoTwoLayersAtOneDepth) {
     const LayerKit::Layers seam = frameOf(acrossTheSeam(world), world);
-    EXPECT_EQ(seam.size(), 4u + 2u * 2u + 1u);   // four map layers, a slot and rain for each area, the HUD
+    EXPECT_EQ(seam.size(), 4u + 2u * 2u + 1u);   // four map layers, a slot and rain for each area, and the HUD
+
     expectNoTwoAtOneDepth(seam);
     expectNoTwoAtOneDepth(frameOf(scrollingDown(world), world));
     const LayerKit::Layers chain = frameOf(alongTheChain(world), world);

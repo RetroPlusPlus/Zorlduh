@@ -1,8 +1,8 @@
 # Testing
 
-How to test code that uses the module. The world, the camera, the actors and the scene are deterministic:
-the next state depends on the current state, the world, the config, the input and your game state alone.
-A test builds a small world in code, ticks in a loop and asserts the result. Everything but a mover's
+How to test code that uses the module. The world, the camera, the actors, and the scene are deterministic:
+the next state depends on the current state, the world, the config, the input, and your game state alone.
+A test builds a small world in code, ticks in a loop, and asserts the result. Everything but a mover's
 frame runs headless.
 
 The snippets use `assert`; use your test framework's assertions in their place.
@@ -29,7 +29,7 @@ The snippets use `assert`; use your test framework's assertions in their place.
 |---|---|
 | `World`, `validate`, `placeOf`, `ActorZ`, `LayerZ` | the engine library alone, and a world built in code |
 | `Camera`, `AreaSolids`, `shown`, `fade` | the same: a camera runs headless |
-| `WorldLayers`, `Actors`, `Fade`, `TopZ` | the same: the layers are plain values, and a test reads their keys, depths and scrolls |
+| `WorldLayers`, `Actors`, `Fade`, `TopZ` | the same: the layers are plain values, and a test reads their keys, depths, and scrolls |
 | `ActorKit::Actors`, `tick`, triggers, scripts, values, commands, movers, sprite keys | the same, with an engine config whose `timing` you set |
 | `Sprites`, for actors shown by a look | the same: a `Look` can be filled in by hand |
 | `lookOf` | a `retropp::AtlasManifest`; one filled in by hand works |
@@ -121,7 +121,7 @@ WorldKit::validate(world);
 ```
 
 - **The maps outlive the world,** and the world everything that reads it.
-- **The art names a sheet by number alone.** A headless test reads the layers' keys, depths and scrolls
+- **The art names a sheet by number alone.** A headless test reads the layers' keys, depths, and scrolls
   alone, so any sheet number works; give every map value an entry, since `WorldLayers` throws
   `std::out_of_range` for a value missing from its layer's art.
 - **Call `validate` in every test,** so a broken test world fails loudly at its first line.
@@ -253,7 +253,7 @@ assert(layers[1].z == 1);
 
 - **A braced place picks the declared depth;** a `Shown` from `camera.shown` picks the drawn one
   ([camera.md](camera.md#actorz-layerz-by-shown)).
-- **Assert keys and depths, then scrolls:** `layers[n].key`, `layers[n].z` and `layers[n].scroll` are plain
+- **Assert keys and depths, then scrolls:** `layers[n].key`, `layers[n].z`, and `layers[n].scroll` are plain
   values.
 
 ## A test state and config for actors
@@ -372,7 +372,7 @@ assert((state.actors.position(heroId) == retropp::Vec2i{52, 44}));   // its 8-pi
 assert(state.actors.facing(heroId) == retropp::Dir::Right);
 ```
 
-Assert on `position`, `box` and `facing`. For a wall, walk into the edge of the room: its first open pixel
+Assert on `position`, `box`, and `facing`. For a wall, walk into the edge of the room: its first open pixel
 is 8.
 
 ## Test Interact

@@ -83,7 +83,7 @@ const ActorKit::Config config{.world = &world, .interactAction = Action::Interac
 | `world` | your `WorldKit::World` |
 
 The torch lights when the hero's box comes within 24 pixels of the torch's. The chest opens when the
-hero stands below it, faces up and presses Interact; from its other three sides it stays shut.
+hero stands below it, faces up, and presses Interact; from its other three sides it stays shut.
 
 ## ActorKit's own triggers
 
@@ -110,7 +110,7 @@ trigger:
 
 | The script | Result |
 |---|---|
-| is off, its `when` holds and its `from` fits | It starts. Its first entries run on this tick, and what they ask for is written on the next. |
+| is off, its `when` holds, and its `from` fits | It starts. Its first entries run on this tick, and what they ask for is written on the next. |
 | is off, and its `when` is false at that moment | It stays off. |
 | is off, and its `from` names another side | It stays off. |
 | is running or waiting | It carries on where it is. |
@@ -133,7 +133,7 @@ ActorKit detects five things. Each of its own triggers is bound to one, and so i
 | [Entered](#entered) | `Enter` | `entered()` |
 | [Becomes](#becomes) | `Becomes(value)` | `becomes()` |
 
-Acted on, touched and near work within one `Actors` value and one area: an actor detects the actors of
+Acted on, touched, and near work within one `Actors` value and one area: an actor detects the actors of
 its own set that are in its own area ([concepts.md](concepts.md#several-sets)). A scene keeps every actor
 in one set.
 
@@ -323,7 +323,7 @@ const ActorKit::TriggerMap senses{
 
 - **Your enum and ActorKit's stay apart.** Number your enumerators from 0 as usual; ActorKit's own are
   numbered from `0x40000000`.
-- **Every map binds ActorKit's own `Touch`, `Near`, `Enter` and `Becomes`.** Your rows are added to them.
+- **Every map binds ActorKit's own `Touch`, `Near`, `Enter`, and `Becomes`.** Your rows are added to them.
 - **A trigger has a row.** A script whose `on` is a trigger outside the map stays off.
 - **A trigger bound twice** makes the `TriggerMap` constructor throw `std::invalid_argument`.
 
@@ -343,7 +343,7 @@ detections a body sets off.
 | Enumerator | Used in |
 |---|---|
 | `On::Touch`, `On::Near` | an actor's `setsOff`: its body sets off `ActorKit::Touch` and `ActorKit::Near` in the actors it meets |
-| `On::Interact`, `On::Enter`, `On::Becomes` | the triggers below, set off by your Interact action, the camera and a value |
+| `On::Interact`, `On::Enter`, `On::Becomes` | the triggers below, set off by your Interact action, the camera, and a value |
 
 ## `Interact`, `Touch`, `Near`, `Enter`, `Becomes`
 
@@ -404,7 +404,7 @@ const ActorKit::TriggerMap poking{
 | Member | What it does |
 |---|---|
 | `TriggerMap()` | a map of ActorKit's own triggers; the default of `Config::triggers` |
-| `TriggerMap(rows)` | your rows, then ActorKit's own `Touch`, `Near`, `Enter` and `Becomes` |
+| `TriggerMap(rows)` | your rows, then ActorKit's own `Touch`, `Near`, `Enter`, and `Becomes` |
 | `Row` | one row: a trigger enumerator and the detection it is bound to |
 | `detectionOf(kind)` | the detection bound to the trigger whose `ScriptKit::Trigger::kind` is `kind`; an empty optional for a trigger outside the map |
 | `rows()` | every row, yours first |

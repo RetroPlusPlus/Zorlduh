@@ -6,7 +6,7 @@
 //     ActorKit::Actor gate{.look = {{GateOpen, open}, {shut}}};   // open while GateOpen holds, else shut
 //     ActorKit::Actor egg{.look = eggLook};                       // always the one look
 //
-// A condition reads the actor's values — its own, ActorKit's and the game's — on the frame the actor is
+// A condition reads the actor's values — its own, ActorKit's, and the game's — on the frame the actor is
 // drawn. An actor with a mover shows the mover's frame while every look's condition is false.
 #pragma once
 

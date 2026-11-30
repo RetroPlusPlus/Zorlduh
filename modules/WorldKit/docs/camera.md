@@ -5,7 +5,7 @@ takes the thing it follows through the openings, what it hands back each tick, t
 the solid query.
 
 ```cpp
-#include "WorldKit/camera.h"   // Step, Shown, ActorZ and LayerZ by Shown, Camera
+#include "WorldKit/camera.h"   // Step, Shown, ActorZ and LayerZ by Shown, and Camera
 #include "WorldKit/solids.h"   // AreaSolids
 ```
 
@@ -324,7 +324,7 @@ as the box walks toward it. `place`, and the switch of a fade, go straight to th
 
 ## A scroll in numbers
 
-With the defaults (32 ticks, a carry of 16), a 10 × 8 box and a 160-pixel-wide area whose east door is
+With the defaults (32 ticks, a carry of 16), a 10 × 8 box, and a 160-pixel-wide area whose east door is
 rows 6–9:
 
 | Tick | What happens |
@@ -439,7 +439,7 @@ for (const WorldKit::Shown& shown : camera.shown(world)) {
 }
 ```
 
-`Rain` is your component, `state` your game state and `view` your `CameraKit::View`.
+`Rain` is your component, `state` your game state, and `view` your `CameraKit::View`.
 
 | On screen | A layer declared at depth `d` is drawn at |
 |---|---|
@@ -451,7 +451,7 @@ for (const WorldKit::Shown& shown : camera.shown(world)) {
 - **The depth changes as neighbors come into and leave view.** Build the layer each frame from the
   `Shown` of that frame.
 
-Both throw `std::out_of_range`, naming the layout, the area and the slot or layer, when the name is
+Both throw `std::out_of_range`, naming the layout, the area, and the slot or layer, when the name is
 missing from the area's slots or layers.
 
 ## `AreaSolids`

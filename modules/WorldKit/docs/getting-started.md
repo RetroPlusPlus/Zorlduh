@@ -2,8 +2,8 @@
 
 This page builds a complete program on the module, run by its [scene](scene.md): a castle and the grounds
 outside it, two layouts joined by a seam, and five inhabitants, each written in the world where it
-belongs. You steer the marker with the arrow keys, WASD or a d-pad; the camera follows it through a door,
-down stairs and across the seam. A guard paces the hall and stops at its door. A gardener tends the
+belongs. You steer the marker with the arrow keys, WASD, or a d-pad; the camera follows it through a door,
+down stairs, and across the seam. A guard paces the hall and stops at its door. A gardener tends the
 grounds, through the orchard's door and back, and stops at the seam into the castle. A hound roams the
 castle and stops at the seam until the marker touches it; from then on it goes anywhere. A bat in the
 cellar flies onto the stairs and is gone.
@@ -20,7 +20,7 @@ is what compiles.
 - [4. The world, with who lives where](#4-the-world-with-who-lives-where)
 - [5. The mover](#5-the-mover)
 - [6. The inhabitants and their scripts](#6-the-inhabitants-and-their-scripts)
-- [7. The input, the state and the handler](#7-the-input-the-state-and-the-handler)
+- [7. The input, the state, and the handler](#7-the-input-the-state-and-the-handler)
 - [8. The scene](#8-the-scene)
 - [9. Drawing it](#9-drawing-it)
 - [10. Where to go next](#10-where-to-go-next)
@@ -28,7 +28,7 @@ is what compiles.
 ## 1. Build it
 
 The program needs the engine as the CMake target `retropp::engine`, LayerKit as `LayerKit::LayerKit`,
-CameraKit as `CameraKit::CameraKit` and ScriptKit as `ScriptKit::ScriptKit`, so that WorldKit defines
+CameraKit as `CameraKit::CameraKit`, and ScriptKit as `ScriptKit::ScriptKit`, so that WorldKit defines
 `ActorKit::ActorKit`, which the scene is part of. Add them and turn the examples on:
 
 ```cmake
@@ -52,7 +52,7 @@ The executable lands in the build tree under `modules/WorldKit/`.
 | Do this | What you see |
 |---|---|
 | Start | The hall, the square marker in it, and the guard walking east. The guard is held at the edge of the east door, walks back west, and goes on pacing. |
-| Walk east through the door | The wide hall slides in while the marker is carried through. The hound sets off on its round: up to the north wall, where it is held, then right, down and left. |
+| Walk east through the door | The wide hall slides in while the marker is carried through. The hound sets off on its round: up to the north wall, where it is held, then right, down, and left. |
 | Walk up to the north wall | The green garden is there beyond the wall, the gardener standing in it. Walk on up into it and the picture holds still: the garden was already on screen. |
 | Stay in the garden | The gardener walks east out through the garden's door, comes back in through it from the orchard, then walks south to the garden's south edge, where the seam into the castle holds it, and round again. Leaves drift down the garden, over the inhabitants and under the trees. |
 | Walk east through the garden's door | The orchard slides in, with its trees. |
@@ -113,7 +113,7 @@ so the ground shows through between the leaves:
 
 ## 4. The world, with who lives where
 
-The world is two layouts, the castle and the grounds, and each area, layout and the world itself lists
+The world is two layouts, the castle and the grounds, and each area, layout, and the world itself lists
 the inhabitants that start there:
 
 ```cpp
@@ -250,7 +250,7 @@ public:
 
 `walk` takes a `Way`, four flags, and the `ActorKit::Solids` the scene hands it each tick: the area's
 walls, the solid inhabitants beside it, and what its reach holds it inside. ActorKit takes any mover type
-with a `walk`, a `facing`, a `collision` and a `frame` ([movers.md](movers.md)); a game with a movement
+with a `walk`, a `facing`, a `collision`, and a `frame` ([movers.md](movers.md)); a game with a movement
 module hands its walkers in the same way. The marker's rover is driven by the input's `way`; each other
 inhabitant's by its own `Heading`, which its scripts set.
 
@@ -280,7 +280,7 @@ ActorKit::Actor Hound(const Art& art) {
 ```
 
 The marker is solid and sets off `Touch` in what it walks onto. The hound owns a `Heading`, which its
-rover walks by; the guard, the gardener and the bat are written the same way, with scripts of their own.
+rover walks by; the guard, the gardener, and the bat are written the same way, with scripts of their own.
 Each script starts on `ActorKit::Enter`, when the camera comes into the inhabitant's area:
 
 ```cpp
@@ -312,7 +312,7 @@ it; the gardener's is the grounds, so it goes through the orchard's door and bac
 castle holds it; the bat's `atEdge` is `Despawn`, so the stairs, which lead outside the cellar, remove it
 ([scene.md](scene.md#the-edge-of-a-reach)).
 
-## 7. The input, the state and the handler
+## 7. The input, the state, and the handler
 
 ```cpp
 // What the player does on one tick: the way the pad is held.
@@ -366,7 +366,7 @@ camera follows. Each tick, `tick` runs every inhabitant and the camera
 | What happens | Done by the scene |
 |---|---|
 | each inhabitant's scripts step and its rover walks | through ActorKit, against the area's walls and its reach |
-| the marker goes through a door, onto the stairs, across the seam | the camera's scroll, fade or seam, the marker carried; every other inhabitant holds still while a scroll or fade runs |
+| the marker goes through a door, onto the stairs, across the seam | the camera's scroll, fade, or seam, the marker carried; every other inhabitant holds still while a scroll or fade runs |
 | the gardener goes through the orchard's door | it walks on in through the doorway on the other side |
 | the hound and the gardener meet the seam | held there: it leads outside their reach |
 | the bat steps onto the stairs | removed: `AtEdge::Despawn` |

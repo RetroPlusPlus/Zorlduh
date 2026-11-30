@@ -1,4 +1,4 @@
-// The scene: a world running. The game hands it the world, the camera it created and its ActorKit config;
+// The scene: a world running. The game hands it the world, the camera it created, and its ActorKit config;
 // the scene spawns every actor the world lists, runs them each tick, carries them through the openings,
 // moves the camera with the actor it follows, and draws it all.
 //
@@ -13,7 +13,7 @@
 //         renderer.renderFrame(frame);
 //     });
 //
-// `world` is a validated World whose areas, layouts and world list their actors (area.h); `config` is the
+// `world` is a validated World whose areas, layouts, and world list their actors (area.h); `config` is the
 // game's ActorKit::Config, whose `world` the scene sets. Every actor the scene holds is an ordinary ActorKit
 // actor in one ActorKit::Actors set, reached through actors(); the camera is reached through camera().
 // Each actor also has the scene's own settings, reached through actor(): how far it may roam, what it does
@@ -288,7 +288,7 @@ public:
             }
         }
 
-        // While a scroll or a fade runs, the whole world holds still: steps 5, 6 and 8 wait, and only the
+        // While a scroll or a fade runs, the whole world holds still: steps 5, 6, and 8 wait, and only the
         // followed actor is carried.
         const bool held = camera_.transitioning();
 
@@ -374,7 +374,7 @@ public:
     // SceneLayerKey, drawn at the depth ActorZ gives that slot for the first area on screen that has it,
     // with the current area's scroll, confined to the current layout's view, and holds ActorKit::Sprites
     // of every area on screen with that slot, each area's moved into the current area's pixels: its
-    // sprites' x, y and z shifted by where that area sits in them. So the actors of every area on screen
+    // sprites' x, y, and z shifted by where that area sits in them. So the actors of every area on screen
     // sort by their feet together, and each sprite keeps its key and eases with the layer when the current
     // area changes. Every slot name gets its layer, empty or with sprites. Throws what WorldLayers and
     // ActorKit::Sprites throw.

@@ -1,6 +1,6 @@
 // The WorldKit module: what validate rejects, what is solid in an area, the camera within an area, a
 // scroll and a fade tick by tick — within a layout and into another — a seamless join, the areas
-// shown and their map layers, the world's top depth, the actor slots and the sprite layer drawn at
+// shown and their map layers, the world's top depth, the actor slots, and the sprite layer drawn at
 // one, and the fade region. The world is built in code, and every test runs headless.
 
 #include <gtest/gtest.h>
@@ -98,7 +98,7 @@ retropp::TileCatalog art() {
 }
 
 // Two layouts. Every area has a ground layer at depth 0. Layout 0 is four areas: 0 is one screen with
-// an east door to 1, a south road to 2 and a stairs spot fading to 3, with a canopy layer at depth 7
+// an east door to 1, a south road to 2, and a stairs spot fading to 3, with a canopy layer at depth 7
 // and an actor slot at depth 5; 1 is two screens wide, with a well that fades into layout 1 and an
 // actor slot at depth 3; 2 is one and a half wide, with its north road two cells left of 0's south
 // one, a south door scrolling into layout 1 one cell askew, an east door that is only an entrance, and

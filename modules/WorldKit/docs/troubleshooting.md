@@ -1,11 +1,11 @@
 # Troubleshooting
 
-Symptoms, their causes and the fix for each: first the world, the camera and the scene, then the actors.
+Symptoms, their causes, and the fix for each: first the world, the camera, and the scene, then the actors.
 The last two sections list every compile error and every exception of both header sets.
 
 ## Contents
 
-The world, the camera and the scene
+The world, the camera, and the scene
 
 - [The camera holds still](#the-camera-holds-still)
 - [The next area lands off to one side](#the-next-area-lands-off-to-one-side)
@@ -168,7 +168,7 @@ does, and its reach and `atEdge` wait.
 | It is hidden. | Put it back with `actors().moveTo` ([A hidden actor stays away](#a-hidden-actor-stays-away)). |
 | A scroll or a fade is running. | The whole world holds still while one runs, and carries on after it. |
 | `scene.tick` is left out of the tick. | Call it once a tick. |
-| It is held by its drive, a wall or a solid actor. | See [An actor stands still](#an-actor-stands-still). |
+| It is held by its drive, a wall, or a solid actor. | See [An actor stands still](#an-actor-stands-still). |
 
 ## A hidden actor stays away
 
@@ -193,9 +193,9 @@ does, and its reach and `atEdge` wait.
 
 | Cause | Fix |
 |---|---|
-| Its trigger has yet to happen to this actor. | See the next three sections for Interact, touch and near. |
+| Its trigger has yet to happen to this actor. | See the next three sections for Interact, touch, and near. |
 | The script's `when` was false at the moment the trigger happened. | `when` is tested once, when the trigger happens. Make the condition true before the trigger, or start the script on `ActorKit::Becomes` of the condition's value. |
-| The script has a `from`, and its trigger is touch, near, enter or becomes. | Leave `from` at `Any`: a side applies to `Interact` and to triggers bound to `actedOn`. |
+| The script has a `from`, and its trigger is touch, near, enter, or becomes. | Leave `from` at `Any`: a side applies to `Interact` and to triggers bound to `actedOn`. |
 | Its `on` is a trigger of your own that the trigger map leaves out, or the map is missing from the config. | Add the row, and set `.triggers` in your `ActorKit::Config` ([triggers.md](triggers.md#triggers-of-your-own)). |
 | Its `on` is `ActorKit::Enter` and the actor is in another area than the camera. | It starts when the camera comes into the actor's area. An actor your code moves into the camera's area with `moveTo` keeps its `Enter` scripts off. |
 | Its `on` is `ActorKit::Becomes(value)` and the value was already true on the actor's first tick. | The trigger happens when the value goes from false to true. Start it false. |
@@ -251,7 +251,7 @@ A trigger starts a script that is off, and a script still running carries on whe
 
 ## A change shows up a tick later
 
-A script's `set`, command, `ActorKit::spawn` and `ActorKit::remove` are written at the start of the next
+A script's `set`, command, `ActorKit::spawn`, and `ActorKit::remove` are written at the start of the next
 tick ([scripts.md](scripts.md#when-a-request-is-written)).
 
 | What you see | Why |
@@ -363,28 +363,28 @@ and `follow` the hero.
 
 ## Actors in two sets pass through each other
 
-Touch, near, Interact and solidity work within one `Actors` value.
+Touch, near, Interact, and solidity work within one `Actors` value.
 
 | To | Do |
 |---|---|
-| have them touch, block or act on each other | spawn them into the same `Actors` value |
+| have them touch, block, or act on each other | spawn them into the same `Actors` value |
 | have one react to an event in the other | exchange through a value of your game's, with both sets ticked under the same bindings ([how-to.md](how-to.md#keep-several-sets-and-choose-their-layers)) |
 
 ## Compile errors
 
 | Code that fails to compile | Cause | Fix |
 |---|---|---|
-| `State state;` for a state with a `WorldKit::Scene` member | A scene is built from the world, a camera and a config. | Write `State state{.scene = WorldKit::Scene{world, camera, config}};`, or hold it in a `std::optional`. |
+| `State state;` for a state with a `WorldKit::Scene` member | A scene is built from the world, a camera, and a config. | Write `State state{.scene = WorldKit::Scene{world, camera, config}};`, or hold it in a `std::optional`. |
 | A game state whose `ActorKit::Actors` member is default-constructed | A set is constructed from your `retropp::EngineConfig`. | Write `State state{.actors = ActorKit::Actors{engineConfig}};`, or give the member a default initializer. |
 | `#include "WorldKit/scene.h"` fails to find ScriptKit's headers | The target links `WorldKit::WorldKit` alone. | Link `ActorKit::ActorKit`, with ScriptKit added before WorldKit. |
-| An `Area`, `Opening`, `Layout` or `Actor` with designated initializers out of order | C++ takes declaration order: GCC refuses another order, and Clang warns with `-Wreorder-init-list`. | Follow the order in the reference: [areas.md](areas.md), [actors.md](actors.md#actor). |
+| An `Area`, `Opening`, `Layout`, or `Actor` with designated initializers out of order | C++ takes declaration order: GCC refuses another order, and Clang warns with `-Wreorder-init-list`. | Follow the order in the reference: [areas.md](areas.md), [actors.md](actors.md#actor). |
 | `.ownValues = {{Health, true}}` for a `Value<int>` | The starting worth has exactly the value's type. | Write `{Health, 3}`. |
 | `.actions = {{Action::Interact, &Input::move}}`, where `move` is another type than `bool` | An action row is driven by a `bool` member. | Add a `bool` member to your input and fill it with `justPressed`. |
 | `movedBy<M>(config, drive)` with a drive of another kind | The drive is a member of your input, a `ScriptKit::Value<retropp::Dir>`, or a function of `const ScriptKit::Values&`. | Use one of the three ([movers.md](movers.md#the-three-drives)). |
 | `movedBy<M>(…)` with an `M` that lacks one of the mover's members | The mover type has a fixed set of members. | See [movers.md](movers.md#a-mover-of-your-own). |
 | A handler written `[](State&, const ScriptKit::Arguments&)` | An ActorKit handler also takes the asking actor's id. | Write `[](State& state, ActorKit::Id asker, const ScriptKit::Arguments& arguments)`. |
 | `call(toggle(Open))`, or `stop` or `restart` of a script made by a function | Those three keep the address of a script that outlives the body. | Name a script constant, listed by address. |
-| `set(Health, true)`, `when(Health, {…})` and other mismatched types in a body | ScriptKit checks value types where a script is written. | See ScriptKit's `docs/scripts.md`, "What does not build". |
+| `set(Health, true)`, `when(Health, {…})`, and other mismatched types in a body | ScriptKit checks value types where a script is written. | See ScriptKit's `docs/scripts.md`, "What does not build". |
 | `actor.position() + step.move` | A `retropp::Vec2i` adds field by field. | Add the fields: `{.x = at.x + step.move.x, .y = at.y + step.move.y}`. |
 
 ## Exceptions
@@ -416,7 +416,7 @@ Touch, near, Interact and solidity work within one `Actors` value.
 | `ActorKit::lookOf` | `std::out_of_range` | the slot is past the sheet's last |
 | `ActorKit::tick` | `std::invalid_argument`, `ActorKit::tick: the config names no world` | `config.world` is null |
 | `ActorKit::tick` | `std::out_of_range`, `ActorKit: actor N is in layout L area A, which the world lacks` | an awake actor is in a place outside the world |
-| `ActorKit::tick`, `ActorKit::Sprites` | `std::out_of_range`, `ActorKit: actor N reads the value with id V, which is neither its own, ActorKit's, nor bound` | an actor reads a value outside its own, ActorKit's six and your bindings, on the first tick or frame that reads it |
+| `ActorKit::tick`, `ActorKit::Sprites` | `std::out_of_range`, `ActorKit: actor N reads the value with id V, which is neither its own, ActorKit's, nor bound` | an actor reads a value outside its own, ActorKit's six, and your bindings, on the first tick or frame that reads it |
 | `ActorKit::tick` | `std::out_of_range`, `ActorKit: actor N sets a value that is neither its own nor bound` | a script sets a value of your game's and `config.bindings` is empty |
 | `ActorKit::tick` | `std::out_of_range`, `ScriptKit::Bindings: no binding for the value with id V` | a script sets a value of your game's that your bindings lack |
 | `ActorKit::tick` | `std::out_of_range`, `ActorKit: no handler for command '…'` | a script asks for a command and `config.handlers` is empty |
@@ -425,16 +425,16 @@ Touch, near, Interact and solidity work within one `Actors` value.
 | `ActorKit::tick` | `std::logic_error`, `ActorKit: a mover is driven by a member of an input type other than the one handed to tick` | a mover's member belongs to another type than the input |
 | `ActorKit::tick`, `ActorKit::Sprites`, `AnyBindings`, `AnyHandlers` | `std::logic_error`, `ActorKit: the config's bindings are written for another state type than the one handed to this call` (or `handlers`) | the state is of another type than the bindings or handlers were written for |
 | `ActorKit::Sprites` | what the mover's `frame` throws | a `TopDownMovement` walker throws `std::logic_error` when the walk animation for its direction is empty |
-| a drive function calling `ScriptKit::Values::get` | `std::out_of_range` | the function reads a value of your game's that the actor's scripts, `solid` and looks leave unread ([movers.md](movers.md#a-function-of-the-actors-values)) |
+| a drive function calling `ScriptKit::Values::get` | `std::out_of_range` | the function reads a value of your game's that the actor's scripts, `solid`, and looks leave unread ([movers.md](movers.md#a-function-of-the-actors-values)) |
 
-`Actors::has`, `remove`, `size`, `ids` and `player()` are exception-free, and so are the `Camera` members
-marked `noexcept`. An exception thrown by one of your bindings, handlers, movers or camera laws passes
+`Actors::has`, `remove`, `size`, `ids`, and `player()` are exception-free, and so are the `Camera` members
+marked `noexcept`. An exception thrown by one of your bindings, handlers, movers, or camera laws passes
 through.
 
 ## validate's messages
 
 Each message starts by naming where: `WorldKit: layout 0 'overworld' area 1 'lake'`, then the layer, slot,
-opening or actor by name. An actor entry is named by its level, its index among that level's `actors` and
+opening, or actor by name. An actor entry is named by its level, its index among that level's `actors` and
 its name: `WorldKit: layout 0 'castle' area 0 'hall' actor 0 'guard'`,
 `WorldKit: layout 0 'castle' actor 0 ''`, `WorldKit: actor 0 'marker'`.
 

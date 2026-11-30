@@ -6,7 +6,7 @@ and the scene that runs all of it. Every page is written against the headers in 
 `include/ActorKit/`.
 
 **New here? Start with [getting-started.md](getting-started.md):** a complete program run by the scene, a
-castle and its grounds joined by doors, stairs and a seam, with five inhabitants, explained part by part.
+castle and its grounds joined by doors, stairs, and a seam, with five inhabitants, explained part by part.
 Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) for recipes.
 
 ## Contents
@@ -21,17 +21,17 @@ Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) fo
 
 | Page | Answers | Covers |
 |---|---|---|
-| [getting-started.md](getting-started.md) | How do I get something running? | The castle: a program run by the scene, two layouts joined by doors, stairs and a seam, five inhabitants written in the world, built as `WorldKit-example-getting-started` and explained part by part |
-| [farm.md](farm.md) | How do I wire ActorKit by hand? | The farm: the second program, `WorldKit-example-farm` — ActorKit's set, `tick` and `Sprites` called beside the game's own camera calls, several slots, a custom shader on a sprite |
-| [concepts.md](concepts.md) | How does it work? | Areas, layouts and openings; what is solid; a tick of following; scrolls, fades and seams; the camera and its law; drawing and depth; an actor as a value; a set; a tick of actors; values, triggers and movers; the scene; several sets; where each part lives; lifetimes |
+| [getting-started.md](getting-started.md) | How do I get something running? | The castle: a program run by the scene, two layouts joined by doors, stairs, and a seam, five inhabitants written in the world, built as `WorldKit-example-getting-started` and explained part by part |
+| [farm.md](farm.md) | How do I wire ActorKit by hand? | The farm: the second program, `WorldKit-example-farm` — ActorKit's set, `tick`, and `Sprites` called beside the game's own camera calls, several slots, a custom shader on a sprite |
+| [concepts.md](concepts.md) | How does it work? | Areas, layouts, and openings; what is solid; a tick of following; scrolls, fades, and seams; the camera and its law; drawing and depth; an actor as a value; a set; a tick of actors; values, triggers, and movers; the scene; several sets; where each part lives; lifetimes |
 | [how-to.md](how-to.md) | How do I do this task? | Recipes for the world, the layers, movement by hand, the scene, switches and scripts, and sets |
 | [scene.md](scene.md) | How does the world run? | `Scene` and `SceneActor`: what a tick does, where actors go through openings, the edge of a reach, awake or frozen, drawing, the level beneath, and the reference |
-| [areas.md](areas.md) | What exactly is in `area.h`? | Every type of the world, `validate`'s rules and messages, `ActorZ`, `LayerZ` and `placeOf` |
-| [camera.md](camera.md) | What exactly does the camera do? | `Camera` member by member, how it follows, a scroll, a fade and a seam in numbers, `Step`, `Shown`, `AreaSolids` |
+| [areas.md](areas.md) | What exactly is in `area.h`? | Every type of the world, `validate`'s rules and messages, `ActorZ`, `LayerZ`, and `placeOf` |
+| [camera.md](camera.md) | What exactly does the camera do? | `Camera` member by member, how it follows, a scroll, a fade, and a seam in numbers, `Step`, `Shown`, `AreaSolids` |
 | [drawing.md](drawing.md) | How does it reach the screen? | The three ways to draw actors, how the layers stack, what an actor shows, keys; `WorldLayers`, `Actors`, `Fade`, `TopZ`, `Look`, `Sprites` |
 | [actors.md](actors.md) | What exactly is an actor? | `Actor`, `Actors`, `Confinement`, `Config`, `tick` step by step |
 | [triggers.md](triggers.md) | What starts a script? | ActorKit's five triggers, triggers of your own, each detection's rule |
-| [scripts.md](scripts.md) | What can a script read and ask for? | Values of three kinds, scripts on an actor, `spawn`, `remove` and your commands |
+| [scripts.md](scripts.md) | What can a script read and ask for? | Values of three kinds, scripts on an actor, `spawn`, `remove`, and your commands |
 | [movers.md](movers.md) | What moves an actor? | `movedBy`, the three drives, what a mover collides with, a mover of your own |
 | [troubleshooting.md](troubleshooting.md) | Why does it not work? | Symptoms with their causes and fixes; every compile error and exception of both header sets |
 | [testing.md](testing.md) | How do I test code that uses it? | What each part needs, a test world, the camera tick by tick, the spread, a scene headless, a mover's frame on a device |
@@ -41,13 +41,13 @@ Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) fo
 | I want to | Read |
 |---|---|
 | build a world of rooms joined by doors | [getting-started.md](getting-started.md#4-the-world-with-who-lives-where), [areas.md](areas.md#opening) |
-| understand what an area, a layout and an opening are | [concepts.md](concepts.md#areas-and-layouts) |
+| understand what an area, a layout, and an opening are | [concepts.md](concepts.md#areas-and-layouts) |
 | make a door scroll, stairs fade, or two maps join seamlessly | [concepts.md](concepts.md#openings), [how-to.md](how-to.md#join-two-maps-seamlessly) |
 | lead a door into another layout | [how-to.md](how-to.md#lead-into-another-layout) |
 | make a one-way drop, or a door that is shut | [how-to.md](how-to.md#make-a-one-way-drop), [how-to.md](how-to.md#shut-a-door) |
 | know what is solid, and hand it to a movement module | [concepts.md](concepts.md#what-is-solid), [camera.md](camera.md#areasolids), [how-to.md](how-to.md#plug-in-a-movement-module) |
 | follow the player with the camera by hand | [camera.md](camera.md#overview), [concepts.md](concepts.md#a-tick-of-following) |
-| know what the camera does tick by tick through a door, stairs or a seam | [camera.md](camera.md#a-scroll-in-numbers) |
+| know what the camera does tick by tick through a door, stairs, or a seam | [camera.md](camera.md#a-scroll-in-numbers) |
 | change how the camera follows | [how-to.md](how-to.md#use-a-camera-law-of-your-own), [areas.md](areas.md#cameralaw) |
 | change the fade's color or the scroll's pace | [how-to.md](how-to.md#change-the-fades-look-and-the-scrolls-pace), [areas.md](areas.md#layout) |
 | draw a canopy over the player, or a path under its feet | [how-to.md](how-to.md#draw-a-layer-over-the-player), [areas.md](areas.md#maplayer) |
@@ -72,7 +72,7 @@ Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) fo
 | declare a trigger of my own | [triggers.md](triggers.md#triggers-of-your-own) |
 | give actors values, and let one react to another | [scripts.md](scripts.md#values), [how-to.md](how-to.md#have-one-actor-react-to-another) |
 | use one script on many actors | [scripts.md](scripts.md#share-a-script-with-a-function) |
-| count pickups, hits or kills | [scripts.md](scripts.md#count-with-a-command) |
+| count pickups, hits, or kills | [scripts.md](scripts.md#count-with-a-command) |
 | spawn or remove an actor from a script | [scripts.md](scripts.md#spawn-and-remove) |
 | make an actor walk on its own, or toward the player | [movers.md](movers.md#the-three-drives), [how-to.md](how-to.md#walk-toward-the-player) |
 | use a mover of my own | [movers.md](movers.md#a-mover-of-your-own) |
@@ -80,7 +80,7 @@ Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) fo
 | warp an actor so it appears in place | [how-to.md](how-to.md#warp-an-actor) |
 | keep several sets of actors | [how-to.md](how-to.md#keep-several-sets-and-choose-their-layers) |
 | wire ActorKit by hand, beside my own camera code | [farm.md](farm.md), [concepts.md](concepts.md#a-tick-of-actors) |
-| test a world, a camera or a scene | [testing.md](testing.md) |
+| test a world, a camera, or a scene | [testing.md](testing.md) |
 | find out why something is off | [troubleshooting.md](troubleshooting.md) |
 
 ## Find it by name
@@ -156,12 +156,12 @@ Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) fo
 
 | Part | The module does | Your game does |
 |---|---|---|
-| the world | keeps the layouts, areas, layers, slots, openings and actor entries you write, and checks them once | loads the maps, uploads the art, names the layouts and areas with its enums, and writes the world |
+| the world | keeps the layouts, areas, layers, slots, openings, and actor entries you write, and checks them once | loads the maps, uploads the art, names the layouts and areas with its enums, and writes the world |
 | what is solid | answers whether a rectangle touches a solid cell, off the map included | walks: with a movement module, a mover of its own, or ActorKit's movers |
 | the camera | keeps the screen in an area by the layout's law, notices the followed thing going out through an opening, and takes it through by the opening's transition | hands the camera the followed thing's box each tick and applies the move it hands back, or hands the camera to a scene |
 | drawing the world | builds a tile layer for each map layer of each area on screen, a sprite layer at a slot, the fade, and the depth above everything | fills the rest of the screen, draws its own layers at the depths the world reserves, and draws over the world above `TopZ` |
-| the actors | keeps every live actor, walks each by its mover, detects touch, nearness, Interact, entering and a value becoming true, steps the scripts, and reports the sprites | writes each actor as a value, its scripts, its handlers and its bindings, and the component that draws a slot |
-| the scene | spawns the actors written in the world, follows one with the camera, carries every other through the openings its reach allows, wakes and freezes each by its rule, and builds the frame | writes the actors in the world, hands over the camera, names the followed actor, and calls `tick`, `layers` and `fade` |
+| the actors | keeps every live actor, walks each by its mover, detects touch, nearness, Interact, entering, and a value becoming true, steps the scripts, and reports the sprites | writes each actor as a value, its scripts, its handlers, and its bindings, and the component that draws a slot |
+| the scene | spawns the actors written in the world, follows one with the camera, carries every other through the openings its reach allows, wakes and freezes each by its rule, and builds the frame | writes the actors in the world, hands over the camera, names the followed actor, and calls `tick`, `layers`, and `fade` |
 
 ## Provided and left to your game
 
@@ -172,21 +172,21 @@ Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) fo
 | a depth an area reserves for a layer of the game's own, of any kind, found by name | provided | [areas.md](areas.md#reservedlayer) |
 | the depths of the areas on screen spread so every lower declared depth is under every higher one | provided | [drawing.md](drawing.md#how-the-layers-stack) |
 | layouts and areas named; a place found by the names of its layout and area | provided | [areas.md](areas.md#placeof) |
-| several layouts in one world, each with its own cell size, view and settings; openings leading between them | provided | [areas.md](areas.md#layout) |
-| the data checked: names, placement, overlap, destinations, scroll and seam geometry, layers, slots and actor entries | provided | [areas.md](areas.md#validate) |
+| several layouts in one world, each with its own cell size, view, and settings; openings leading between them | provided | [areas.md](areas.md#layout) |
+| the data checked: names, placement, overlap, destinations, scroll and seam geometry, layers, slots, and actor entries | provided | [areas.md](areas.md#validate) |
 | what is solid: the collision map, off the map, the way out through an exit, the next area past a seam | provided | [camera.md](camera.md#areasolids) |
-| a scroll, a fade and a seamless join, each tick by tick | provided | [camera.md](camera.md#follow) |
+| a scroll, a fade, and a seamless join, each tick by tick | provided | [camera.md](camera.md#follow) |
 | areas drawn through chains of seams, as deep as the layout says | provided | [camera.md](camera.md#shown) |
 | the camera within an area through `CameraKit::follow` or a law of the game's own | provided | [areas.md](areas.md#cameralaw) |
 | the world running as a scene: one actor followed by id or name, the tick, the frame | provided | [scene.md](scene.md) |
 | actors written in the world at three levels, each level its reach; spawned at any time | provided | [areas.md](areas.md#areaactor-layoutactor-worldactor), [scene.md](scene.md#spawn) |
-| an actor through an opening inside its reach by the opening's transition; `Stop`, `Despawn` or `Hide` at the edge | provided | [scene.md](scene.md#the-edge-of-a-reach) |
+| an actor through an opening inside its reach by the opening's transition; `Stop`, `Despawn`, or `Hide` at the edge | provided | [scene.md](scene.md#the-edge-of-a-reach) |
 | every actor awake or frozen by its rule, or by hand | provided | [scene.md](scene.md#awake-or-frozen) |
-| actors as values; a set; one tick that walks, detects and steps scripts; five triggers and your own; movers of any type; sprites reported per place and slot | provided | [actors.md](actors.md), [triggers.md](triggers.md), [movers.md](movers.md), [drawing.md](drawing.md#sprites) |
+| actors as values; a set; one tick that walks, detects, and steps scripts; five triggers and your own; movers of any type; sprites reported per place and slot | provided | [actors.md](actors.md), [triggers.md](triggers.md), [movers.md](movers.md), [drawing.md](drawing.md#sprites) |
 | openings that open and shut (a locked door, a shutter) | left to your game: a solid query of your own over the module's | [how-to.md](how-to.md#shut-a-door) |
 | a scroll or a seam from a spot | left to your game: a spot fades; for a scroll from inside an area, a wall opening whose doorway cells reach the spot | [areas.md](areas.md#transition) |
 | more than one thing followed by the camera | left to your game: follow one, and drive the camera by hand for the rest | [how-to.md](how-to.md#drive-the-camera-by-hand-beside-the-scene) |
-| touch, nearness and Interact between two sets | left to your game: put the actors in one set, or let scripts exchange through your values | [concepts.md](concepts.md#several-sets) |
+| touch, nearness, and Interact between two sets | left to your game: put the actors in one set, or let scripts exchange through your values | [concepts.md](concepts.md#several-sets) |
 | several things counted on one tick | left to your game: a command, done once for each script that asks | [scripts.md](scripts.md#count-with-a-command) |
 | random behavior | left to your game: a value your code rolls, or a command whose handler rolls | [how-to.md](how-to.md#give-a-script-something-random) |
 | saving and loading | left to your game: copy your state, which carries the scene or the camera and the actors | [how-to.md](how-to.md#save-and-load-by-copying-the-scene) |

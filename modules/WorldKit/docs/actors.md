@@ -1,6 +1,6 @@
 # Actors reference
 
-Every type and function of `actor.h`, `actors.h`, `config.h` and `tick.h`: the actor value, a set of live
+Every type and function of `actor.h`, `actors.h`, `config.h`, and `tick.h`: the actor value, a set of live
 actors, the config you hand ActorKit, and the tick that runs them. Triggers are in
 [triggers.md](triggers.md), values and commands in [scripts.md](scripts.md), movers in
 [movers.md](movers.md), and looks and sprites in [drawing.md](drawing.md).
@@ -30,9 +30,9 @@ through `scene.actors()`, where every member below works as written, and the sce
   - [`remove`](#remove)
   - [`player`](#player)
   - [`confinement`](#confinement-1)
-  - [`freeze`, `wake` and `frozen`](#freeze-wake-and-frozen)
-  - [`has`, `size` and `ids`](#has-size-and-ids)
-  - [`place`, `position`, `box` and `facing`](#place-position-box-and-facing)
+  - [`freeze`, `wake`, and `frozen`](#freeze-wake-and-frozen)
+  - [`has`, `size`, and `ids`](#has-size-and-ids)
+  - [`place`, `position`, `box`, and `facing`](#place-position-box-and-facing)
   - [`touching`](#touching)
   - [`moveTo`](#moveto)
   - [`key` and `fresh`](#key-and-fresh)
@@ -81,7 +81,7 @@ ActorKit::Actor Hero() {
 const ScriptKit::Bindings<State> bindings{{GateOpen, &State::gateOpen}};
 ```
 
-At startup, then each tick and each frame:
+At startup, then each tick, and each frame:
 
 ```cpp
 const ActorKit::Config config{.world = &world, .interactAction = Action::Interact, .bindings = &bindings};
@@ -149,7 +149,7 @@ stops at the chest's base and passes in front of its lid.
 | Field | Meaning | Default |
 |---|---|---|
 | `slot` | The slot its sprite is reported under: [`Sprites`](drawing.md#sprites) returns the actors of one slot. In a WorldKit world it names one of its area's `actorSlots`. | `""` |
-| `box` | The rectangle that collides, is touched and is acted on, relative to the actor's position. An actor with a mover takes its box from the mover. | empty |
+| `box` | The rectangle that collides, is touched, and is acted on, relative to the actor's position. An actor with a mover takes its box from the mover. | empty |
 | `solid` | Whether walking actors stop against the box: `true`, `false`, or an expression over the actor's values, worked out every tick. | `false` |
 | `ownValues` | The values each actor spawned from this one holds an instance of, each with its starting worth ([scripts.md](scripts.md#ownvalue-ownvalues)). | empty |
 | `look` | What it shows: one `Look`, or a list of looks with conditions ([drawing.md](drawing.md#lookrule-looks)). | empty: the mover's frame |
@@ -164,8 +164,8 @@ Watch for:
   `solid`, `ownValues`, `look`, `scripts`, `mover`, `actions`, `setsOff`.
 - **A box beside a mover.** Leave `box` empty for an actor with a mover: it takes the bounds of the
   mover's collision shape. `spawn` throws `std::invalid_argument` for an actor with both.
-- **An empty box.** Touch, Interact and solidity all work through the box, so give a box to every actor
-  that is touched, acted on or solid. A solid actor with an empty box stops walkers at the one pixel of
+- **An empty box.** Touch, Interact, and solidity all work through the box, so give a box to every actor
+  that is touched, acted on, or solid. A solid actor with an empty box stops walkers at the one pixel of
   its position.
 - **A slot is drawn by a call.** Each slot name you use needs a `Sprites` call for it in your frame; a
   [scene](scene.md#drawing) draws every slot its areas declare.
@@ -219,7 +219,7 @@ const ScriptKit::Script ring{.name = "ring", .on = ActorKit::Interact, .from = A
 
 - **`Side` is a plain enum,** so its enumerators convert to the `int` that `ScriptKit::Script::from` is.
 - **A side applies to `ActorKit::Interact`** and to triggers of your own bound to `actedOn`. A script on
-  touch, near, enter or becomes keeps `from` at `Any`: with a side set, that script stays off.
+  touch, near, enter, or becomes keeps `from` at `Any`: with a side set, that script stays off.
 
 ## `ScriptRef`, `Scripts`
 
@@ -259,7 +259,7 @@ using Scripts = std::vector<ScriptRef>;
 - **The scripts of one actor have different names.** `spawn` passes on ScriptKit's `std::logic_error`
   for two of one name.
 - **Scripts of one `priority` are stepped in the order listed.**
-- **A script given by value has an address of its own.** `call`, `stop`, `restart` and `interrupts`
+- **A script given by value has an address of its own.** `call`, `stop`, `restart`, and `interrupts`
   name a script by address, so the scripts they name are constants listed by address
   ([scripts.md](scripts.md#scripts-on-an-actor)).
 - **`get()` is the address a processor knows.** For a script given by value, hand
@@ -389,7 +389,7 @@ public:
 ```
 
 A set of live actors: every actor from its spawn to its removal, with its place, position, own values,
-mover, scripts' progress, confinement and whether it is frozen. Keep it in your game state and hand it to
+mover, scripts' progress, confinement, and whether it is frozen. Keep it in your game state and hand it to
 [`tick`](#tick) every tick.
 
 Every member that takes an id throws `std::out_of_range`, `ActorKit::Actors: no live actor has id N`,
@@ -440,7 +440,7 @@ const ActorKit::Id chestId = state.actors.spawn(chest, {.layout = 0, .area = 2},
 | `std::invalid_argument`, `ActorKit::Actors::spawn: an actor with a mover takes its box from the mover` | the actor has a mover and a `box` with a size |
 | `std::invalid_argument`, `…the value with id N is listed twice in ownValues` | a value is listed twice in `ownValues` |
 | `std::invalid_argument`, `…a null script` | a script is a null pointer |
-| `std::logic_error`, ScriptKit's | ScriptKit refuses the actor's scripts: two of one name, a `call`, `stop`, `restart` or `interrupts` naming a script outside the actor's list, a script that calls itself, scripts that interrupt each other in a ring |
+| `std::logic_error`, ScriptKit's | ScriptKit refuses the actor's scripts: two of one name, a `call`, `stop`, `restart`, or `interrupts` naming a script outside the actor's list, a script that calls itself, scripts that interrupt each other in a ring |
 
 ### `remove`
 
@@ -519,7 +519,7 @@ area numbers.
 - **On a scene's actors,** set the reach and `atEdge` through `scene.actor(id)` in its place: the scene
   sets the confinement from them each time either changes.
 
-### `freeze`, `wake` and `frozen`
+### `freeze`, `wake`, and `frozen`
 
 ```cpp
 void freeze(Id id);
@@ -550,7 +550,7 @@ if (state.actors.frozen(hen)) {
 | 2. Solidity | Its `solid` is worked out. | It keeps the solidity it last had; one whose `solid` is yet to be worked out has it worked out once, here. |
 | 3. Walking | It walks by its drive. | It stands. While it is solid, its box stops the actors that walk. |
 | 4. Actions | It performs its actions, and is acted on. | Its actions, and those asked for with `act`, wait for its first tick awake. An action aimed at it goes to the next awake actor whose box holds the point. |
-| 5. Triggers | Touch, near, enter and becomes are worked out for it. | Its triggers hold as they are, and so do its `Touched` and what it remembers of each trigger. Its body still counts for others: an awake actor it overlaps is touched by it, and one it is near is neared by it, by the triggers its `setsOff` lists. |
+| 5. Triggers | Touch, near, enter, and becomes are worked out for it. | Its triggers hold as they are, and so do its `Touched` and what it remembers of each trigger. Its body still counts for others: an awake actor it overlaps is touched by it, and one it is near is neared by it, by the triggers its `setsOff` lists. |
 | 6. Scripts | Its processor steps. | Its processor holds: every script where it is, every wait with the ticks it had left. |
 | the place check | `tick` throws for an actor in a place outside the world. | Its place goes unchecked. |
 
@@ -576,7 +576,7 @@ Watch for:
 - **A copy of the set** carries which actors are frozen.
 - **To hold a whole set still,** leave that set's `tick` call out.
 
-### `has`, `size` and `ids`
+### `has`, `size`, and `ids`
 
 ```cpp
 bool has(Id id) const noexcept;
@@ -598,7 +598,7 @@ for (const ActorKit::Id id : state.actors.ids()) {
 
 - **The span holds until the next `spawn` or `remove`.** Copy it into a vector to keep it past one.
 
-### `place`, `position`, `box` and `facing`
+### `place`, `position`, `box`, and `facing`
 
 ```cpp
 WorldKit::Place place(Id id) const;
@@ -652,7 +652,7 @@ state.actors.moveTo(hero, {.layout = 1, .area = 0}, {40, 32});
 
 | Use it to | See |
 |---|---|
-| carry the player where the camera says, through a scroll, a fade or a seam | [how-to.md](how-to.md#follow-the-player-with-the-camera) |
+| carry the player where the camera says, through a scroll, a fade, or a seam | [how-to.md](how-to.md#follow-the-player-with-the-camera) |
 | warp an actor | [how-to.md](how-to.md#warp-an-actor) |
 | send any actor into another area, or carry one its confinement let walk out through an opening | [how-to.md](how-to.md#send-an-actor-to-another-area) |
 | put a hidden actor of a scene back in the world | [scene.md](scene.md#the-edge-of-a-reach) |
@@ -745,7 +745,7 @@ state = saved;               // load
 ```
 
 An `Actors` value is plain data. A copy holds every actor with its position, own values, confinement,
-freeze and scripts' progress, and its movers walk the copy's own positions. The copy runs on by itself
+freeze, and scripts' progress, and its movers walk the copy's own positions. The copy runs on by itself
 from where the original was, and keeps the original's set number, so its actors keep their sprite keys.
 
 ## `Config`
@@ -773,7 +773,7 @@ const ActorKit::Config config{
 };
 ```
 
-`triggers` is your `ActorKit::TriggerMap`, `bindings` your `ScriptKit::Bindings<State>` and `handlers` your
+`triggers` is your `ActorKit::TriggerMap`, `bindings` your `ScriptKit::Bindings<State>`, and `handlers` your
 `ActorKit::Handlers<State>`, where `State` is your game state's type.
 
 | Field | Meaning | Default |
@@ -792,7 +792,7 @@ const ActorKit::Config smallest{.world = &world, .interactAction = Action::Inter
 
 Watch for:
 
-- **Lifetimes.** `world`, `bindings` and `handlers` are pointers: all three outlive the config. `triggers`
+- **Lifetimes.** `world`, `bindings`, and `handlers` are pointers: all three outlive the config. `triggers`
   is copied in.
 - **The state type.** `bindings` and `handlers` remember the `State` they were written for. `tick` and
   `Sprites` throw `std::logic_error` when they are handed a state of another type. A config with both
@@ -895,7 +895,7 @@ the earlier ones where they now stand, and a frozen solid actor stops it like an
 action queued with `act`. The action is performed on the awake actor faced
 ([triggers.md](triggers.md#acted-on)).
 
-**5. Triggers.** Touch, near, enter and becomes are detected for every awake actor, and the scripts they
+**5. Triggers.** Touch, near, enter, and becomes are detected for every awake actor, and the scripts they
 set off start. Every actor of the set is a setter, frozen ones included. The camera's area is the one
 `camera` is in when `tick` is called.
 
@@ -914,7 +914,7 @@ advances once. A script started in step 4 or 5 runs its first entries here, on t
 |---|---|
 | `std::invalid_argument`, `ActorKit::tick: the config names no world` | `config.world` is null |
 | `std::out_of_range`, `ActorKit: actor N is in layout L area A, which the world lacks` | an awake actor is in a place outside the world; a frozen actor's place goes unchecked |
-| `std::out_of_range`, `ActorKit: actor N reads the value with id V, which is neither its own, ActorKit's, nor bound` | an actor reads a value outside its own, ActorKit's six and your bindings |
+| `std::out_of_range`, `ActorKit: actor N reads the value with id V, which is neither its own, ActorKit's, nor bound` | an actor reads a value outside its own, ActorKit's six, and your bindings |
 | `std::out_of_range`, `ActorKit: actor N sets a value that is neither its own nor bound` | a script sets a value of your game's and `config.bindings` is empty |
 | `std::out_of_range`, `ScriptKit::Bindings: no binding for the value with id V` | a script sets a value of your game's that your bindings lack |
 | `std::out_of_range`, `ActorKit: no handler for command '…'` | a script asks for one of your commands and `config.handlers` is empty |
@@ -922,4 +922,4 @@ advances once. A script started in step 4 or 5 runs its first entries here, on t
 | `std::logic_error` | a mover or an action row is driven by a member of another type than `Input` |
 | `std::logic_error` | `config.bindings` or `config.handlers` is written for another type than `State` |
 
-An exception thrown by one of your bindings, handlers or movers passes through `tick`.
+An exception thrown by one of your bindings, handlers, or movers passes through `tick`.

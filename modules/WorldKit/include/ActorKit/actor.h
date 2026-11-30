@@ -11,7 +11,7 @@
 //                 .mover     = ActorKit::movedBy<TopDownMovement::Walker>(henWalk(colors), Heading)};
 //     }
 //
-// A sign, a gate, a hen and the hero are the same type. An object, a sign or a gate, is an actor with an
+// A sign, a gate, a hen, and the hero are the same type. An object, a sign or a gate, is an actor with an
 // empty `mover`.
 #pragma once
 
