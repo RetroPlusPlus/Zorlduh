@@ -1,7 +1,12 @@
-// A hen's third script: from a second after the camera comes into the field, the hen wanders — it walks
-// for most of a second, stands for about a second, turns clockwise, and walks again, round and round. Each
-// hen is handed the way it sets off first. It steers its walker through its own Heading, and the walker
-// stops it at the fence and at anything solid in its way.
+// A hen's third script, its day: from a second after the camera comes into the field, the hen wanders — it
+// walks for most of a second, stands for about a second, turns clockwise, and walks again, round after
+// round. Once a round ends with its three eggs laid, it goes to roost: it lines its feet up with the
+// field's gate, walks out through it, and is hidden there, as its entry's AtEdge::Hide says. Each hen is
+// handed the way it sets off first. It steers its walker through its own Heading, and the walker stops it at
+// the fence and at anything solid in its way but the hero, which it walks through.
+//
+// Hidden, the hen holds in the script's last wait for as long as its Heading stays Left. farm.cpp brings it
+// back with its Heading set to Dir::None, so the wait ends on its next tick and the script with it.
 #pragma once
 
 #include <utility>
@@ -36,7 +41,16 @@ inline ScriptKit::Script wander(retropp::Dir first) {
     return {
         .name = "wander",
         .on = Enter,
-        .body = {wait(1s), ScriptKit::loop(std::move(round))},
+        .body = {
+            wait(1s),
+            loopWhile(Laid < 3, std::move(round)),
+            // To roost: down or up until the hen's feet are within the gate's rows, then out through it.
+            loopWhile(ActorKit::Y + kSmallFeet.y < kFieldGateTop, {set(Heading, retropp::Dir::Down), wait(1)}),
+            loopWhile(ActorKit::Y + kSmallFeet.y + kSmallFeet.height > kFieldGateBottom,
+                      {set(Heading, retropp::Dir::Up), wait(1)}),
+            set(Heading, retropp::Dir::Left),
+            waitWhile(Heading == retropp::Dir::Left),
+        },
     };
 }
 

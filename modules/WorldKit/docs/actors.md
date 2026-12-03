@@ -118,6 +118,7 @@ struct Actor {
     std::string slot;
     retropp::IntRect box{};
     ScriptKit::Expr<bool> solid = false;
+    ScriptKit::Expr<bool> solidToPlayer = true;
     OwnValues ownValues;
     Looks look;
     Scripts scripts;
@@ -151,6 +152,7 @@ stops at the chest's base and passes in front of its lid.
 | `slot` | The slot its sprite is reported under: [`Sprites`](drawing.md#sprites) returns the actors of one slot. In a WorldKit world it names one of its area's `actorSlots`. | `""` |
 | `box` | The rectangle that collides, is touched, and is acted on, relative to the actor's position. An actor with a mover takes its box from the mover. | empty |
 | `solid` | Whether walking actors stop against the box: `true`, `false`, or an expression over the actor's values, worked out every tick. | `false` |
+| `solidToPlayer` | Whether its own walk stops against its set's [player](#player) while the player is solid: `true`, `false`, or an expression over the actor's values, worked out every tick. `false` lets it walk through the player. | `true` |
 | `ownValues` | The values each actor spawned from this one holds an instance of, each with its starting worth ([scripts.md](scripts.md#ownvalue-ownvalues)). | empty |
 | `look` | What it shows: one `Look`, or a list of looks with conditions ([drawing.md](drawing.md#lookrule-looks)). | empty: the mover's frame |
 | `scripts` | Its scripts ([`Scripts`](#scriptref-scripts)). | empty |
@@ -161,7 +163,10 @@ stops at the chest's base and passes in front of its lid.
 Watch for:
 
 - **Initializer order.** C++ takes designated initializers in declaration order: `slot`, `box`,
-  `solid`, `ownValues`, `look`, `scripts`, `mover`, `actions`, `setsOff`.
+  `solid`, `solidToPlayer`, `ownValues`, `look`, `scripts`, `mover`, `actions`, `setsOff`.
+- **`solidToPlayer` covers the actor's own walk.** Whether the player stops against the actor is its
+  `solid`. A hen with `.solid = true, .solidToPlayer = false` walks through the hero, and the hero stops
+  against the hen; give it `solid` false as well for the two to pass through each other both ways.
 - **A box beside a mover.** Leave `box` empty for an actor with a mover: it takes the bounds of the
   mover's collision shape. `spawn` throws `std::invalid_argument` for an actor with both.
 - **An empty box.** Touch, Interact, and solidity all work through the box, so give a box to every actor
@@ -547,7 +552,7 @@ if (state.actors.frozen(hen)) {
 | Step of [`tick`](#tick) | An awake actor | A frozen actor |
 |---|---|---|
 | 1. Requests | What its scripts asked for on its last tick is written. | What its scripts asked for stays asked, and is written on its first tick awake. |
-| 2. Solidity | Its `solid` is worked out. | It keeps the solidity it last had; one whose `solid` is yet to be worked out has it worked out once, here. |
+| 2. Solidity | Its `solid` and `solidToPlayer` are worked out. | It keeps the two it last had; one yet to have them has them worked out once, here. |
 | 3. Walking | It walks by its drive. | It stands. While it is solid, its box stops the actors that walk. |
 | 4. Actions | It performs its actions, and is acted on. | Its actions, and those asked for with `act`, wait for its first tick awake. An action aimed at it goes to the next awake actor whose box holds the point. |
 | 5. Triggers | Touch, near, enter, and becomes are worked out for it. | Its triggers hold as they are, and so do its `Touched` and what it remembers of each trigger. Its body still counts for others: an awake actor it overlaps is touched by it, and one it is near is neared by it, by the triggers its `setsOff` lists. |
@@ -883,12 +888,13 @@ awake.
 | `ActorKit::remove()` | the asker is removed once every request of this step is written |
 | any other command | it goes to `config.handlers`, with the asker's id |
 
-**2. Solidity.** Each awake actor's `solid` is worked out against its values. A frozen actor keeps the
-solidity it last had; one whose `solid` is yet to be worked out has it worked out here, once.
+**2. Solidity.** Each awake actor's `solid` and `solidToPlayer` are worked out against its values. A
+frozen actor keeps the two it last had; one yet to have them has them worked out here, once.
 
 **3. Walking.** While `camera.transitioning()` is false, each awake actor with a mover walks by its drive,
 in spawn order, held inside what its [confinement](#confinement) names. An actor that walks later meets
-the earlier ones where they now stand, and a frozen solid actor stops it like any other.
+the earlier ones where they now stand, and a frozen solid actor stops it like any other. An actor whose
+`solidToPlayer` is false walks through the player.
 [movers.md](movers.md#what-a-mover-collides-with) lists what stops it.
 
 **4. Actions.** For each awake actor in spawn order: each action row whose member is true, then each

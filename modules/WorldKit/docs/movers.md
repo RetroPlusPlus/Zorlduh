@@ -130,7 +130,7 @@ returns. `slimeWalk` is a `TopDownMovement::WalkerConfig`.
 
 - **The function returns the heading type the mover's `walk` takes.**
 - **It is handed the actor's own values and ActorKit's six.** A value of your game's is there too when
-  one of the actor's scripts, its `solid`, or one of its looks reads it. `ScriptKit::Values::get` throws
+  one of the actor's scripts, its `solid`, its `solidToPlayer`, or one of its looks reads it. `ScriptKit::Values::get` throws
   `std::out_of_range` for a value left out.
 - **With the player in another area,** `PlayerX` and `PlayerY` equal the actor's own position, so this
   slime stands until the hero comes into its area.
@@ -143,7 +143,7 @@ Each tick, the mover's `walk` is handed a [`Solids`](#solids) to test its steps 
 |---|---|
 | the solid cells of the area's collision map: every cell but the layout's `open` value | every actor |
 | beyond the area's edge, everything but the way out through an edge opening that leads somewhere, as WorldKit's `AreaSolids` has it | every actor |
-| the box of every other solid actor in the same area and the same set, frozen ones included, that lies apart from the walker's own box as its walk begins | every actor |
+| the box of every other solid actor in the same area and the same set, frozen ones included, that lies apart from the walker's own box as its walk begins | every actor; the player's box, every actor whose [`solidToPlayer`](actors.md#actor) is true, the default |
 | everything outside the area's own rectangle | every actor whose [confinement](actors.md#confinement) is `Area`, the default, the player excepted |
 | the strip beyond each edge opening that leads to another layout, as wide as the opening | every actor whose confinement is `Layout`, the player excepted |
 

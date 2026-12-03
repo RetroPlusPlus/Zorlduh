@@ -76,7 +76,8 @@ struct Live {
         : id(other.id), actor(other.actor), place(other.place), position(other.position),
           mover(other.mover ? other.mover->copyFor(position) : nullptr), processor(other.processor), own(other.own),
           gameReads(other.gameReads), newlySpawned(other.newlySpawned), started(other.started),
-          removing(other.removing), solid(other.solid), touched(other.touched), touching(other.touching),
+          removing(other.removing), solid(other.solid), solidToPlayer(other.solidToPlayer), touched(other.touched),
+          touching(other.touching),
           within(other.within), wasTrue(other.wasTrue), queued(other.queued), confinement(other.confinement),
           frozen(other.frozen), solidKnown(other.solidKnown), shownIn(other.shownIn), shownAt(other.shownAt),
           freshReported(other.freshReported), keyPhase(other.keyPhase) {}
@@ -96,6 +97,7 @@ struct Live {
     bool started = false;       // it has taken part in a tick
     bool removing = false;   // removed during the requests of a tick, gone when they are written
     bool solid = false;      // its `solid`, as worked out this tick
+    bool solidToPlayer = true;   // its `solidToPlayer`, as worked out this tick
     bool touched = false;    // ActorKit::Touched
     std::vector<std::pair<std::uint32_t, Id>> touching;   // the touch triggers and their setters overlapping it
     std::vector<char> within;                             // per script: a near trigger's actor within reach
@@ -400,7 +402,7 @@ private:
     }
 
     // Every value the actor reads through the game's bindings — the ones outside its own and ActorKit's
-    // six: its scripts', its `solid`'s, its looks', its triggers', and its mover's.
+    // six: its scripts', its `solid`'s, its `solidToPlayer`'s, its looks', its triggers', and its mover's.
     [[nodiscard]] static std::vector<ScriptKit::ValueId> gameReadsOf(const detail::Live& live) {
         std::vector<ScriptKit::ValueId> ids;
         const auto add = [&](ScriptKit::ValueId id) {
@@ -414,6 +416,9 @@ private:
             add(id);
         }
         for (const ScriptKit::ValueId id : ScriptKit::valuesOf(live.actor->solid)) {
+            add(id);
+        }
+        for (const ScriptKit::ValueId id : ScriptKit::valuesOf(live.actor->solidToPlayer)) {
             add(id);
         }
         for (const LookRule& rule : live.actor->look.rules()) {

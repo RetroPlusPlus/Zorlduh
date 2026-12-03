@@ -727,7 +727,9 @@ if (state.scene.actor(batId).hidden() && state.batReturns) {
 ```
 
 `batId` is the bat's `ActorKit::Id` and `batReturns` a `bool` of your state's. On the next tick it is in
-the cellar again, awake by its rule, its waits carrying on from where they stood, and shown fresh.
+the cellar again, awake by its rule, its waits carrying on from where they stood, and shown fresh. The farm
+runs this: its hens and its cat hide at the edge of their areas, and the program brings them back by name
+([farm.md](farm.md#10-the-tick)).
 
 - **`Stop`, the default, holds it at the opening.** At a spot it walks across and stays in its area.
 - **The followed actor goes through every opening that leads somewhere.** While the camera follows it,
@@ -808,7 +810,8 @@ if (step.entered) {
 }
 ```
 
-`music`, `themeOf`, and `in` are your game's. By hand, `camera.follow` returns the same `Step`.
+`music`, `themeOf`, and `in` are your game's. By hand, `camera.follow` returns the same `Step`. The farm
+brings its cat back this way, on the tick the hero walks into the yard ([farm.md](farm.md#10-the-tick)).
 
 | To know | Read |
 |---|---|

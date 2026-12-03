@@ -132,7 +132,7 @@ const ActorKit::Actor dog{.slot = "actors",
 ```
 
 `wake` is a `ScriptKit::Script` that sets `Awake`. Each element of `ownValues` is a value and the worth
-every new actor starts it at. The actor's scripts, its `solid`, its looks, and its mover's drive all read
+every new actor starts it at. The actor's scripts, its `solid`, its `solidToPlayer`, its looks, and its mover's drive all read
 the actor's own instance.
 
 - **One `Value` constant serves any number of actors and kinds of actor.** A dog and a hen can both list
