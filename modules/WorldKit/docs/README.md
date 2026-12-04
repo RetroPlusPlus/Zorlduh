@@ -22,7 +22,7 @@ Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) fo
 | Page | Answers | Covers |
 |---|---|---|
 | [getting-started.md](getting-started.md) | How do I get something running? | The castle: a program run by the scene, two layouts joined by doors, stairs, and a seam, five inhabitants written in the world, built as `WorldKit-example-getting-started` and explained part by part |
-| [farm.md](farm.md) | How do I wire ActorKit by hand? | The farm: the second program, `WorldKit-example-farm` — ActorKit's set, `tick`, and `Sprites` called beside the game's own camera calls, several slots, a custom shader on a sprite |
+| [farm.md](farm.md) | How do I build a game's interactions on the scene? | The farm: the second program, `WorldKit-example-farm`, run by the scene — TopDownMovement's walkers, two slots, the game's values, commands, and script functions, a custom shader on a sprite, and actors hidden at the edge of their reach and brought back by the program |
 | [concepts.md](concepts.md) | How does it work? | Areas, layouts, and openings; what is solid; a tick of following; scrolls, fades, and seams; the camera and its law; drawing and depth; an actor as a value; a set; a tick of actors; values, triggers, and movers; the scene; several sets; where each part lives; lifetimes |
 | [how-to.md](how-to.md) | How do I do this task? | Recipes for the world, the layers, movement by hand, the scene, switches and scripts, and sets |
 | [scene.md](scene.md) | How does the world run? | `Scene` and `SceneActor`: what a tick does, where actors go through openings, the edge of a reach, awake or frozen, drawing, the level beneath, and the reference |
@@ -60,6 +60,7 @@ Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) fo
 | run the world with the scene | [getting-started.md](getting-started.md), [scene.md](scene.md), [how-to.md](how-to.md#run-the-world-with-the-scene) |
 | put an actor in the world, and let it roam | [how-to.md](how-to.md#put-an-actor-in-the-world), [areas.md](areas.md#areaactor-layoutactor-worldactor), [scene.md](scene.md#reach) |
 | despawn or hide an actor at the edge of its reach | [how-to.md](how-to.md#despawn-or-hide-an-actor-at-the-edge-of-its-reach), [scene.md](scene.md#the-edge-of-a-reach) |
+| hide an actor and bring it back | [how-to.md](how-to.md#despawn-or-hide-an-actor-at-the-edge-of-its-reach), [farm.md](farm.md#10-the-tick) |
 | freeze actors that are off screen | [how-to.md](how-to.md#freeze-actors-that-are-off-screen), [scene.md](scene.md#awake-or-frozen) |
 | change a slot's sprites on their way to the screen | [how-to.md](how-to.md#change-a-slots-sprites-on-their-way-to-the-screen), [scene.md](scene.md#drawing) |
 | drive the camera by hand beside the scene | [how-to.md](how-to.md#drive-the-camera-by-hand-beside-the-scene), [scene.md](scene.md#the-level-beneath) |
@@ -67,6 +68,7 @@ Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) fo
 | save and load the whole world | [how-to.md](how-to.md#save-and-load-by-copying-the-scene), [concepts.md](concepts.md#lifetimes) |
 | write an actor: looks, scripts, a mover | [concepts.md](concepts.md#an-actor-is-a-value), [actors.md](actors.md#actor), [movers.md](movers.md) |
 | make the player an actor, and follow it by hand | [how-to.md](how-to.md#make-the-player-an-actor), [how-to.md](how-to.md#follow-the-player-with-the-camera) |
+| let an actor walk through the player | [actors.md](actors.md#actor), [farm.md](farm.md#5-the-actors) |
 | open and shut a gate with Interact, solid while shut | [how-to.md](how-to.md#open-and-shut-something-with-interact), [how-to.md](how-to.md#make-an-actor-solid-while-a-value-holds) |
 | start a script on Interact, touch, nearness, or a value | [triggers.md](triggers.md#actorkits-own-triggers) |
 | declare a trigger of my own | [triggers.md](triggers.md#triggers-of-your-own) |
@@ -79,7 +81,7 @@ Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) fo
 | let an actor walk out through doors, or hold one still, by hand | [actors.md](actors.md#confinement), [actors.md](actors.md#freeze-wake-and-frozen) |
 | warp an actor so it appears in place | [how-to.md](how-to.md#warp-an-actor) |
 | keep several sets of actors | [how-to.md](how-to.md#keep-several-sets-and-choose-their-layers) |
-| wire ActorKit by hand, beside my own camera code | [farm.md](farm.md), [concepts.md](concepts.md#a-tick-of-actors) |
+| wire ActorKit by hand, beside my own camera code | [concepts.md](concepts.md#a-tick-of-actors), [how-to.md](how-to.md#follow-the-player-with-the-camera) |
 | test a world, a camera, or a scene | [testing.md](testing.md) |
 | find out why something is off | [troubleshooting.md](troubleshooting.md) |
 

@@ -53,8 +53,9 @@ endfunction()
 #                                     ActorKit::ActorKit exists: the castle is run by the scene, and its
 #                                     inhabitants move with a mover of its own.
 #   WorldKit-example-farm             the farmyard, from docs/farm.md. Built when the targets
-#                                     ActorKit::ActorKit and TopDownMovement::TopDownMovement exist: its
-#                                     actors walk with TopDownMovement's walkers.
+#                                     ActorKit::ActorKit and TopDownMovement::TopDownMovement exist: the
+#                                     farmyard is run by the scene, and its actors walk with
+#                                     TopDownMovement's walkers.
 option(WORLDKIT_BUILD_EXAMPLES "Build the WorldKit module's example programs" ${PROJECT_IS_TOP_LEVEL})
 if(WORLDKIT_BUILD_EXAMPLES)
     if(TARGET ActorKit::ActorKit)

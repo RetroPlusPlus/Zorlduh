@@ -412,6 +412,6 @@ sprites, in the garden's pixels, placed by `state.ticks`.
 | see everything the scene does, and every call on it | [scene.md](scene.md) |
 | learn the model: areas, layouts, openings, transitions, the camera, the actors | [concepts.md](concepts.md) |
 | follow recipes: a shut door, a layer over the player, a seam, an actor that roams, one that hides | [how-to.md](how-to.md) |
-| see ActorKit wired by hand, in the second program | [farm.md](farm.md) |
+| see a second program on the scene: a movement module's walkers, the game's values and commands, a custom shader, and actors hidden and brought back | [farm.md](farm.md) |
 | write actors of your own: values, triggers, scripts, movers | [actors.md](actors.md), [triggers.md](triggers.md), [scripts.md](scripts.md), [movers.md](movers.md) |
 | look up a type | [areas.md](areas.md), [camera.md](camera.md), [drawing.md](drawing.md) |

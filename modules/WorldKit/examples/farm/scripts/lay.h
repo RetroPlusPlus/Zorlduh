@@ -1,6 +1,5 @@
 // A hen's second script: once the camera has come into the field, every four seconds the hen lays an
-// egg where it stands, three in all, counted in its own Laid. The hen wanders between eggs, so they lie
-// apart.
+// egg where it stands, until its own Laid counts three. The hen wanders between eggs, so they lie apart.
 #pragma once
 
 #include "../farm.h"

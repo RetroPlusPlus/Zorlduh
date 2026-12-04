@@ -83,8 +83,8 @@ Every ActorKit call stays yours on the scene's actors. Three ways to work, in th
 | You want | You use |
 |---|---|
 | a world with your own system for what lives in it | WorldKit's world, camera, solids, and layers; every ActorKit header stays out |
-| ActorKit, wired your own way | ActorKit's set, `tick`, and `Sprites` by hand beside the camera, as the farm does ([docs/farm.md](docs/farm.md)) |
-| the whole world run for you | `WorldKit::Scene`, as the castle does ([docs/getting-started.md](docs/getting-started.md)) |
+| ActorKit, wired your own way | ActorKit's set, `tick`, and `Sprites` by hand beside the camera ([docs/how-to.md](docs/how-to.md#follow-the-player-with-the-camera), [docs/drawing.md](docs/drawing.md#three-ways-to-draw-actors)) |
+| the whole world run for you | `WorldKit::Scene`, as the castle and the farm do ([docs/getting-started.md](docs/getting-started.md), [docs/farm.md](docs/farm.md)) |
 
 The movers are yours: `movedBy` takes any mover type with the members it lists, and `TopDownMovement`'s
 walkers are two.
@@ -123,7 +123,7 @@ A game that includes `WorldKit/scene.h` links `ActorKit::ActorKit`.
 
 | CMake option | Default | Effect |
 |---|---|---|
-| `WORLDKIT_BUILD_EXAMPLES` | `ON` when this directory is the top-level project, otherwise `OFF` | Builds `WorldKit-example-getting-started`, the castle [docs/getting-started.md](docs/getting-started.md) walks through, and `WorldKit-example-farm`, the farmyard [docs/farm.md](docs/farm.md) walks through. The castle is built when `ActorKit::ActorKit` exists: it runs on the scene, with a mover of its own. The farm is built when `ActorKit::ActorKit` and `TopDownMovement::TopDownMovement` exist. |
+| `WORLDKIT_BUILD_EXAMPLES` | `ON` when this directory is the top-level project, otherwise `OFF` | Builds `WorldKit-example-getting-started`, the castle [docs/getting-started.md](docs/getting-started.md) walks through, and `WorldKit-example-farm`, the farmyard [docs/farm.md](docs/farm.md) walks through. The castle is built when `ActorKit::ActorKit` exists: it runs on the scene, with a mover of its own. The farm is built when `ActorKit::ActorKit` and `TopDownMovement::TopDownMovement` exist: it runs on the scene, with TopDownMovement's walkers. |
 
 ## Documentation
 
@@ -134,7 +134,7 @@ both header sets, and what the module provides and what it leaves to your game.
 | Page | Covers |
 |---|---|
 | [docs/getting-started.md](docs/getting-started.md) | the castle, run by the scene, part by part |
-| [docs/farm.md](docs/farm.md) | the farm: ActorKit wired by hand beside the game's own camera calls |
+| [docs/farm.md](docs/farm.md) | the farm, run by the scene with TopDownMovement's walkers: two slots, the game's values and commands, a custom shader, and actors hidden and brought back |
 | [docs/concepts.md](docs/concepts.md) | the model: areas, openings, solids, the camera, drawing, actors, the scene, lifetimes |
 | [docs/how-to.md](docs/how-to.md) | recipes |
 | [docs/scene.md](docs/scene.md) | the scene, and its reference |
@@ -170,9 +170,10 @@ modules/WorldKit/
     sprites.h                       Sprites
   examples/getting_started.cpp      the getting-started program: the castle and its grounds, run by the scene
   examples/farm/
-    farm.cpp                        the second program: a farmyard, ActorKit wired by hand
+    farm.cpp                        the second program: a farmyard, run by the scene
     farm.h                          its places, values, and commands
-    scripts/                        its scripts, a file each
+    scripts/                        its scripts, a file each: answer, bolt, lay, pick_up, press_while, ring,
+                                    scatter, splash, toggle, wake, wander
     shaders/                        the pond's ripple shader
     assets/                         its sheets and palette images
   docs/                             the guide: one index, fourteen pages

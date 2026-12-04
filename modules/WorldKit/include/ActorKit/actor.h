@@ -126,6 +126,11 @@ struct Actor {
     // Whether walkers stop against it: an expression over its values, its own or the game's.
     ScriptKit::Expr<bool> solid = false;
 
+    // Whether its own walk stops against its set's player while the player is solid: an expression over its
+    // values, its own or the game's. False lets it walk through the player; the player still stops against
+    // it while it is solid.
+    ScriptKit::Expr<bool> solidToPlayer = true;
+
     // The values each actor spawned from this one holds its own instance of, with their starting worths.
     OwnValues ownValues;
 

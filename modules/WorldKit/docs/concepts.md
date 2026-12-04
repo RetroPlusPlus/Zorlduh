@@ -349,6 +349,7 @@ const ActorKit::Actor gate{.slot = "actors", .box = {.x = 0, .y = 0, .width = 8,
 | `slot` | the actor slot of its area its sprite is reported under | `""` |
 | `box` | the rectangle that collides and is touched, relative to the actor's position | empty; an actor with a mover takes the mover's collision box |
 | `solid` | whether walking actors stop against it: `true`, `false`, or an expression over values | `false` |
+| `solidToPlayer` | whether its own walk stops against the player: `true`, `false`, or an expression over values | `true` |
 | `ownValues` | the values each actor spawned from this one holds its own instance of, with their starting worths | empty |
 | `look` | what it shows: one look, or a list of looks with conditions | the mover's frame |
 | `scripts` | its scripts; each actor spawned runs its own copy of each | empty |
@@ -443,8 +444,8 @@ The two ways of running actors hold the world differently while a scroll or a fa
 
 ## Values
 
-Scripts, `solid`, looks, and movers all read values. A value is a `ScriptKit::Value<T>` constant, where `T`
-is `bool`, `int`, or an enum. There are three kinds, by where the worth is kept.
+Scripts, `solid`, `solidToPlayer`, looks, and movers all read values. A value is a `ScriptKit::Value<T>`
+constant, where `T` is `bool`, `int`, or an enum. There are three kinds, by where the worth is kept.
 
 ```cpp
 const ScriptKit::Value<bool> Awake;      // each dog's own
@@ -533,7 +534,7 @@ A walking actor stops at three things:
 | What stops it | Which actors |
 |---|---|
 | the solid cells of its area's collision map | all |
-| the box of every other solid actor in its area and its set, frozen ones included, once the two boxes are apart | all |
+| the box of every other solid actor in its area and its set, frozen ones included, once the two boxes are apart | all; the player's box, all whose `solidToPlayer` is true, the default |
 | the edge of its confinement: by default the edge of its area | all but the set's player, which walks out through the area's openings |
 
 An actor's confinement is `Area`, `Layout`, or `None`; the scene sets it from the actor's reach and what

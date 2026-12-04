@@ -315,6 +315,7 @@ replaced one another. Count with a command ([scripts.md](scripts.md#count-with-a
 |---|---|
 | The other actor's `solid` is false, or its box is empty. | Set `.solid`, and give it a box. |
 | The two actors are in different `Actors` values. | Walking actors stop at the solid actors of their own set. |
+| The other actor is the player, and the walker's `solidToPlayer` is false. | Leave `solidToPlayer` at its default, `true` ([actors.md](actors.md#actor)). |
 | The walker's own collision shape is empty. | Set the shape in the mover's config. |
 | The actor was put there by `spawn` or `moveTo`, which place it exactly, walls included. | Choose a position in open ground. |
 | The map's walkable value differs from the layout's `open`. | Set `open` in your `WorldKit::Layout`. |
@@ -425,7 +426,7 @@ Touch, near, Interact, and solidity work within one `Actors` value.
 | `ActorKit::tick` | `std::logic_error`, `ActorKit: a mover is driven by a member of an input type other than the one handed to tick` | a mover's member belongs to another type than the input |
 | `ActorKit::tick`, `ActorKit::Sprites`, `AnyBindings`, `AnyHandlers` | `std::logic_error`, `ActorKit: the config's bindings are written for another state type than the one handed to this call` (or `handlers`) | the state is of another type than the bindings or handlers were written for |
 | `ActorKit::Sprites` | what the mover's `frame` throws | a `TopDownMovement` walker throws `std::logic_error` when the walk animation for its direction is empty |
-| a drive function calling `ScriptKit::Values::get` | `std::out_of_range` | the function reads a value of your game's that the actor's scripts, `solid`, and looks leave unread ([movers.md](movers.md#a-function-of-the-actors-values)) |
+| a drive function calling `ScriptKit::Values::get` | `std::out_of_range` | the function reads a value of your game's that the actor's scripts, `solid`, `solidToPlayer`, and looks leave unread ([movers.md](movers.md#a-function-of-the-actors-values)) |
 
 `Actors::has`, `remove`, `size`, `ids`, and `player()` are exception-free, and so are the `Camera` members
 marked `noexcept`. An exception thrown by one of your bindings, handlers, movers, or camera laws passes

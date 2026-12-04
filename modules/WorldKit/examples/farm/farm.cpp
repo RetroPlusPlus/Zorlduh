@@ -1,23 +1,28 @@
-// A complete program built on ActorKit, the WorldKit module's actors: a farmyard of three areas — a yard one screen big, a
-// field larger than the screen through a gate in the yard's east fence, and a pond one screen big through
-// a gap in its south fence — and the actors in them.
+// WorldKit's second program: a farmyard run by WorldKit's scene. It has three areas — a yard one screen big, a
+// field larger than the screen through a gate in the yard's east fence, and a pond one screen big through a
+// gap in its south fence — and the actors in them, each written in the world on the area it starts in.
 //
-//   - The hero is steered with the arrow keys, WASD, or a d-pad; X or a pad's A button is Interact.
+//   - The hero is steered with the arrow keys, WASD, or a d-pad; X or a pad's A button is Interact. The
+//     camera follows it.
 //   - The bell rings when the hero presses Interact standing below it; from any other side it stays still.
 //   - The dog sleeps by its kennel until the hero comes near, and once it is awake the bell sends it
 //     trotting over to the bell and back.
 //   - The gate opens and shuts with Interact, and is solid while it is shut.
 //   - The puddle splashes while the hero stands in it, drawn under the hero's feet.
+//   - A cat sits in the yard. When the hero comes near, it bolts out through the gap and is hidden, and it is
+//     back in its place the next time the hero walks into the yard.
 //   - South of the yard lies a pond. With every step the hero takes in it, the pond's sprite ripples out
 //     from the hero's feet, and the rings of several steps spread over each other.
 //   - Four hens in the field scatter when the camera comes into it, then wander, and each lays three
 //     eggs, one every four seconds. Walking onto an egg picks it up; the eggs picked up are the row along
-//     the top.
+//     the top. A hen that has laid its three goes to roost: it walks out through the field's gate and is
+//     hidden. Ringing the bell brings every hidden hen back to where it started, to lay three more from the
+//     next time the camera comes into the field.
 //
-// Every actor is spawned from a value made by a function below. ActorKit::tick runs them all; the camera
-// and the drawing are this program's own WorldKit calls, made with what the actors report: the hero's box
-// for the camera to follow, and each slot's sprites in each area on screen, drawn on a layer of that
-// area's own.
+// The scene spawns every actor and runs them; moves the camera with the hero and carries the hero through
+// the openings; hides the hens and the cat at the edge of their areas; and draws them all. The program's own
+// parts are its input and state, the ripples on the pond's sprite, the egg row, and bringing the hens and
+// the cat back.
 
 #include <algorithm>
 #include <array>
@@ -58,6 +63,7 @@
 #include "TopDownMovement/walker.h"
 #include "WorldKit/area.h"
 #include "WorldKit/camera.h"
+#include "WorldKit/scene.h"
 #include "WorldKit/world_layers.h"
 
 #include "ActorKit/actor.h"
@@ -65,12 +71,11 @@
 #include "ActorKit/config.h"
 #include "ActorKit/look.h"
 #include "ActorKit/mover.h"
-#include "ActorKit/sprites.h"
-#include "ActorKit/tick.h"
 #include "ActorKit/triggers.h"
 
 #include "farm.h"
 #include "scripts/answer.h"
+#include "scripts/bolt.h"
 #include "scripts/lay.h"
 #include "scripts/pick_up.h"
 #include "scripts/press_while.h"
@@ -87,7 +92,7 @@ using namespace farm;
 
 enum class Action : std::uint8_t { Up, Down, Left, Right, Interact };
 
-// ── The screen and the world ─────────────────────────────────────────────────────────────────────
+// ── The screen and the maps ──────────────────────────────────────────────────────────────────────
 
 constexpr int kCell = 8;
 
@@ -153,9 +158,9 @@ retropp::PaletteId loadPalette(retropp::Renderer& renderer, const std::string& n
     return renderer.uploadPalette(std::span<const retropp::Rgba16>(colors));
 }
 
-// The slots of the sprite sheet: 16×16 frames, eight to a row. The hero, the dog, and the hen each have
-// a row of walking frames — two facing down, two up, two left, two right — and the last row holds the
-// things.
+// The slots of the sprite sheet: 16×16 frames, eight to a row. The hero, the dog, the hen, and the cat each
+// have a row of walking frames — two facing down, two up, two left, two right — and the fourth row holds
+// the things.
 enum Sprite : std::size_t {
     kHeroWalk = 0,
     kDogWalk = 8,
@@ -168,6 +173,7 @@ enum Sprite : std::size_t {
     kPuddleStill,
     kPuddleSplashing,
     kEgg,
+    kCatWalk = 32,
 };
 
 struct Art {
@@ -178,6 +184,7 @@ struct Art {
     retropp::PaletteId grass{}, field{}, fence{}, kennel{};
     retropp::PaletteId hero{}, dog{}, bell{}, gate{}, puddle{}, egg{};
     retropp::PaletteId henBrown{}, henWhite{}, henBlack{}, henGold{};
+    retropp::PaletteId cat{};
 };
 
 Art loadArt(retropp::Renderer& renderer) {
@@ -187,7 +194,7 @@ Art loadArt(retropp::Renderer& renderer) {
                                               /*count=*/3),
         .sprites = renderer.loadAtlasFromMemory(readAsset("sprites.png"), retropp::AssetDimensions{.width = 16, .height = 16},
                                                 retropp::ContentKind::Tileset, retropp::ReadOrder::LeftRightThenDown,
-                                                /*count=*/32, retropp::TransparentIndices::of({0})),
+                                                /*count=*/40, retropp::TransparentIndices::of({0})),
         .pond = renderer.loadAtlasFromMemory(readAsset("pond.png"), retropp::AssetDimensions{.width = 128, .height = 128},
                                              retropp::ContentKind::Tileset, retropp::ReadOrder::LeftRightThenDown,
                                              /*count=*/1, retropp::TransparentIndices::of({0})),
@@ -205,6 +212,7 @@ Art loadArt(retropp::Renderer& renderer) {
         .henWhite = loadPalette(renderer, "palettes/hen-white.png"),
         .henBlack = loadPalette(renderer, "palettes/hen-black.png"),
         .henGold = loadPalette(renderer, "palettes/hen-gold.png"),
+        .cat = loadPalette(renderer, "palettes/cat.png"),
     };
 }
 
@@ -215,44 +223,6 @@ retropp::TileCatalog Ground(const Art& art, retropp::PaletteId grass) {
         {.id = static_cast<std::uint16_t>(Cell::Fence), .sheet = art.tiles.atlasId, .slot = 1, .palette = art.fence},
         {.id = static_cast<std::uint16_t>(Cell::Kennel), .sheet = art.tiles.atlasId, .slot = 2, .palette = art.kennel},
     }};
-}
-
-WorldKit::World FarmWorld(const Maps& maps, const Art& art) {
-    using WorldKit::Side;
-    using WorldKit::Transition;
-    return WorldKit::World{.layouts = {WorldKit::Layout{
-        .name = "farm",
-        .areas = {
-            WorldKit::Area{.name = "yard",
-                           .layers = {{.name = "ground", .tiles = &maps.yard, .art = Ground(art, art.grass), .z = kGroundZ}},
-                           .actorSlots = {{.name = "underfoot", .z = kUnderfootZ}, {.name = "actors", .z = kActorsZ}},
-                           .collision = &maps.yard,
-                           .openings = {{.name = "gate", .side = Side::East, .span = {7, 8},
-                                         .transition = Transition::Scroll,
-                                         .leadsTo = {.area = Area::Field, .opening = "gate"}},
-                                        {.name = "gap", .side = Side::South, .span = {9, 10},
-                                         .transition = Transition::Scroll,
-                                         .leadsTo = {.area = Area::Pond, .opening = "gap"}}}},
-            WorldKit::Area{.name = "field",
-                           .layers = {{.name = "ground", .tiles = &maps.field, .art = Ground(art, art.field), .z = kGroundZ}},
-                           .actorSlots = {{.name = "underfoot", .z = kUnderfootZ}, {.name = "actors", .z = kActorsZ}},
-                           .collision = &maps.field,
-                           .openings = {{.name = "gate", .side = Side::West, .span = {11, 12},
-                                         .transition = Transition::Scroll,
-                                         .leadsTo = {.area = Area::Yard, .opening = "gate"}}}},
-            WorldKit::Area{.name = "pond",
-                           .layers = {{.name = "ground", .tiles = &maps.pond, .art = Ground(art, art.grass), .z = kGroundZ}},
-                           .actorSlots = {{.name = "underfoot", .z = kUnderfootZ}, {.name = "actors", .z = kActorsZ}},
-                           .collision = &maps.pond,
-                           .openings = {{.name = "gap", .side = Side::North, .span = {9, 10},
-                                         .transition = Transition::Scroll,
-                                         .leadsTo = {.area = Area::Yard, .opening = "gap"}}}},
-        },
-        .cellSize = kCell,
-        .open = Cell::Grass,
-        .view = kView,
-        .scrollAligns = true,
-    }}};
 }
 
 // Frame `slot` of the sprite sheet and the one after it, eight ticks each, through `palette`.
@@ -301,8 +271,7 @@ struct Rippling {
 };
 
 struct State {
-    ActorKit::Actors actors;
-    WorldKit::Camera camera{Layout::Farm, Area::Yard};
+    WorldKit::Scene scene;
     int eggs = 0;
     bool gateOpen = false;
     bool bellRung = false;
@@ -333,11 +302,16 @@ void AdvanceRipples(std::vector<Rippling>& ripples) {
 
 // ── The actors: values, made from the art ────────────────────────────────────────────────────────
 
+// Where the hero starts in the yard, and its feet: the box its walker collides with, from the top-left of
+// its frame.
+constexpr retropp::Vec2i kHeroStart{.x = 72, .y = 96};
+constexpr retropp::IntRect kHeroFeet{.x = 3, .y = 10, .width = 10, .height = 6};
+
 ActorKit::Actor Hero(const Art& art) {
     return {.slot = "actors",
             .solid = true,
-            .mover = ActorKit::movedBy<TopDownMovement::InputWalker>(
-                Walk(art, kHeroWalk, art.hero, {.x = 3, .y = 10, .width = 10, .height = 6}), &Input::move),
+            .mover = ActorKit::movedBy<TopDownMovement::InputWalker>(Walk(art, kHeroWalk, art.hero, kHeroFeet),
+                                                                     &Input::move),
             .actions = {{Action::Interact, &Input::interact}},
             .setsOff = {ActorKit::On::Touch, ActorKit::On::Near}};
 }
@@ -394,14 +368,138 @@ ActorKit::Actor Egg(const Art& art) {
             .scripts = {&pickUp}};
 }
 
-// Any hen, in any colors, fleeing any way: it scatters that way, then wanders, setting off that way first.
+// Any hen, in any colors, fleeing any way: it scatters that way, then wanders, setting off that way first,
+// lays its eggs, and goes to roost. It walks through the hero, and the hero stops against it.
 ActorKit::Actor Hen(const Art& art, retropp::PaletteId colors, retropp::Dir flees) {
     return {.slot = "actors",
             .solid = true,
+            .solidToPlayer = false,
             .ownValues = {{Heading, retropp::Dir::None}, {Laid, 0}},
             .scripts = {scatter(flees), wander(flees), lay(Egg(art))},
-            .mover = ActorKit::movedBy<TopDownMovement::Walker>(
-                Walk(art, kHenWalk, colors, {.x = 3, .y = 9, .width = 10, .height = 6}), Heading)};
+            .mover = ActorKit::movedBy<TopDownMovement::Walker>(Walk(art, kHenWalk, colors, kSmallFeet), Heading)};
+}
+
+// The cat: the hero walks through it, and it walks through the hero.
+ActorKit::Actor Cat(const Art& art) {
+    return {.slot = "actors",
+            .solidToPlayer = false,
+            .ownValues = {{Heading, retropp::Dir::None}},
+            .scripts = {&bolt},
+            .mover = ActorKit::movedBy<TopDownMovement::Walker>(Walk(art, kCatWalk, art.cat, kSmallFeet), Heading)};
+}
+
+// Where the cat sits in the yard, against the south fence east of the gap, and where it comes back to.
+constexpr retropp::Vec2i kCatSpot{.x = 120, .y = 105};
+
+// The four hens: each one's name, colors, the way it flees, and where it starts in the field, which is also
+// where the bell calls it back to.
+struct HenStart {
+    std::string_view name;
+    retropp::PaletteId Art::*colors;
+    retropp::Dir flees;
+    retropp::Vec2i at;
+};
+
+constexpr std::array<HenStart, 4> kHens{{
+    {.name = "brown hen", .colors = &Art::henBrown, .flees = retropp::Dir::Left, .at = {.x = 80, .y = 56}},
+    {.name = "white hen", .colors = &Art::henWhite, .flees = retropp::Dir::Up, .at = {.x = 136, .y = 112}},
+    {.name = "black hen", .colors = &Art::henBlack, .flees = retropp::Dir::Right, .at = {.x = 216, .y = 80}},
+    {.name = "gold hen", .colors = &Art::henGold, .flees = retropp::Dir::Down, .at = {.x = 176, .y = 88}},
+}};
+
+// ── The world, with who lives where ──────────────────────────────────────────────────────────────
+
+// The farm: one layout of three areas joined by scrolls, and every actor that starts in it. The hero is
+// written on the world, so it may go anywhere. Every other actor is written on the area it starts in, so it
+// stays there; the hens and the cat are hidden at its edge.
+WorldKit::World FarmWorld(const Maps& maps, const Art& art) {
+    using WorldKit::Side;
+    using WorldKit::Transition;
+    std::vector<WorldKit::AreaActor> hens;
+    for (const HenStart& hen : kHens) {
+        hens.push_back({.name = std::string{hen.name},
+                        .actor = Hen(art, art.*hen.colors, hen.flees),
+                        .at = hen.at,
+                        .atEdge = WorldKit::AtEdge::Hide});
+    }
+    return WorldKit::World{
+        .layouts = {WorldKit::Layout{
+            .name = "farm",
+            .areas = {
+                WorldKit::Area{.name = "yard",
+                               .layers = {{.name = "ground", .tiles = &maps.yard, .art = Ground(art, art.grass), .z = kGroundZ}},
+                               .actorSlots = {{.name = "underfoot", .z = kUnderfootZ}, {.name = "actors", .z = kActorsZ}},
+                               .collision = &maps.yard,
+                               .openings = {{.name = "gate", .side = Side::East, .span = {7, 8},
+                                             .transition = Transition::Scroll,
+                                             .leadsTo = {.area = Area::Field, .opening = "gate"}},
+                                            {.name = "gap", .side = Side::South, .span = {9, 10},
+                                             .transition = Transition::Scroll,
+                                             .leadsTo = {.area = Area::Pond, .opening = "gap"}}},
+                               .actors = {{.actor = Bell(art), .at = {.x = kBellX, .y = 16}},
+                                          {.actor = Dog(art), .at = {.x = kKennelX, .y = 16}},
+                                          {.actor = Gate(art), .at = {.x = 152, .y = 56}},
+                                          {.actor = Puddle(art), .at = {.x = 32, .y = 96}},
+                                          {.name = "cat", .actor = Cat(art), .at = kCatSpot,
+                                           .atEdge = WorldKit::AtEdge::Hide}}},
+                WorldKit::Area{.name = "field",
+                               .layers = {{.name = "ground", .tiles = &maps.field, .art = Ground(art, art.field), .z = kGroundZ}},
+                               .actorSlots = {{.name = "underfoot", .z = kUnderfootZ}, {.name = "actors", .z = kActorsZ}},
+                               .collision = &maps.field,
+                               .openings = {{.name = "gate", .side = Side::West, .span = {11, 12},
+                                             .transition = Transition::Scroll,
+                                             .leadsTo = {.area = Area::Yard, .opening = "gate"}}},
+                               .actors = hens},
+                WorldKit::Area{.name = "pond",
+                               .layers = {{.name = "ground", .tiles = &maps.pond, .art = Ground(art, art.grass), .z = kGroundZ}},
+                               .actorSlots = {{.name = "underfoot", .z = kUnderfootZ}, {.name = "actors", .z = kActorsZ}},
+                               .collision = &maps.pond,
+                               .openings = {{.name = "gap", .side = Side::North, .span = {9, 10},
+                                             .transition = Transition::Scroll,
+                                             .leadsTo = {.area = Area::Yard, .opening = "gap"}}},
+                               .actors = {{.actor = PondActor(art), .at = {.x = 16, .y = 4}}}},
+            },
+            .cellSize = kCell,
+            .open = Cell::Grass,
+            .view = kView,
+            .scrollAligns = true,
+        }},
+        .actors = {{.name = "hero", .actor = Hero(art), .in = {.layout = Layout::Farm, .area = Area::Yard},
+                    .at = kHeroStart}},
+    };
+}
+
+// ── The hens and the cat brought back ────────────────────────────────────────────────────────────
+
+// While the bell rings, every hen that has gone to roost is put back where it started in the field, its
+// Heading Dir::None and its Laid 0. The scene brings it back on its next tick, and the hen scatters,
+// wanders, and lays three more from the next time the camera comes into the field.
+void CallTheHensHome(State& state) {
+    if (!state.bellRung) {
+        return;
+    }
+    ActorKit::Actors& actors = state.scene.actors();
+    for (const HenStart& hen : kHens) {
+        const WorldKit::SceneActor actor = state.scene.actor(hen.name);
+        if (actor.hidden()) {
+            actors.moveTo(actor.id(), {.layout = Layout::Farm, .area = Area::Field}, hen.at);
+            actors.set(actor.id(), Heading, retropp::Dir::None);
+            actors.set(actor.id(), Laid, 0);
+        }
+    }
+}
+
+// On the tick the hero walks into the yard, the cat, if it has bolted, is put back at kCatSpot, its Heading
+// Dir::None. The scene brings it back on its next tick.
+void BringTheCatBack(State& state, const WorldKit::Step& step) {
+    if (step.entered != WorldKit::Place{.layout = Layout::Farm, .area = Area::Yard}) {
+        return;
+    }
+    const WorldKit::SceneActor cat = state.scene.actor("cat");
+    if (cat.hidden()) {
+        state.scene.actors().moveTo(cat.id(), {.layout = Layout::Farm, .area = Area::Yard}, kCatSpot);
+        state.scene.actors().set(cat.id(), Heading, retropp::Dir::None);
+    }
 }
 
 // ── What is drawn under the actors' feet ─────────────────────────────────────────────────────────
@@ -441,13 +539,12 @@ std::optional<retropp::ScreenSpaceEffect> RipplesOn(const State& state, ActorKit
     return effect;
 }
 
-// The sprites at the "underfoot" slot of `here`, each carrying the ripples running on its actor, drawn by
-// the ripple shader `shader`.
-LayerKit::Sprites Underfoot(const State& state, const ActorKit::Config& config, WorldKit::Place here,
-                            retropp::PostProcessStageId shader) {
-    LayerKit::Sprites sprites = ActorKit::Sprites(state.actors, config, here, "underfoot", state);
-    for (const ActorKit::Id id : state.actors.ids()) {
-        const std::string key = state.actors.key(id);
+// `sprites`, each carrying the ripples running on its actor, drawn by the ripple shader `shader`. Each
+// sprite is matched to its actor by the actor's sprite key.
+LayerKit::Sprites Rippled(const State& state, LayerKit::Sprites sprites, retropp::PostProcessStageId shader) {
+    const ActorKit::Actors& actors = state.scene.actors();
+    for (const ActorKit::Id id : actors.ids()) {
+        const std::string key = actors.key(id);
         for (retropp::Sprite& sprite : sprites) {
             if (sprite.key.value != key) {
                 continue;
@@ -458,20 +555,6 @@ LayerKit::Sprites Underfoot(const State& state, const ActorKit::Config& config, 
         }
     }
     return sprites;
-}
-
-// ── An area's actors on screen ───────────────────────────────────────────────────────────────────
-
-// The layer of `sprites`, the actors of the area `shown` at its slot `slot`: at the depth that slot is drawn
-// at for that area, with that area's scroll, kept inside the view. Each area has a layer of its own, keyed by
-// the area, so a layer's scroll moves only with the camera, and an area scrolling in brings its actors with it.
-retropp::DrawLayer AreaSlot(const WorldKit::World& world, const WorldKit::Shown& shown, std::string_view slot,
-                            LayerKit::Sprites sprites) {
-    const std::string key =
-        "farm:" + std::to_string(shown.layout) + ":" + std::to_string(shown.area) + ":" + std::string(slot);
-    const CameraKit::View& view = world.layouts[static_cast<std::size_t>(shown.layout)].view;
-    return LayerKit::SpriteLayer(key, WorldKit::ActorZ(world, shown, slot), {std::move(sprites)},
-                                 {.scroll = shown.scroll, .regions = WorldKit::ViewStencil(view)});
 }
 
 // ── The egg row ──────────────────────────────────────────────────────────────────────────────────
@@ -495,13 +578,12 @@ LayerKit::Sprites EggRow(int eggs, const Art& art) {
 }  // namespace
 
 int main() {
-    const retropp::EngineConfig engine{
-        .identity = {.organization = "Retro++", .application = "ActorKit Getting Started"},
-        .window = {.title = "ActorKit — getting started"},
+    retropp::EngineConfig::setActive(retropp::EngineConfig{
+        .identity = {.organization = "Retro++", .application = "WorldKit Farm"},
+        .window = {.title = "WorldKit — the farm"},
         .timing = retropp::TimingProfile{.tickPeriodNs = retropp::TickPeriodNs::Hz60},
         .enhancements = {.windowScale = 4},
-    };
-    retropp::EngineConfig::setActive(engine);
+    });
 
     retropp::SteadyClock clock;
     retropp::SdlPlatform platform;
@@ -520,8 +602,8 @@ int main() {
     WorldKit::validate(world);
     const std::int32_t hudZ = WorldKit::TopZ(world) + 1;   // the egg row, over the whole world
 
-    // Handed over once: the world, which input action is Interact, the farm's values, and what the farm
-    // does for its two commands.
+    // Handed to the scene once: which input action is Interact, the farm's values, and what the farm does
+    // for its two commands.
     const ScriptKit::Bindings<State> bindings{
         {GateOpen, &State::gateOpen},
         {BellRung, &State::bellRung},
@@ -541,61 +623,36 @@ int main() {
                                                  .y = static_cast<float>(arguments.number(1))}});
          }},
     };
-    const ActorKit::Config config{
-        .world = &world, .interactAction = Action::Interact, .bindings = &bindings, .handlers = &handlers};
+    const ActorKit::Config config{.interactAction = Action::Interact, .bindings = &bindings, .handlers = &handlers};
 
-    // The starting actors: ordinary spawns. The hero is the player, and the camera starts on it.
-    State state{.actors = ActorKit::Actors{engine}};
-    const ActorKit::Id hero = state.actors.spawn(Hero(art), {Layout::Farm, Area::Yard}, {72, 96});
-    state.actors.player(hero);
-    state.camera.place(world, state.actors.box(hero));
-    state.actors.spawn(Bell(art), {Layout::Farm, Area::Yard}, {kBellX, 16});
-    state.actors.spawn(Dog(art), {Layout::Farm, Area::Yard}, {kKennelX, 16});
-    state.actors.spawn(Gate(art), {Layout::Farm, Area::Yard}, {152, 56});
-    state.actors.spawn(Puddle(art), {Layout::Farm, Area::Yard}, {32, 96});
-    state.actors.spawn(PondActor(art), {Layout::Farm, Area::Pond}, {16, 4});
-    struct HenAt {
-        retropp::PaletteId colors;
-        retropp::Dir flees;
-        retropp::Vec2i at;
-    };
-    for (const HenAt& hen : std::array<HenAt, 4>{{{art.henBrown, retropp::Dir::Left, {80, 56}},
-                                                  {art.henWhite, retropp::Dir::Up, {136, 112}},
-                                                  {art.henBlack, retropp::Dir::Right, {216, 80}},
-                                                  {art.henGold, retropp::Dir::Down, {176, 88}}}}) {
-        state.actors.spawn(Hen(art, hen.colors, hen.flees), {Layout::Farm, Area::Field}, hen.at);
-    }
+    // The scene: the world, the camera the program creates, on the hero's box at its start, and the config.
+    // The camera follows the hero.
+    WorldKit::Camera camera{Layout::Farm, Area::Yard};
+    camera.place(world, {.x = kHeroStart.x + kHeroFeet.x, .y = kHeroStart.y + kHeroFeet.y,
+                         .width = kHeroFeet.width, .height = kHeroFeet.height});
+    State state{.scene = WorldKit::Scene{world, camera, config}};
+    state.scene.follow("hero");
 
     loop.simTick([&](const retropp::InputState& in) {
-        AdvanceRipples(state.ripples);
-        ActorKit::tick(state.actors, config, state.camera, readInput(in), state);
-
-        // The camera follows the hero's box, and the hero goes where the camera says: carried through
-        // the gate while the screen scrolls, and into the next area's pixels when it gets there.
-        const WorldKit::Step step = state.camera.follow(world, state.actors.box(hero));
-        const retropp::Vec2i at = state.actors.position(hero);
-        state.actors.moveTo(hero, step.entered.value_or(state.actors.place(hero)),
-                            {.x = at.x + step.move.x, .y = at.y + step.move.y});
-        // On the tick the hero enters the next area its position changes to that area's pixels and its sprite
-        // to that area's layer: shown fresh, the sprite mounts where it is, in place of easing across.
-        if (step.entered) {
-            state.actors.fresh(hero);
-        }
+        AdvanceRipples(state.ripples);   // the ripples age on while a scroll holds the world still
+        const WorldKit::Step step = state.scene.tick(readInput(in), state);
+        CallTheHensHome(state);
+        BringTheCatBack(state, step);
     });
+
+    // The scene's layers, with the "underfoot" sprites of each area on screen carrying their ripples.
+    const auto dress = [&](WorldKit::Place, std::string_view slot, LayerKit::Sprites sprites) {
+        if (slot == "underfoot") {
+            return Rippled(state, std::move(sprites), rippleShader);
+        }
+        return sprites;
+    };
 
     retropp::FrameDrawState frame;
     loop.renderLoop([&] {
-        // The world's layers, then, for every area on screen — the camera's, and during a scroll the one
-        // scrolling in — its actors at each of its two slots.
-        frame.layers = WorldKit::WorldLayers(state.camera, world);
-        for (const WorldKit::Shown& shown : state.camera.shown(world)) {
-            const WorldKit::Place place{.layout = shown.layout, .area = shown.area};
-            frame.layers.push_back(AreaSlot(world, shown, "underfoot", Underfoot(state, config, place, rippleShader)));
-            frame.layers.push_back(
-                AreaSlot(world, shown, "actors", ActorKit::Sprites(state.actors, config, place, "actors", state)));
-        }
+        frame.layers = state.scene.layers(state, dress);
         frame.layers.push_back(LayerKit::SpriteLayer("hud:eggs", hudZ, {EggRow(state.eggs, art)}));
-        frame.regions = WorldKit::Fade(state.camera, world);
+        frame.regions = state.scene.fade();
         renderer.renderFrame(frame);
     });
 

@@ -142,9 +142,11 @@ The template's verbs and systems:
   are written in an area, a layout or the world, and the level is how far each may roam; the camera
   follows one actor named to it; every other actor goes through the openings its reach allows and
   stops, despawns or hides at the edge of it; and each is awake or frozen by a rule of its own — always,
-  while its layout is on screen, or while its area is. Actors are a part of the WorldKit module, in place
-  with an example program of their own, a farmyard, beside the world's; the game's own actors — the
-  player among them, and one wandering enemy — come next.
+  while its layout is on screen, or while its area is. An actor's own walk stops against the player
+  unless its `solidToPlayer` is false. Actors are a part of the WorldKit module, in place with two example
+  programs, both run by the scene: the world's castle, and a farmyard whose hens and cat hide at the edge
+  of their areas and are brought back by the program. The game's own actors — the player among them, and
+  one wandering enemy — come next.
 - **Combat:** a sword swing with a hitbox ahead of the player, enemy knockback and death, player damage
   with knockback and invulnerability (shown by flicker), death and restart.
 - **HUD:** hearts in half-heart steps; a heart pickup dropped by enemies.

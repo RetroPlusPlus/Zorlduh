@@ -71,7 +71,7 @@ frame.regions = state.scene.fade();
 ```
 
 `state.scene` is your `WorldKit::Scene`. [getting-started.md](getting-started.md#9-drawing-it) has the
-castle's frame, [farm.md](farm.md) the farm's by hand.
+castle's frame, and [farm.md](farm.md#11-drawing-it) the farm's, which changes a slot's sprites with `dress`.
 
 ## Three ways to draw actors
 
@@ -84,21 +84,21 @@ on that area's map. They differ in what one layer holds.
 | a layer per area on screen, at `ActorZ(world, shown, slot)` | one area's sprites, in that area's pixels, with that area's scroll | one per area, yours | an area's inhabitants, drawn by hand from `ActorKit::Sprites` or your own list: a neighbor across a seam is drawn on its map before the camera crosses, and the area scrolling in brings its sprites with it |
 | the scene's [`layers`](scene.md#drawing) | the sprites of every area on screen at one slot name, moved into the current area's pixels | `SceneLayerKey(slot)`, one key across every area | actors run by a `Scene`: the actors on both sides of a seam sort by their feet together, and each keeps its key through a seam or a scroll |
 
-The layer per area is a component of a few lines. This is the farm's:
+The layer per area is a component of a few lines of your own:
 
 ```cpp
 retropp::DrawLayer AreaSlot(const WorldKit::World& world, const WorldKit::Shown& shown, std::string_view slot,
                             LayerKit::Sprites sprites) {
     const std::string key =
-        "farm:" + std::to_string(shown.layout) + ":" + std::to_string(shown.area) + ":" + std::string(slot);
+        "inhabitants:" + std::to_string(shown.layout) + ":" + std::to_string(shown.area) + ":" + std::string(slot);
     const CameraKit::View& view = world.layouts[static_cast<std::size_t>(shown.layout)].view;
     return LayerKit::SpriteLayer(key, WorldKit::ActorZ(world, shown, slot), {std::move(sprites)},
                                  {.scroll = shown.scroll, .regions = WorldKit::ViewStencil(view)});
 }
 ```
 
-The `"farm:"` prefix is the farm's; use one of your own. The frame calls it for every area
-`camera.shown(world)` lists, as the overview does.
+The key names the area and the slot after a prefix of your own, `"inhabitants:"` here. The frame calls
+it for every area `camera.shown(world)` lists, as the overview does.
 
 | Situation | A layer per area | `WorldKit::Actors` |
 |---|---|---|

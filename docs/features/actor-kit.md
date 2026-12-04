@@ -1,14 +1,14 @@
 # ActorKit
 
-**Date:** 2026-11-22
+**Date:** 2026-12-03
 **Status:** In testing — the module, its guide, and its example program are in place; the game's own actors
 are built on it next.
 
 ## Concept
 
 ActorKit is the part of the WorldKit module for what lives in a world: a hero, a hen, a gate, a sign. An
-actor is a plain value the game declares — the slot it is drawn at, its box, whether it is solid, values
-of its own, the looks it chooses between, its scripts, what moves it, the actions it performs, and the
+actor is a plain value the game declares — the slot it is drawn at, its box, whether it is solid, whether
+its walk stops against the player, values of its own, the looks it chooses between, its scripts, what moves it, the actions it performs, and the
 triggers it sets off — and any number of live actors are spawned from one value, at any time, into an
 `ActorKit::Actors` set in the game's state. One call a tick runs a whole set: it writes what the actors'
 scripts asked for, walks every mover, performs the actions, works out what happened between the actors,
@@ -62,6 +62,10 @@ A world runs its actors in one of three ways, all in the one module:
 - **Two solid actors whose boxes overlap walk apart.** Boxes come to overlap through a spawn, a move, a
   landing in the next area, or a gate shutting on a walker; each walks free of the other until they are
   apart, and they stop at each other from then on.
+- **An actor's walk can pass through the player.** `solid` says whether walkers stop against an actor;
+  `solidToPlayer`, `true` by default, says whether the actor's own walk stops against its set's player. Set
+  false, the actor walks through the player, and the player still stops against it while it is solid. Two
+  actors pass through each other both ways when both are passable.
 
 ## Implementation details
 
@@ -70,8 +74,8 @@ A world runs its actors in one of three ways, all in the one module:
 | the actor, the set, the config, the tick, the sprites | `modules/WorldKit/include/ActorKit/` — `actor.h`, `actors.h`, `config.h`, `tick.h`, `sprites.h`, with `look.h`, `mover.h`, `values.h`, `triggers.h`, `commands.h` |
 | the actor entries of the world, and the scene | `modules/WorldKit/include/WorldKit/area.h`, `scene.h` |
 | the guide | WorldKit's one guide, `modules/WorldKit/docs/`: `actors.md`, `triggers.md`, `scripts.md`, `movers.md`, and `farm.md`, the actors' parts of `concepts.md`, `drawing.md`, `how-to.md`, `troubleshooting.md`, and `testing.md`, and `scene.md` |
-| the example program | `WorldKit-example-farm`, `modules/WorldKit/examples/farm/`: a farmyard of three areas, its pond rippling under a shader of its own |
-| the tests | `tests/test_ActorKit.cpp`, `test_ActorKit_confinement.cpp`, `test_ActorKit_freezing.cpp`, `test_WorldKit_scene.cpp`, `test_WorldKit_scene_actors.cpp` |
+| the example program | `WorldKit-example-farm`, `modules/WorldKit/examples/farm/`: a farmyard of three areas run by the scene, its pond rippling under a shader of its own, its hens and its cat hidden at the edge of their areas and brought back by the program, and both walking through the hero |
+| the tests | `tests/test_ActorKit.cpp`, `test_ActorKit_confinement.cpp`, `test_ActorKit_freezing.cpp`, `test_ActorKit_solid_to_player.cpp`, `test_WorldKit_scene.cpp`, `test_WorldKit_scene_actors.cpp` |
 
 A tick of a set, in order: requests written, solidity worked out, movers walked (between the camera's
 scrolls and fades), actions performed, triggers worked out, scripts stepped. An actor spawned during a tick takes part

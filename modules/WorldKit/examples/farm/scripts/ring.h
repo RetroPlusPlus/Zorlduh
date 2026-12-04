@@ -1,4 +1,5 @@
-// The bell's script: rung from below, it rings for a second. Its look swings while BellRung holds.
+// The bell's script: rung from below, it rings for a second. Its look swings while BellRung holds; the dog
+// answers it (answer.h), and farm.cpp calls home every hen that has gone to roost.
 #pragma once
 
 #include "../farm.h"
