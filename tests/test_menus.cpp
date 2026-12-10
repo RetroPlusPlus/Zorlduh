@@ -43,6 +43,8 @@
 #include "render/layout.h"
 #include "render/menus.h"
 
+#include "gate_sheets.h"
+
 namespace {
 
 using MenuKit::MenuInput;
@@ -125,6 +127,7 @@ zorlduh::Assets headlessAssets() {
     forest.brook.collision = retropp::loadMapPng("assets/maps/seamless-forest/brook/collision.png");
     forest.clearing.tiles = retropp::loadMapPng("assets/maps/seamless-forest/clearing/tiles.png");
     forest.clearing.collision = retropp::loadMapPng("assets/maps/seamless-forest/clearing/collision.png");
+    addGateSheets(assets);
     return assets;
 }
 

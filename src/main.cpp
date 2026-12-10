@@ -3,8 +3,8 @@
 // on the title screen: the game's name and the title menu. In play, each tick runs the game's scene: the
 // hero walks the world and the readable things answer Interact. Each displayed frame is the scene's
 // layers — the areas on screen with their actors among them — and its fade, placed under the HUD strip;
-// in the strip the current area's name, over it the message box while a script shows a message, and
-// over it all the pause menu while Start holds the world still.
+// in the strip the coins the hero carries and the current area's name, over it the message box while a
+// script shows a message, and over it all the pause menu while Start holds the world still.
 
 #include <utility>
 
@@ -23,6 +23,7 @@
 #include "input/input.h"
 #include "LayerKit/sprite_layer.h"
 #include "render/area_name.h"
+#include "render/coin_count.h"
 #include "render/dialog.h"
 #include "render/layers.h"
 #include "render/layout.h"
@@ -57,8 +58,9 @@ int main() {
             return;
         }
         frame.layers = state.scene.layers(state);
-        frame.layers.push_back(LayerKit::SpriteLayer("hud:area-name", zorlduh::HudZ(config.world),
-                                                     {zorlduh::AreaName(state, assets)}));
+        frame.layers.push_back(LayerKit::SpriteLayer("hud", zorlduh::HudZ(config.world),
+                                                     {zorlduh::AreaName(state, assets),
+                                                      zorlduh::CoinCount(state, assets)}));
         frame.layers.push_back(zorlduh::Dialog(state, assets, zorlduh::DialogZ(config.world)));
         for (retropp::DrawLayer& layer : zorlduh::PauseMenu(state, config, assets, zorlduh::MenuZ(config.world))) {
             frame.layers.push_back(std::move(layer));

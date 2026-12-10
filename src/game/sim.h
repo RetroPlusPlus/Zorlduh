@@ -6,9 +6,10 @@
 //     state.screen = zorlduh::Screen::Title;
 //     zorlduh::tick(state, zorlduh::readInput(in), config);   // once per tick
 //
-// The world runs as a WorldKit::Scene: the hero and every readable thing are actors in it, and a readable
-// thing's message is shown through its script's say. The scene's actors and camera are reached through
-// `state.scene`.
+// The world runs as a WorldKit::Scene: the hero, every readable thing, and the guarded gate's cast in the
+// field are actors in it, and every message is shown through a script's say. The scripts read and set the
+// game's values through the state members bound to them (scripting.h). The scene's actors and camera are
+// reached through `state.scene`.
 #pragma once
 
 #include <chrono>
@@ -94,6 +95,12 @@ struct GameState {
                                  // screen looks, any scroll or fade running
     ActorKit::Id hero = ActorKit::kNoId;  // the hero's id among the scene's actors; the camera follows it
     std::vector<Message> messages;        // the messages scripts asked for, waiting to be shown, in order
+    bool hasPass = false;        // HasPass: the hero carries the pass
+    int coins = 0;               // Coins: the coins the hero carries, shown in the HUD strip
+    bool guardAside = false;     // GuardAside: the guard has stepped aside, and the gate stands open
+    bool alarmRaised = false;    // AlarmRaised: the pressure plate's alarm is up
+    bool passChestOpen = false;  // PassChestOpen
+    bool coinChestOpen = false;  // CoinChestOpen
     TextKit::Reveal nameReveal;  // how much of the current area's name has been typed into the HUD strip
     WindowKit::Dialog dialog;    // the message being read, if any
     Material reading = Material::Wood;  // what the thing being read is made of: the border its message is in
@@ -110,8 +117,9 @@ struct GameState {
 // in the start area, placed on the hero's collision box at kPlayerStart and following the hero; in play.
 [[nodiscard]] GameState newGame(const Config& config);
 
-// Back to the title screen with a new game: the world as newGame makes it, the message box closed, the
-// area's name to type from its start, both menus closed. How fast messages type and how the menus open are kept.
+// Back to the title screen with a new game: the world as newGame makes it, with the chests and the gate
+// shut and the coins and every other value of the game at its start; the message box closed; the area's
+// name to type from its start; both menus closed. How fast messages type and how the menus open are kept.
 void returnToTitle(GameState& state, const Config& config);
 
 // One tick.

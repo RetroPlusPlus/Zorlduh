@@ -29,6 +29,8 @@
 #include "render/area_name.h"
 #include "render/layout.h"
 
+#include "gate_sheets.h"
+
 namespace {
 
 using zorlduh::Area;
@@ -36,7 +38,7 @@ using zorlduh::Layout;
 using zorlduh::Room;
 using zorlduh::Woods;
 
-constexpr zorlduh::AreaDepths kDepths{.ground = 0, .underfoot = 5, .actors = 10, .overhead = 15};
+constexpr zorlduh::AreaDepths kDepths{.ground = 0, .underfoot = 5, .underfootSlot = 7, .actors = 10, .overhead = 15};
 
 retropp::AtlasManifest tileset(retropp::AtlasId id, int width, int height, int count = 0) {
     return retropp::AtlasManifest{
@@ -111,6 +113,7 @@ zorlduh::Assets headlessAssets() {
         .palette = assets.palettes.text,
         .shadow = assets.palettes.shadow,
     };
+    addGateSheets(assets);
     return assets;
 }
 

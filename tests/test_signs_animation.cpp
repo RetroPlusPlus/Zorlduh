@@ -34,6 +34,8 @@
 #include "render/layers.h"
 #include "render/layout.h"
 
+#include "gate_sheets.h"
+
 namespace {
 
 using retropp::Vec2i;
@@ -102,6 +104,7 @@ zorlduh::Assets headlessAssets() {
     forest.brook.collision = retropp::loadMapPng("assets/maps/seamless-forest/brook/collision.png");
     forest.clearing.tiles = retropp::loadMapPng("assets/maps/seamless-forest/clearing/tiles.png");
     forest.clearing.collision = retropp::loadMapPng("assets/maps/seamless-forest/clearing/collision.png");
+    addGateSheets(assets);
     return assets;
 }
 

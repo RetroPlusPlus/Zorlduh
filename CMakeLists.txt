@@ -88,6 +88,7 @@ add_library(zorlduh-lib STATIC
     src/game/sim.cpp
     src/input/input.cpp
     src/render/area_name.cpp
+    src/render/coin_count.cpp
     src/render/dialog.cpp
     src/render/menus.cpp)
 target_include_directories(zorlduh-lib PUBLIC src)
@@ -169,6 +170,7 @@ zorlduh_add_test(WindowKit_animation)
 zorlduh_add_test(MenuKit)
 zorlduh_add_test(signs)
 zorlduh_add_test(signs_animation)
+zorlduh_add_test(gate)
 zorlduh_add_test(menus)
 zorlduh_add_test(ScriptKit)
 zorlduh_add_test(ActorKit)

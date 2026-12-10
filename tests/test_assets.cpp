@@ -128,7 +128,7 @@ TEST(Assets, EveryFileIsBakedIntoTheBinary) {
         const std::span<const std::uint8_t> baked = retropp::detail::findEmbeddedAsset(logical);
         EXPECT_TRUE(std::equal(baked.begin(), baked.end(), onDisk.begin(), onDisk.end())) << logical;
     }
-    EXPECT_EQ(files, 65);
+    EXPECT_EQ(files, 73);
 }
 
 // ── Sheets ───────────────────────────────────────────────────────────────────────────────────
@@ -190,6 +190,70 @@ TEST(Assets, PlayerSheetIsFourFacingsOfTwoWalkFrames) {
         .kind = ContentKind::AnimationSeries,
     };
     EXPECT_EQ(manifest.animationCount(), static_cast<std::size_t>(zorlduh::PlayerWalk::Right) + 1);
+}
+
+TEST(Assets, GuardSheetIsFourFacingsOfTwoWalkFrames) {
+    const LoadedImage sheet = decode("gfx/sprites/guard.png");
+    EXPECT_EQ(sheet.width, 32);
+    EXPECT_EQ(sheet.height, 64);
+    expectIndicesOnly(sheet);
+    const retropp::AtlasManifest manifest{
+        .slots = retropp::sliceLayout({.width = sheet.width, .height = sheet.height},
+                                      {.width = 16, .height = 16}, ContentKind::AnimationSeries,
+                                      ReadOrder::LeftRightThenDown),
+        .framesPerAnimation = 2,
+        .kind = ContentKind::AnimationSeries,
+    };
+    EXPECT_EQ(manifest.animationCount(), static_cast<std::size_t>(zorlduh::PlayerWalk::Right) + 1);
+}
+
+// The chest's two looks differ: the open one shows its lid raised.
+TEST(Assets, ChestSheetIsShutThenOpen) {
+    const LoadedImage sheet = decode("gfx/sprites/chest.png");
+    EXPECT_EQ(sheet.width, 32);
+    EXPECT_EQ(sheet.height, 16);
+    expectIndicesOnly(sheet);
+    EXPECT_EQ(slotCount(sheet, {.width = 16, .height = 16}, ContentKind::Tileset),
+              static_cast<std::size_t>(zorlduh::ChestLook::Open) + 1);
+    // The top of the lid: row 4 when shut, row 1 when open.
+    EXPECT_EQ(sheet.indices[static_cast<std::size_t>(1 * sheet.width + 8)], 0);
+    EXPECT_EQ(sheet.indices[static_cast<std::size_t>(1 * sheet.width + 16 + 8)], 1);
+}
+
+// The plate up stands on a shadow row its pressed look lacks.
+TEST(Assets, PlateSheetIsUpThenPressed) {
+    const LoadedImage sheet = decode("gfx/sprites/plate.png");
+    EXPECT_EQ(sheet.width, 32);
+    EXPECT_EQ(sheet.height, 16);
+    expectIndicesOnly(sheet);
+    EXPECT_EQ(slotCount(sheet, {.width = 16, .height = 16}, ContentKind::Tileset),
+              static_cast<std::size_t>(zorlduh::PlateLook::Pressed) + 1);
+    EXPECT_EQ(sheet.indices[static_cast<std::size_t>(2 * sheet.width + 8)], 1);
+    EXPECT_EQ(sheet.indices[static_cast<std::size_t>(2 * sheet.width + 16 + 8)], 0);
+}
+
+// The gate is four 8-pixel cells wide and one tall. Shut, bars stand between its posts; open, everything
+// between the posts is index 0.
+TEST(Assets, GateSheetIsShutThenOpenEachFourCellsByOne) {
+    const LoadedImage sheet = decode("gfx/sprites/gate.png");
+    EXPECT_EQ(sheet.width, 64);
+    EXPECT_EQ(sheet.height, 8);
+    expectIndicesOnly(sheet);
+    EXPECT_EQ(slotCount(sheet, {.width = 32, .height = 8}, ContentKind::Tileset),
+              static_cast<std::size_t>(zorlduh::GateLook::Open) + 1);
+    const auto at = [&](int x, int y) { return sheet.indices[static_cast<std::size_t>(y * sheet.width + x)]; };
+    int shutBetween = 0;
+    int openBetween = 0;
+    for (int y = 0; y < 8; ++y) {
+        for (int x = 2; x < 30; ++x) {
+            shutBetween += at(x, y) != 0 ? 1 : 0;
+            openBetween += at(32 + x, y) != 0 ? 1 : 0;
+        }
+        EXPECT_NE(at(0, y), 0) << y;
+        EXPECT_NE(at(32, y), 0) << y;
+    }
+    EXPECT_GT(shutBetween, 0);
+    EXPECT_EQ(openBetween, 0);
 }
 
 TEST(Assets, EnemySheetIsTwoFrames) {
@@ -294,6 +358,7 @@ TEST(Assets, PlainBorderSheetIsALineAroundAFlatPanelAndTheArrow) {
 
 TEST(Assets, SpriteSheetsAreTransparentAtTheirCorners) {
     for (const char* path : {"gfx/sprites/player.png", "gfx/sprites/enemy.png", "gfx/sprites/sword.png",
+                             "gfx/sprites/guard.png", "gfx/sprites/chest.png", "gfx/sprites/plate.png",
                              "gfx/hud/hearts.png"}) {
         const LoadedImage sheet = decode(path);
         EXPECT_EQ(sheet.indices.front(), 0) << path;
@@ -318,7 +383,9 @@ TEST(Assets, TerrainPalettesAreFourOpaqueColors) {
 // its shadow, and the canopy.
 TEST(Assets, PalettesOfSheetsWithAHoleLeaveEntryZeroUndrawn) {
     for (const char* path : {"palettes/sprites/player.png", "palettes/sprites/enemy.png",
-                             "palettes/sprites/sword.png", "palettes/hud/hearts.png", "palettes/hud/text.png",
+                             "palettes/sprites/sword.png", "palettes/sprites/guard.png",
+                             "palettes/sprites/chest.png", "palettes/sprites/plate.png",
+                             "palettes/sprites/gate.png", "palettes/hud/hearts.png", "palettes/hud/text.png",
                              "palettes/hud/shadow.png", "palettes/tiles/canopy.png",
                              "palettes/hud/wood-border.png", "palettes/hud/stone-border.png",
                              "palettes/hud/plain-border.png", "palettes/hud/text-dim.png",

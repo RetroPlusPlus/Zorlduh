@@ -7,9 +7,11 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <span>
 #include <string_view>
 #include <variant>
+#include <vector>
 
 #include "retropp/atlas_manifest.h"
 #include "retropp/draw_state.h"
@@ -29,6 +31,7 @@
 #include "assets/assets.h"
 #include "config/config.h"
 #include "game/areas.h"
+#include "game/gate.h"
 #include "game/player.h"
 #include "game/scripting.h"
 #include "game/signs.h"
@@ -36,6 +39,8 @@
 #include "render/dialog.h"
 #include "render/layers.h"
 #include "render/layout.h"
+
+#include "gate_sheets.h"
 
 namespace {
 
@@ -110,6 +115,7 @@ zorlduh::Assets headlessAssets() {
     forest.brook.collision = retropp::loadMapPng("assets/maps/seamless-forest/brook/collision.png");
     forest.clearing.tiles = retropp::loadMapPng("assets/maps/seamless-forest/clearing/tiles.png");
     forest.clearing.collision = retropp::loadMapPng("assets/maps/seamless-forest/clearing/collision.png");
+    addGateSheets(assets);
     return assets;
 }
 
@@ -212,8 +218,14 @@ TEST(Signs, EveryReadableThingIsAnUnseenActorOnItsCell) {
     state.scene.actors().moveTo(state.hero, {.layout = Layout::Overworld, .area = Area::Cave}, {.x = 40, .y = 40});
     const ActorKit::Actors& actors = state.scene.actors();
     std::size_t readable = 0;
+    // The field's gate cast is named; every readable thing is unnamed.
+    std::vector<ActorKit::Id> cast;
+    for (const std::string_view name : {zorlduh::kGuardName, zorlduh::kPassChestName, zorlduh::kCoinChestName,
+                                        zorlduh::kPlateName, zorlduh::kGateName}) {
+        cast.push_back(state.scene.actor(name).id());
+    }
     for (const ActorKit::Id id : actors.ids()) {
-        if (id == state.hero) {
+        if (id == state.hero || std::find(cast.begin(), cast.end(), id) != cast.end()) {
             continue;
         }
         ++readable;

@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <set>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -22,6 +23,7 @@
 #include "retropp/image.h"
 #include "retropp/palette.h"
 
+#include "ActorKit/actor.h"
 #include "TopDownMovement/walker.h"
 #include "WorldKit/area.h"
 
@@ -29,10 +31,13 @@
 #include "config/config.h"
 #include "game/actors.h"
 #include "game/areas.h"
+#include "game/gate.h"
 #include "game/player.h"
 #include "game/signs.h"
 #include "game/sim.h"
 #include "render/layout.h"
+
+#include "gate_sheets.h"
 
 namespace {
 
@@ -47,7 +52,7 @@ using zorlduh::Woods;
 
 
 // The depths the world is built at, written out rather than read from the game's depth table.
-constexpr zorlduh::AreaDepths kDepths{.ground = 0, .underfoot = 5, .actors = 10, .overhead = 15};
+constexpr zorlduh::AreaDepths kDepths{.ground = 0, .underfoot = 5, .underfootSlot = 7, .actors = 10, .overhead = 15};
 
 // The real maps, with the sheets and palettes as handles the test makes up.
 zorlduh::Assets headlessAssets() {
@@ -118,6 +123,7 @@ zorlduh::Assets headlessAssets() {
     forest.brook.collision = retropp::loadMapPng("assets/maps/seamless-forest/brook/collision.png");
     forest.clearing.tiles = retropp::loadMapPng("assets/maps/seamless-forest/clearing/tiles.png");
     forest.clearing.collision = retropp::loadMapPng("assets/maps/seamless-forest/clearing/collision.png");
+    addGateSheets(assets);
     return assets;
 }
 
@@ -217,16 +223,24 @@ TEST(Areas, OneLayoutPerNameAndOneAreaPerNameInOrderOverItsOwnMaps) {
     EXPECT_EQ(zorlduh::kStartLayout, Layout::Overworld);
     EXPECT_EQ(zorlduh::kStartArea, Area::Meadow);
 
-    // The world lists the hero, on the world, at its start, and each readable thing on its cell of its area.
+    // The world lists the hero, on the world, at its start; each readable thing, unnamed, on its cell of its
+    // area; and on the field the gate's cast, each named, at its place.
     ASSERT_EQ(world.actors.size(), 1u);
     EXPECT_EQ(world.actors[0].name, zorlduh::kHeroName);
     EXPECT_EQ(world.actors[0].in, (WorldKit::Place{.layout = Layout::Overworld, .area = Area::Meadow}));
     EXPECT_EQ(world.actors[0].at, zorlduh::kPlayerStart);
     std::size_t readable = 0;
+    std::vector<std::pair<std::string, Vec2i>> named;
     for (std::size_t l = 0; l < world.layouts.size(); ++l) {
         EXPECT_TRUE(world.layouts[l].actors.empty()) << l;
         for (std::size_t a = 0; a < world.layouts[l].areas.size(); ++a) {
             for (const WorldKit::AreaActor& entry : world.layouts[l].areas[a].actors) {
+                if (!entry.name.empty()) {
+                    EXPECT_EQ(l, static_cast<std::size_t>(Layout::Overworld)) << entry.name;
+                    EXPECT_EQ(a, static_cast<std::size_t>(Area::Field)) << entry.name;
+                    named.emplace_back(entry.name, entry.at);
+                    continue;
+                }
                 ++readable;
                 bool onASign = false;
                 for (const zorlduh::Sign& sign : zorlduh::signs()) {
@@ -238,11 +252,20 @@ TEST(Areas, OneLayoutPerNameAndOneAreaPerNameInOrderOverItsOwnMaps) {
         }
     }
     EXPECT_EQ(readable, zorlduh::signs().size());
+    const std::vector<std::pair<std::string, Vec2i>> cast{
+        {std::string{zorlduh::kGuardName}, zorlduh::kGuardStart},
+        {std::string{zorlduh::kPassChestName}, zorlduh::kPassChestAt},
+        {std::string{zorlduh::kCoinChestName}, zorlduh::kCoinChestAt},
+        {std::string{zorlduh::kPlateName}, zorlduh::kPlateAt},
+        {std::string{zorlduh::kGateName}, Vec2i{zorlduh::kGateLeft, zorlduh::kGateY}},
+    };
+    EXPECT_EQ(named, cast);
 }
 
-// Every area is its ground at the ground's depth with the actor slot at the actors' depth; the meadow,
-// the edge and the glade each have one more layer, at the depth of what it is.
-TEST(Areas, EveryAreaHasItsGroundAndTheActorSlotAndThreeHaveAnOverlay) {
+// Every area is its ground at the ground's depth with the underfoot actor slot at its depth and the actor
+// slot at the actors' depth; the meadow, the edge, and the glade each have one more layer, at the depth of
+// what it is.
+TEST(Areas, EveryAreaHasItsGroundAndTwoActorSlotsAndThreeHaveAnOverlay) {
     const zorlduh::Assets assets = headlessAssets();
     const WorldKit::World world = zorlduh::gameWorld(assets, zorlduh::kView, kDepths, walk(assets));
     struct Over {
@@ -265,9 +288,11 @@ TEST(Areas, EveryAreaHasItsGroundAndTheActorSlotAndThreeHaveAnOverlay) {
             ASSERT_GE(area.layers.size(), 1u) << name;
             EXPECT_EQ(area.layers[0].name, "ground") << name;
             EXPECT_EQ(area.layers[0].z, kDepths.ground) << name;
-            ASSERT_EQ(area.actorSlots.size(), 1u) << name;
-            EXPECT_EQ(area.actorSlots[0].name, zorlduh::kActorSlot) << name;
-            EXPECT_EQ(area.actorSlots[0].z, kDepths.actors) << name;
+            ASSERT_EQ(area.actorSlots.size(), 2u) << name;
+            EXPECT_EQ(area.actorSlots[0].name, zorlduh::kUnderfootSlot) << name;
+            EXPECT_EQ(area.actorSlots[0].z, kDepths.underfootSlot) << name;
+            EXPECT_EQ(area.actorSlots[1].name, zorlduh::kActorSlot) << name;
+            EXPECT_EQ(area.actorSlots[1].z, kDepths.actors) << name;
             std::size_t expected = 1;
             for (const Over& over : overlays) {
                 if (static_cast<std::size_t>(over.layout) == l && static_cast<std::size_t>(over.area) == a) {
@@ -766,12 +791,22 @@ TEST(Dungeon, TheEntrancesDoorFadesBackUpToTheLakeWithoutGoingStraightDownAgain)
 // (184, −80), the hollow's (240, 64), the brook's (400, 80) and the clearing's (32, 160). The player's
 // box is its position plus (3, 8), 10×8, so its center is the position plus (8, 12).
 
-// From the meadow down the south road into the field at (72, 4), right to (104, 4) — the camera
-// following to x = 32 — and down through the forest path: the box's center reaches y = 128 after 112
-// ticks, and the scroll carries the player 16 px into the edge, which sits 40 px right of the field's
-// left edge and 128 px down.
+// The gate across the field's forest path open, as it stands once the guard has let the hero through:
+// GuardAside true, and the guard at his place aside to the right of the gate.
+void openTheGate(zorlduh::GameState& state) {
+    state.guardAside = true;
+    const ActorKit::Id guard = state.scene.actor(zorlduh::kGuardName).id();
+    state.scene.actors().moveTo(guard, state.scene.actors().place(guard),
+                                Vec2i{zorlduh::kAsideRight, zorlduh::kGuardStart.y});
+}
+
+// With the gate open, from the meadow down the south road into the field at (72, 4), right to (104, 4) —
+// the camera following to x = 32 — and down through the forest path: the box's center reaches y = 128
+// after 112 ticks, and the scroll carries the player 16 px into the edge, which sits 40 px right of the
+// field's left edge and 128 px down.
 zorlduh::GameState inTheEdge(const zorlduh::Config& config) {
     zorlduh::GameState state = start(config);
+    openTheGate(state);
     run(state, config, {.down = true}, 60 + 32);
     run(state, config, {.right = true}, 32);
     run(state, config, {.down = true}, 112 + 32);
@@ -788,11 +823,12 @@ zorlduh::GameState inTheGlade(const zorlduh::Config& config) {
 
 // The scroll slides down only, so the edge lands where the field's camera was across: 8 px left of its
 // own place. The edge is exactly the view's size, so the camera follows it on both axes — but only with
-// the player's steps toward that place.
+// the player's steps toward that place. The gate is open.
 TEST(Forest, TheFieldsForestPathScrollsDownIntoTheEdgeWhichComesIntoPlaceAsThePlayerWalks) {
     const zorlduh::Assets assets = headlessAssets();
     const zorlduh::Config config = headlessConfig(assets);
     zorlduh::GameState state = start(config);
+    openTheGate(state);
     run(state, config, {.down = true}, 60 + 32);
     run(state, config, {.right = true}, 32);
     EXPECT_EQ(state.scene.camera().position(), (Vec2i{32, 0}));

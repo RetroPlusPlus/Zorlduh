@@ -7,6 +7,12 @@ namespace zorlduh {
 const ScriptKit::Bindings<GameState>& gameBindings() {
     static const ScriptKit::Bindings<GameState> bindings{
         {MessageShowing, [](const GameState& state) { return state.dialog.showing() || !state.messages.empty(); }},
+        {HasPass, &GameState::hasPass},
+        {Coins, &GameState::coins},
+        {GuardAside, &GameState::guardAside},
+        {AlarmRaised, &GameState::alarmRaised},
+        {PassChestOpen, &GameState::passChestOpen},
+        {CoinChestOpen, &GameState::coinChestOpen},
     };
     return bindings;
 }

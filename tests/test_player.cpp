@@ -39,6 +39,8 @@
 #include "render/layers.h"
 #include "render/layout.h"
 
+#include "gate_sheets.h"
+
 namespace {
 
 using retropp::Dir;
@@ -108,6 +110,7 @@ zorlduh::Assets headlessAssets() {
     forest.brook.collision = retropp::loadMapPng("assets/maps/seamless-forest/brook/collision.png");
     forest.clearing.tiles = retropp::loadMapPng("assets/maps/seamless-forest/clearing/tiles.png");
     forest.clearing.collision = retropp::loadMapPng("assets/maps/seamless-forest/clearing/collision.png");
+    addGateSheets(assets);
     return assets;
 }
 
@@ -189,13 +192,16 @@ TEST(Player, KeepsWalkingThroughTicksThatMoveItNowhereElse) {
 // ── Its depth among the world's layers ──────────────────────────────────────────────────────
 
 // The depth table is the one the world is built at: the actors between what lies underfoot and what
-// hangs overhead in every area, and the effects and the HUD over the world's top.
+// hangs overhead in every area, the underfoot actor slot between the underfoot layers and the actors, and
+// the effects and the HUD over the world's top.
 TEST(Player, IsDrawnAtTheActorsDepthInEveryAreaBetweenUnderfootAndOverhead) {
     EXPECT_LT(zorlduh::kGroundZ, zorlduh::kUnderfootZ);
-    EXPECT_LT(zorlduh::kUnderfootZ, zorlduh::kActorsZ);
+    EXPECT_LT(zorlduh::kUnderfootZ, zorlduh::kUnderfootSlotZ);
+    EXPECT_LT(zorlduh::kUnderfootSlotZ, zorlduh::kActorsZ);
     EXPECT_LT(zorlduh::kActorsZ, zorlduh::kOverheadZ);
     EXPECT_EQ(zorlduh::kAreaDepths.ground, zorlduh::kGroundZ);
     EXPECT_EQ(zorlduh::kAreaDepths.underfoot, zorlduh::kUnderfootZ);
+    EXPECT_EQ(zorlduh::kAreaDepths.underfootSlot, zorlduh::kUnderfootSlotZ);
     EXPECT_EQ(zorlduh::kAreaDepths.actors, zorlduh::kActorsZ);
     EXPECT_EQ(zorlduh::kAreaDepths.overhead, zorlduh::kOverheadZ);
 

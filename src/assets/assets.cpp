@@ -21,6 +21,7 @@ Assets loadAssets(retropp::Renderer& renderer) {
     constexpr AssetDimensions kCell{.width = 8, .height = 8};
     constexpr AssetDimensions kCharacter{.width = 16, .height = 16};
     constexpr AssetDimensions kSwordFrame{.width = 8, .height = 16};
+    constexpr AssetDimensions kGateSlot{.width = 32, .height = 8};
     constexpr int kWalkFrames = 2;
     constexpr TransparentIndices kIndexZeroHole = TransparentIndices::of({0});
 
@@ -49,6 +50,21 @@ Assets loadAssets(retropp::Renderer& renderer) {
                                       ContentKind::Single, ReadOrder::LeftRightThenDown,
                                       /*count=*/0, kIndexZeroHole, /*framesPerAnimation=*/0,
                                       AssetPolicy::Embed);
+    assets.guard = renderer.loadAtlas("assets/gfx/sprites/guard.png", kCharacter,
+                                      ContentKind::AnimationSeries, ReadOrder::LeftRightThenDown,
+                                      /*count=*/0, kIndexZeroHole, kWalkFrames, AssetPolicy::Embed);
+    assets.chest = renderer.loadAtlas("assets/gfx/sprites/chest.png", kCharacter,
+                                      ContentKind::Tileset, ReadOrder::LeftRightThenDown,
+                                      /*count=*/0, kIndexZeroHole, /*framesPerAnimation=*/0,
+                                      AssetPolicy::Embed);
+    assets.plate = renderer.loadAtlas("assets/gfx/sprites/plate.png", kCharacter,
+                                      ContentKind::Tileset, ReadOrder::LeftRightThenDown,
+                                      /*count=*/0, kIndexZeroHole, /*framesPerAnimation=*/0,
+                                      AssetPolicy::Embed);
+    assets.gate = renderer.loadAtlas("assets/gfx/sprites/gate.png", kGateSlot,
+                                     ContentKind::Tileset, ReadOrder::LeftRightThenDown,
+                                     /*count=*/0, kIndexZeroHole, /*framesPerAnimation=*/0,
+                                     AssetPolicy::Embed);
     assets.hearts = renderer.loadAtlas("assets/gfx/hud/hearts.png", kCell,
                                        ContentKind::SpriteSeries, ReadOrder::LeftRightThenDown,
                                        /*count=*/0, kIndexZeroHole, /*framesPerAnimation=*/0,
@@ -84,6 +100,10 @@ Assets loadAssets(retropp::Renderer& renderer) {
     assets.palettes.player = renderer.loadPaletteImage("assets/palettes/sprites/player.png");
     assets.palettes.enemy = renderer.loadPaletteImage("assets/palettes/sprites/enemy.png");
     assets.palettes.sword = renderer.loadPaletteImage("assets/palettes/sprites/sword.png");
+    assets.palettes.guard = renderer.loadPaletteImage("assets/palettes/sprites/guard.png");
+    assets.palettes.chest = renderer.loadPaletteImage("assets/palettes/sprites/chest.png");
+    assets.palettes.plate = renderer.loadPaletteImage("assets/palettes/sprites/plate.png");
+    assets.palettes.gate = renderer.loadPaletteImage("assets/palettes/sprites/gate.png");
     assets.palettes.hearts = renderer.loadPaletteImage("assets/palettes/hud/hearts.png");
     assets.palettes.text = renderer.loadPaletteImage("assets/palettes/hud/text.png");
     assets.palettes.shadow = renderer.loadPaletteImage("assets/palettes/hud/shadow.png");
@@ -136,25 +156,30 @@ Assets loadAssets(retropp::Renderer& renderer) {
     forest.clearing.tiles = retropp::loadMapPng("assets/maps/seamless-forest/clearing/tiles.png");
     forest.clearing.collision = retropp::loadMapPng("assets/maps/seamless-forest/clearing/collision.png");
 
-    // Each facing walks through its own row of the player sheet: two frames, 8 ticks each.
+    // Each facing walks through its own row of a character's sheet: two frames, 8 ticks each. The
+    // player's and the guard's sheets share the row order.
     constexpr auto kWalkFrame =
         8 * std::chrono::nanoseconds{
                 static_cast<std::chrono::nanoseconds::rep>(retropp::TickPeriodNs::Hz60)};
-    const auto walkRow = [&](PlayerWalk row) {
-        const std::size_t first = static_cast<std::size_t>(row) * kWalkFrames;
-        return retropp::Animation{{
-            {.label = "step0", .sheet = assets.player.atlasId, .tileIndex = first,
-             .palette = assets.palettes.player, .duration = kWalkFrame},
-            {.label = "step1", .sheet = assets.player.atlasId, .tileIndex = first + 1,
-             .palette = assets.palettes.player, .duration = kWalkFrame},
-        }};
+    const auto walkOf = [&](const retropp::AtlasManifest& sheet, retropp::PaletteId palette) {
+        const auto walkRow = [&](PlayerWalk row) {
+            const std::size_t first = static_cast<std::size_t>(row) * kWalkFrames;
+            return retropp::Animation{{
+                {.label = "step0", .sheet = sheet.atlasId, .tileIndex = first, .palette = palette,
+                 .duration = kWalkFrame},
+                {.label = "step1", .sheet = sheet.atlasId, .tileIndex = first + 1, .palette = palette,
+                 .duration = kWalkFrame},
+            }};
+        };
+        return TopDownMovement::DirectionalAnimations{
+            .up = walkRow(PlayerWalk::Up),
+            .down = walkRow(PlayerWalk::Down),
+            .left = walkRow(PlayerWalk::Left),
+            .right = walkRow(PlayerWalk::Right),
+        };
     };
-    assets.playerWalk = TopDownMovement::DirectionalAnimations{
-        .up = walkRow(PlayerWalk::Up),
-        .down = walkRow(PlayerWalk::Down),
-        .left = walkRow(PlayerWalk::Left),
-        .right = walkRow(PlayerWalk::Right),
-    };
+    assets.playerWalk = walkOf(assets.player, assets.palettes.player);
+    assets.guardWalk = walkOf(assets.guard, assets.palettes.guard);
 
     assets.font = TextKit::Font{
         .sheet = assets.glyphs,

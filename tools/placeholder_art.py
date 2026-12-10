@@ -7,6 +7,9 @@ and collision map.
     assets/gfx/tiles/overlay.png                  what lies over or under the player: nothing, canopy,
                                                   path, roof
     assets/gfx/sprites/{player,enemy,sword}.png   the sprite sheets
+    assets/gfx/sprites/{guard,chest,plate,gate}.png
+                                                  the field's gate and what stands around it: the
+                                                  guard, the chests, the pressure plate, the gate
     assets/gfx/hud/hearts.png                     the HUD's hearts
     assets/gfx/hud/glyphs.png                     the font: one glyph per character of GLYPH_ORDER
     assets/gfx/hud/{wood,stone}-border.png        the borders of the message box: nine pieces and
@@ -14,6 +17,7 @@ and collision map.
     assets/gfx/hud/plain-border.png               the menus' border: nine pieces and the arrow
     assets/palettes/tiles/{floor,wall,water,grass,leaf,canopy}.png
     assets/palettes/sprites/{player,enemy,sword}.png
+    assets/palettes/sprites/{guard,chest,plate,gate}.png
     assets/palettes/hud/{hearts,text,shadow,text-dim,text-selected}.png
     assets/palettes/hud/{wood,stone,plain}-border.png
     assets/maps/<layout>/<area>/tiles.png         one world id per cell, for each area of each layout
@@ -127,6 +131,10 @@ CANOPY_PAL = [UNUSED, (8, 32, 16, 255), (24, 64, 32, 255), (56, 104, 56, 255)]
 PLAYER_PAL = [UNUSED, (40, 24, 32, 255), (200, 80, 56, 255), (248, 224, 192, 255)]   # outline, cloak, face
 ENEMY_PAL = [UNUSED, (32, 8, 48, 255), (128, 64, 192, 255), (240, 240, 160, 255)]    # outline, body, eyes
 SWORD_PAL = [UNUSED, (64, 48, 40, 255), (160, 168, 184, 255), (255, 255, 255, 255)]  # grip, edge, blade
+GUARD_PAL = [UNUSED, (24, 24, 40, 255), (64, 96, 160, 255), (224, 208, 176, 255)]    # outline, armor, and the helmet and face
+CHEST_PAL = [UNUSED, (48, 24, 8, 255), (152, 96, 40, 255), (240, 200, 72, 255)]      # outline, wood, gold
+PLATE_PAL = [UNUSED, (40, 40, 48, 255), (120, 112, 104, 255), (184, 176, 160, 255)]  # outline, slab, edge
+GATE_PAL = [UNUSED, (24, 24, 32, 255), (96, 96, 112, 255), (176, 176, 192, 255)]     # outline and rails, bars, highlight
 HEARTS_PAL = [UNUSED, (48, 16, 24, 255), (224, 48, 64, 255), (255, 255, 255, 255)]   # outline, heart, shine
 # Text: the glyphs are drawn in index 3, white through the text palette and black through the shadow's.
 TEXT_PAL = [UNUSED, (0, 0, 0, 255), (128, 128, 128, 255), (255, 255, 255, 255)]
@@ -482,6 +490,181 @@ ENEMY_B = parse([
 ], 16, 16)
 
 ENEMY = side_by_side(ENEMY_A, ENEMY_B)
+
+# The guard: a helmeted figure holding a spear upright. Rows Down, Up, Left, Right; two walk frames each,
+# the second stepping with the other foot. Up is a back view of Down, mirrored so the spear stays in the
+# same hand, and Right is Left mirrored.
+
+GUARD_DOWN_BODY = [
+    ".............1..",
+    "............131.",
+    ".....111111..1..",
+    "....13333331.1..",
+    "...13333333311..",
+    "...12222222211..",
+    "....13133131.1..",
+    "....13333331.1..",
+    ".....133331..1..",
+    "...11222222111..",
+    "..122222222211..",
+    "..132222222311..",
+    "...12222222211..",
+    "....12222221.1..",
+    "....111..111.1..",
+]
+
+GUARD_UP_BODY = [
+    ".............1..",
+    "............131.",
+    ".....111111..1..",
+    "....13333331.1..",
+    "...13333333311..",
+    "...12222222211..",
+    "....13333331.1..",
+    "....13333331.1..",
+    ".....133331..1..",
+    "...11222222111..",
+    "..122222222211..",
+    "..132222222311..",
+    "...12222222211..",
+    "....12222221.1..",
+    "....111..111.1..",
+]
+
+GUARD_LEFT_BODY = [
+    "..1.............",
+    ".131............",
+    "..1...111111....",
+    "..1..13333331...",
+    "..1.1333333331..",
+    "..1.1222222221..",
+    "..1.1313333221..",
+    "..1.1333333221..",
+    "..1..13333221...",
+    "..11122222211...",
+    "..11222222221...",
+    "..1.1222222221..",
+    "..1..12222221...",
+    "..1..12222221...",
+    "..1..111..111...",
+]
+
+GUARD_DOWN_A = parse(GUARD_DOWN_BODY + ["....111......1.."], 16, 16)
+GUARD_DOWN_B = parse(GUARD_DOWN_BODY + ["........111..1.."], 16, 16)
+GUARD_UP_A = parse(GUARD_UP_BODY + ["....111......1.."], 16, 16)
+GUARD_UP_B = parse(GUARD_UP_BODY + ["........111..1.."], 16, 16)
+GUARD_LEFT_A = parse(GUARD_LEFT_BODY + ["..1..111........"], 16, 16)
+GUARD_LEFT_B = parse(GUARD_LEFT_BODY + ["..1.......111..."], 16, 16)
+
+GUARD = stacked(
+    side_by_side(GUARD_DOWN_A, GUARD_DOWN_B),
+    side_by_side(mirrored(GUARD_UP_A), mirrored(GUARD_UP_B)),
+    side_by_side(GUARD_LEFT_A, GUARD_LEFT_B),
+    side_by_side(mirrored(GUARD_LEFT_A), mirrored(GUARD_LEFT_B)),
+)
+
+# A chest, in ChestLook order: shut, with its lock; open, its lid raised and the inside dark.
+
+CHEST_SHUT = parse([
+    "................",
+    "................",
+    "................",
+    "................",
+    "..111111111111..",
+    ".12222222222221.",
+    ".12333333333321.",
+    ".12222222222221.",
+    ".11111111111111.",
+    ".12222211222221.",
+    ".12222133122221.",
+    ".12222211222221.",
+    ".12222222222221.",
+    ".12222222222221.",
+    ".11111111111111.",
+    "................",
+], 16, 16)
+
+CHEST_OPEN = parse([
+    "................",
+    "..111111111111..",
+    ".12222222222221.",
+    ".12333333333321.",
+    ".11111111111111.",
+    ".13333333333331.",
+    ".11111111111111.",
+    ".12222222222221.",
+    ".12222222222221.",
+    ".12222222222221.",
+    ".12222222222221.",
+    ".12222222222221.",
+    ".12222222222221.",
+    ".12222222222221.",
+    ".11111111111111.",
+    "................",
+], 16, 16)
+
+CHEST = side_by_side(CHEST_SHUT, CHEST_OPEN)
+
+# The pressure plate, in PlateLook order: up, a slab standing on its shadow; pressed, flush with the
+# ground.
+
+PLATE_UP = parse([
+    "................",
+    "................",
+    "..111111111111..",
+    ".13333333333331.",
+    ".13222222222231.",
+    ".13222222222231.",
+    ".13222222222231.",
+    ".13222222222231.",
+    ".13222222222231.",
+    ".13222222222231.",
+    ".13222222222231.",
+    ".13222222222231.",
+    ".13222222222231.",
+    ".11111111111111.",
+    "..111111111111..",
+    "................",
+], 16, 16)
+
+PLATE_PRESSED = parse([
+    "................",
+    "................",
+    "................",
+    "..111111111111..",
+    ".12222222222221.",
+    ".12222222222221.",
+    ".12222222222221.",
+    ".12222222222221.",
+    ".12222222222221.",
+    ".12222222222221.",
+    ".12222222222221.",
+    ".12222222222221.",
+    ".12222222222221.",
+    ".12222222222221.",
+    ".11111111111111.",
+    "................",
+], 16, 16)
+
+PLATE = side_by_side(PLATE_UP, PLATE_PRESSED)
+
+# The gate across the field's forest path, four cells wide and one tall, in GateLook order: shut, a post
+# at each end with bars and two rails between them; open, the posts alone.
+
+GATE_SHUT = parse([
+    "13.3...3...3...3...3...3...3..31",
+    "13" + "1" * 28 + "31",
+    "13.2...2...2...2...2...2...2..31",
+    "13.2...2...2...2...2...2...2..31",
+    "13.2...2...2...2...2...2...2..31",
+    "13.2...2...2...2...2...2...2..31",
+    "13" + "1" * 28 + "31",
+    "13.2...2...2...2...2...2...2..31",
+], 32, 8)
+
+GATE_OPEN = parse(["13" + "." * 28 + "31"] * 8, 32, 8)
+
+GATE = side_by_side(GATE_SHUT, GATE_OPEN)
 
 # The sword, pointing up: blade, crossguard, grip, pommel.
 
@@ -1235,6 +1418,10 @@ def files():
         "gfx/sprites/player.png": sheet_png(PLAYER),
         "gfx/sprites/enemy.png": sheet_png(ENEMY),
         "gfx/sprites/sword.png": sheet_png(SWORD),
+        "gfx/sprites/guard.png": sheet_png(GUARD),
+        "gfx/sprites/chest.png": sheet_png(CHEST),
+        "gfx/sprites/plate.png": sheet_png(PLATE),
+        "gfx/sprites/gate.png": sheet_png(GATE),
         "gfx/hud/hearts.png": sheet_png(HUD),
         "gfx/hud/glyphs.png": sheet_png(GLYPHS),
         "gfx/hud/wood-border.png": sheet_png(WOOD_BORDER),
@@ -1249,6 +1436,10 @@ def files():
         "palettes/sprites/player.png": palette_png(PLAYER_PAL),
         "palettes/sprites/enemy.png": palette_png(ENEMY_PAL),
         "palettes/sprites/sword.png": palette_png(SWORD_PAL),
+        "palettes/sprites/guard.png": palette_png(GUARD_PAL),
+        "palettes/sprites/chest.png": palette_png(CHEST_PAL),
+        "palettes/sprites/plate.png": palette_png(PLATE_PAL),
+        "palettes/sprites/gate.png": palette_png(GATE_PAL),
         "palettes/hud/hearts.png": palette_png(HEARTS_PAL),
         "palettes/hud/text.png": palette_png(TEXT_PAL),
         "palettes/hud/shadow.png": palette_png(SHADOW_PAL),
