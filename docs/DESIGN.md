@@ -71,8 +71,9 @@ The template's verbs and systems:
   a path under the player's feet, a canopy or a roof over the player's head. Among them are the area's
   **actor slots**: named depths where the things that move in the area are drawn, over the layers below
   and under the layers above. Every depth is the game's, from one depth table, and the world is handed
-  them; the player and everything else that walks the world are drawn at the `"actors"` slot, and an
-  area may have more slots (things that fly over a canopy, things that swim under a surface). A layer
+  them; the player and everything else that walks the world are drawn at the `"actors"` slot, what they
+  walk over, such as a pressure plate, at the `"underfoot"` slot beneath it, and an area may have more
+  slots (things that fly over a canopy, things that swim under a surface). A layer
   that covers part of an area draws nothing elsewhere, through its sheet's transparent index. An area
   can also reserve a depth, under a name, for a layer the game builds itself. An area alone on screen is
   drawn at the depths the game gives; with more areas on screen, across a seam or during a scroll, the
@@ -130,7 +131,8 @@ The template's verbs and systems:
   itself: what it wants done comes out as requests — a command with its arguments, or a value that
   should change — and the tick writes them, at one place, in an order the game chose. The module is in
   place with its guide and an example program, and the game's own scripts are in: every sign and the
-  rock is read through one, which asks for its message as a command.
+  rock is read through one, which asks for its message as a command, and the guarded gate's cast is run
+  by them.
 - **Actors:** anything spawned into an area is an actor — a person, a creature, a gate, a sign. An actor
   is declared as a plain value: the slot it is drawn at, the box it collides with, whether it is solid,
   the values it holds as its own, what it shows, its scripts, what moves it, the actions it performs and
@@ -148,7 +150,15 @@ The template's verbs and systems:
   unless its `solidToPlayer` is false. Actors are a part of the WorldKit module, in place with two example
   programs, both run by the scene: the world's castle, and a farmyard whose hens and cat hide at the edge
   of their areas and are brought back by the program. The game runs its world as a scene: the hero, every
-  sign, and the rock are actors written in it. A guarded gate's cast and one wandering enemy come next.
+  sign, the rock, and the guarded gate's cast are actors written in it. One wandering enemy comes with
+  combat.
+- **The guarded gate:** an obstacle across a way on, built from actors and scripts alone. A guard paces
+  before the gate and blocks the player's way to it, level with the player along his row; talked to, he
+  turns and tells the player to move along, louder the third time. A pressure plate raises an alarm for
+  five seconds, during which he blocks the player from anywhere in the area and speaks of the alarm
+  first. A chest opened from below holds a pass, another twenty coins counted in the HUD strip. Shown
+  the pass, he steps aside away from the player and the gate stands open from then on. The gate is
+  solid while he guards it.
 - **Combat:** a sword swing with a hitbox ahead of the player, enemy knockback and death, player damage
   with knockback and invulnerability (shown by flicker), death and restart.
 - **HUD:** hearts in half-heart steps; a heart pickup dropped by enemies.
