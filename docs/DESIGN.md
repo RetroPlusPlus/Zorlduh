@@ -96,8 +96,8 @@ The template's verbs and systems:
   otherwise faces the one pressed more recently, the horizontal one when both were pressed together; a
   two-frame walk animation per facing, eight ticks a frame, resting on its first frame. The
   collision box is the bottom half of the 16×16 frame, 3 px in from each side. All of it is the
-  TopDownMovement module, which the player is configured into: the player is an input walker bound to a
-  position it holds, so the game's state copies whole.
+  TopDownMovement module, which the hero is configured into: the hero is an actor of the game's scene,
+  moved by an input walker, so the game's state copies whole.
 - **Text:** a font is a glyph sheet and the string of characters its cells are; text is sprites, one
   per glyph, wrapped to a width, aligned, shadowed, and typed out a character every few ticks. A font of
   one case draws the other case with it, so text is written in the case it reads best. The HUD strip
@@ -109,7 +109,8 @@ The template's verbs and systems:
   open. A message is wrapped and cut into pages that fit its box, typed out, and turned with one button,
   an arrow blinking while another page follows; that one button finishes whatever a message is doing,
   the box opening and closing included. Signs and rocks are read with Interact from beside them, the player
-  turning to face one by pushing toward it; a message's box opens over 300 ms and closes the same way,
+  turning to face one by pushing toward it; each one's script asks for its message, which opens on the
+  tick after the press; a message's box opens over 300 ms and closes the same way,
   the world holds still while a message is up, and each message is drawn in the border of what is read
   — wood for a sign, stone for a rock. The meadow's sign and the lake's rock grow from the box's middle;
   the shrine holds six signs on a grid, one for each style, each saying which it is.
@@ -128,7 +129,8 @@ The template's verbs and systems:
   while it runs and let them carry on where they were. A script reads typed values and changes nothing
   itself: what it wants done comes out as requests — a command with its arguments, or a value that
   should change — and the tick writes them, at one place, in an order the game chose. The module is in
-  place with its guide and an example program; the game's own scripts come with its actors.
+  place with its guide and an example program, and the game's own scripts are in: every sign and the
+  rock is read through one, which asks for its message as a command.
 - **Actors:** anything spawned into an area is an actor — a person, a creature, a gate, a sign. An actor
   is declared as a plain value: the slot it is drawn at, the box it collides with, whether it is solid,
   the values it holds as its own, what it shows, its scripts, what moves it, the actions it performs and
@@ -145,8 +147,8 @@ The template's verbs and systems:
   while its layout is on screen, or while its area is. An actor's own walk stops against the player
   unless its `solidToPlayer` is false. Actors are a part of the WorldKit module, in place with two example
   programs, both run by the scene: the world's castle, and a farmyard whose hens and cat hide at the edge
-  of their areas and are brought back by the program. The game's own actors — the player among them, and
-  one wandering enemy — come next.
+  of their areas and are brought back by the program. The game runs its world as a scene: the hero, every
+  sign, and the rock are actors written in it. A guarded gate's cast and one wandering enemy come next.
 - **Combat:** a sword swing with a hitbox ahead of the player, enemy knockback and death, player damage
   with knockback and invulnerability (shown by flicker), death and restart.
 - **HUD:** hearts in half-heart steps; a heart pickup dropped by enemies.
