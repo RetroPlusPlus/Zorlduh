@@ -18,10 +18,9 @@ namespace zorlduh {
 
 inline constexpr std::int32_t kGroundZ = 0;      // each area's ground layer, keyed by WorldKit
 inline constexpr std::int32_t kUnderfootZ = 5;   // a path or the like, drawn under the actors
-inline constexpr std::int32_t kActorsZ = 10;     // each area's actor slot: one sprite layer, through
-                                                 // WorldKit::Actors; each actor's Sprite::z is the bottom
-                                                 // edge of its collision shape, so the actor lower on
-                                                 // screen draws in front
+inline constexpr std::int32_t kActorsZ = 10;     // each area's actor slot: the scene's one sprite layer
+                                                 // of it; each actor's Sprite::z is the bottom edge of
+                                                 // its box, so the actor lower on screen draws in front
 inline constexpr std::int32_t kOverheadZ = 15;   // a canopy, a roof: drawn over the actors
 
 inline constexpr AreaDepths kAreaDepths{

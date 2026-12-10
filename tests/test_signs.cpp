@@ -1,8 +1,9 @@
 // The things the player reads: the meadow's wooden sign and the lake's stone rock over the real maps —
-// where they stand, which one the player faces from each side, reading one through the tick with the
-// world held still while the message is up, the pages turned with Interact to the close, and the message
-// box drawn in the border of what is read. No renderer is needed: the maps are decoded from the bytes
-// baked into the test binary, and the sheets, font and borders are handles the test makes up.
+// where they stand, each an unseen actor on its cell, which one the hero faces from each side, reading
+// one through the tick with the world held still while the message is up, the pages turned with Interact
+// to the close, messages asked for together shown one after another, and the message box drawn in the
+// border of what is read. No renderer is needed: the maps are decoded from the bytes baked into the test
+// binary, and the sheets, font and borders are handles the test makes up.
 
 #include <gtest/gtest.h>
 
@@ -12,20 +13,24 @@
 
 #include "retropp/atlas_manifest.h"
 #include "retropp/draw_state.h"
+#include "retropp/engine_config.h"
 #include "retropp/geometry.h"
 #include "retropp/image.h"
 #include "retropp/input_actions.h"
 #include "retropp/palette.h"
-#include "retropp/timing.h"
 
+#include "ActorKit/sprites.h"
+#include "ScriptKit/script_processor.h"
 #include "TextKit/font.h"
 #include "TopDownMovement/walker.h"
 #include "WindowKit/animation.h"
 #include "WindowKit/border.h"
 
 #include "assets/assets.h"
+#include "config/config.h"
 #include "game/areas.h"
 #include "game/player.h"
+#include "game/scripting.h"
 #include "game/signs.h"
 #include "game/sim.h"
 #include "render/dialog.h"
@@ -41,8 +46,6 @@ using zorlduh::Area;
 using zorlduh::Layout;
 using zorlduh::Material;
 using zorlduh::WorldCell;
-
-constexpr retropp::TimingProfile kHz60{.tickPeriodNs = retropp::TickPeriodNs::Hz60};
 
 retropp::AtlasManifest tileset(retropp::AtlasId id, int width, int height, int count = 0) {
     return retropp::AtlasManifest{
@@ -110,18 +113,48 @@ zorlduh::Assets headlessAssets() {
     return assets;
 }
 
+// The game's config, with the game's engine config active: the scene times its scripts' waits, and the
+// hero's walk animations are timed, by the active config.
 zorlduh::Config headlessConfig(const zorlduh::Assets& assets) {
-    zorlduh::Config config = zorlduh::gameConfig(assets, zorlduh::kView, zorlduh::kAreaDepths, zorlduh::kDialogBox,
-                                                 zorlduh::kMenuBoxes);
-    config.player.timing = kHz60;
-    return config;
+    retropp::EngineConfig::setActive(zorlduh::engineConfig());
+    return zorlduh::gameConfig(assets, zorlduh::kView, zorlduh::kAreaDepths, zorlduh::kDialogBox,
+                               zorlduh::kMenuBoxes);
 }
 
-// The player at `at` facing `facing`, in the meadow.
-zorlduh::GameState standing(const zorlduh::Config& config, Vec2i at, Dir facing) {
-    zorlduh::GameState state{.player = zorlduh::Player{at, facing}};
-    state.camera.place(config.world, state.player.collision(config.player).bounds());
+TopDownMovement::DirectionalInput Hold(TopDownMovement::Directions held) {
+    return TopDownMovement::DirectionalInput{.held = held, .pressed = held};
+}
+
+// The directions held to walk toward `facing`.
+TopDownMovement::Directions toward(Dir facing) {
+    return {.up = facing == Dir::Up, .down = facing == Dir::Down, .left = facing == Dir::Left,
+            .right = facing == Dir::Right};
+}
+
+// A new game with the hero at `at` facing `facing`, in `area` of the overworld, the camera placed on it.
+// The hero starts facing down; for another facing it stands one pixel short of `at` and walks the last
+// pixel toward it in one tick, turning as it pushes.
+zorlduh::GameState standing(const zorlduh::Config& config, Vec2i at, Dir facing, int area = Area::Meadow) {
+    zorlduh::GameState state = zorlduh::newGame(config);
+    Vec2i from = at;
+    if (facing == Dir::Up) {
+        from.y += 1;
+    } else if (facing == Dir::Left) {
+        from.x += 1;
+    } else if (facing == Dir::Right) {
+        from.x -= 1;
+    }
+    state.scene.actors().moveTo(state.hero, {.layout = Layout::Overworld, .area = area}, from);
+    state.scene.camera() = WorldKit::Camera{Layout::Overworld, area};
+    state.scene.camera().place(config.world, state.scene.actors().box(state.hero));
+    if (facing != Dir::Down) {
+        zorlduh::tick(state, zorlduh::Input{.move = Hold(toward(facing))}, config);
+    }
     return state;
+}
+
+Vec2i heroAt(const zorlduh::GameState& state) {
+    return state.scene.actors().position(state.hero);
 }
 
 // Ticks with nothing pressed until the message's box has opened.
@@ -131,13 +164,11 @@ void untilOpen(zorlduh::GameState& state, const zorlduh::Config& config) {
     }
 }
 
-TopDownMovement::DirectionalInput Hold(TopDownMovement::Directions held) {
-    return TopDownMovement::DirectionalInput{.held = held, .pressed = held};
-}
-
-// The player's 10×8 collision box when it stands at (x, y): 3 px in, 8 px down.
-IntRect boxAt(int x, int y) {
-    return IntRect{.x = x + 3, .y = y + 8, .width = 10, .height = 8};
+// Presses Interact, then ticks once with the pad idle: a script started by the press asks for its
+// message on the tick after it, and the message opens that tick.
+void pressInteract(zorlduh::GameState& state, const zorlduh::Config& config) {
+    zorlduh::tick(state, zorlduh::Input{.interact = true}, config);
+    zorlduh::tick(state, zorlduh::Input{}, config);
 }
 
 // Below the meadow's sign, cell (6, 4) — pixels 48–55 × 32–39: the box's top edge against the sign's
@@ -169,21 +200,74 @@ TEST(Signs, TheMeadowHasAWoodenSignAndTheLakeAStoneRockEachSolidOnItsMaps) {
     for (int i = 0; i < 40; ++i) {
         zorlduh::tick(state, zorlduh::Input{.move = Hold({.up = true})}, config);
     }
-    EXPECT_EQ(state.player.position(), kBelowTheSign);
+    EXPECT_EQ(heroAt(state), kBelowTheSign);
+}
+
+TEST(Signs, EveryReadableThingIsAnUnseenActorOnItsCell) {
+    const zorlduh::Assets assets = headlessAssets();
+    const zorlduh::Config config = headlessConfig(assets);
+    zorlduh::GameState state = zorlduh::newGame(config);
+    // The hero waits in the cave, away from every readable thing: its frame needs walk animations the
+    // test's assets leave out.
+    state.scene.actors().moveTo(state.hero, {.layout = Layout::Overworld, .area = Area::Cave}, {.x = 40, .y = 40});
+    const ActorKit::Actors& actors = state.scene.actors();
+    std::size_t readable = 0;
+    for (const ActorKit::Id id : actors.ids()) {
+        if (id == state.hero) {
+            continue;
+        }
+        ++readable;
+        const WorldKit::Place place = actors.place(id);
+        const zorlduh::Sign* sign = nullptr;
+        for (const zorlduh::Sign& candidate : zorlduh::signs()) {
+            if (candidate.layout == place.layout && candidate.area == place.area &&
+                candidate.cell == Vec2i{actors.position(id).x / zorlduh::kCellSize,
+                                        actors.position(id).y / zorlduh::kCellSize}) {
+                sign = &candidate;
+            }
+        }
+        ASSERT_NE(sign, nullptr) << "actor " << id << " stands off every readable thing's cell";
+        EXPECT_EQ(actors.box(id), (IntRect{sign->cell.x * zorlduh::kCellSize, sign->cell.y * zorlduh::kCellSize,
+                                           zorlduh::kCellSize, zorlduh::kCellSize}));
+        for (const retropp::Sprite& sprite :
+             ActorKit::Sprites(actors, state.scene.config(), place, zorlduh::kActorSlot, state)) {
+            EXPECT_NE(std::string_view(sprite.key), actors.key(id));
+        }
+    }
+    EXPECT_EQ(readable, zorlduh::signs().size());
 }
 
 // ── Which one the player faces ───────────────────────────────────────────────────────────────
 
 TEST(Signs, TheSignFacedIsTheOneOnTheCellJustPastTheSideOfTheBoxItFaces) {
-    const zorlduh::Sign* sign = &zorlduh::signs()[0];
-    EXPECT_EQ(zorlduh::signFaced(Layout::Overworld, Area::Meadow, boxAt(44, 32), Dir::Up), sign);    // below
-    EXPECT_EQ(zorlduh::signFaced(Layout::Overworld, Area::Meadow, boxAt(44, 16), Dir::Down), sign);  // above
-    EXPECT_EQ(zorlduh::signFaced(Layout::Overworld, Area::Meadow, boxAt(35, 24), Dir::Right), sign); // left
-    EXPECT_EQ(zorlduh::signFaced(Layout::Overworld, Area::Meadow, boxAt(53, 24), Dir::Left), sign);  // right
-    EXPECT_EQ(zorlduh::signFaced(Layout::Overworld, Area::Meadow, boxAt(44, 32), Dir::Down), nullptr);
-    EXPECT_EQ(zorlduh::signFaced(Layout::Overworld, Area::Lake, boxAt(44, 32), Dir::Up), nullptr);
+    const zorlduh::Assets assets = headlessAssets();
+    const zorlduh::Config config = headlessConfig(assets);
+    // The hero's box is 3 px in and 8 px down from where it stands; the sign's cell (6, 4) is pixels
+    // 48–55 × 32–39.
+    struct Side {
+        Vec2i at;
+        Dir facing;
+    };
+    for (const Side side : {Side{{44, 32}, Dir::Up},      // below
+                            Side{{44, 16}, Dir::Down},    // above
+                            Side{{35, 24}, Dir::Right},   // left
+                            Side{{53, 24}, Dir::Left}}) { // right
+        zorlduh::GameState state = standing(config, side.at, side.facing);
+        pressInteract(state, config);
+        EXPECT_TRUE(state.dialog.showing()) << "from (" << side.at.x << ", " << side.at.y << ")";
+        EXPECT_EQ(state.reading, Material::Wood);
+    }
+    zorlduh::GameState facingAway = standing(config, {44, 32}, Dir::Down);
+    pressInteract(facingAway, config);
+    EXPECT_FALSE(facingAway.dialog.showing());
+    zorlduh::GameState inTheLake = standing(config, {44, 32}, Dir::Up, Area::Lake);
+    pressInteract(inTheLake, config);
+    EXPECT_FALSE(inTheLake.dialog.showing());
     // Below the lake's rock, cell (28, 2).
-    EXPECT_EQ(zorlduh::signFaced(Layout::Overworld, Area::Lake, boxAt(220, 16), Dir::Up), &zorlduh::signs()[1]);
+    zorlduh::GameState belowTheRock = standing(config, {220, 16}, Dir::Up, Area::Lake);
+    pressInteract(belowTheRock, config);
+    EXPECT_TRUE(belowTheRock.dialog.showing());
+    EXPECT_EQ(belowTheRock.reading, Material::Stone);
 }
 
 // ── Reading one ──────────────────────────────────────────────────────────────────────────────
@@ -192,7 +276,7 @@ TEST(Signs, ItemFacingTheSignOpensItsMessageAndTheWorldHoldsStill) {
     const zorlduh::Assets assets = headlessAssets();
     const zorlduh::Config config = headlessConfig(assets);
     zorlduh::GameState state = standing(config, kBelowTheSign, Dir::Up);
-    zorlduh::tick(state, zorlduh::Input{.interact = true}, config);
+    pressInteract(state, config);
     ASSERT_TRUE(state.dialog.showing());
     EXPECT_EQ(state.dialog.animation.phase(), WindowKit::Phase::Opening);
     EXPECT_EQ(state.dialog.page(), 0u);
@@ -202,15 +286,15 @@ TEST(Signs, ItemFacingTheSignOpensItsMessageAndTheWorldHoldsStill) {
     for (int i = 0; i < 30; ++i) {
         zorlduh::tick(state, zorlduh::Input{.move = Hold({.left = true})}, config);
     }
-    EXPECT_EQ(state.player.position(), kBelowTheSign);
-    EXPECT_EQ(state.player.facing(), Dir::Up);
+    EXPECT_EQ(heroAt(state), kBelowTheSign);
+    EXPECT_EQ(state.scene.actors().facing(state.hero), Dir::Up);
 }
 
 TEST(Signs, ItemShowsEachPageTurnsItAndClosesTheMessageAfterTheLast) {
     const zorlduh::Assets assets = headlessAssets();
     const zorlduh::Config config = headlessConfig(assets);
     zorlduh::GameState state = standing(config, kBelowTheSign, Dir::Up);
-    zorlduh::tick(state, zorlduh::Input{.interact = true}, config);
+    pressInteract(state, config);
     // 144×32 inside the box's 8 px border: 18 characters by 4 lines, four pages of the meadow's sign.
     EXPECT_EQ(state.dialog.pageCount(), 4u);
     zorlduh::tick(state, zorlduh::Input{.interact = true}, config);  // opens the box at once
@@ -227,22 +311,56 @@ TEST(Signs, ItemShowsEachPageTurnsItAndClosesTheMessageAfterTheLast) {
     zorlduh::tick(state, zorlduh::Input{.interact = true}, config);  // closes the box at once
     EXPECT_FALSE(state.dialog.showing());
     zorlduh::tick(state, zorlduh::Input{.move = Hold({.left = true})}, config);
-    EXPECT_EQ(state.player.position(), (Vec2i{kBelowTheSign.x - 1, kBelowTheSign.y}));
+    EXPECT_EQ(heroAt(state), (Vec2i{kBelowTheSign.x - 1, kBelowTheSign.y}));
 }
 
 TEST(Signs, ItemFacingNothingOrDuringAScrollOpensNothing) {
     const zorlduh::Assets assets = headlessAssets();
     const zorlduh::Config config = headlessConfig(assets);
     zorlduh::GameState away = standing(config, kBelowTheSign, Dir::Down);
-    zorlduh::tick(away, zorlduh::Input{.interact = true}, config);
+    pressInteract(away, config);
     EXPECT_FALSE(away.dialog.showing());
 
     zorlduh::GameState walking = standing(config, zorlduh::kPlayerStart, Dir::Right);
-    while (!walking.camera.transitioning()) {
+    while (!walking.scene.camera().transitioning()) {
         zorlduh::tick(walking, zorlduh::Input{.move = Hold({.right = true})}, config);
     }
-    zorlduh::tick(walking, zorlduh::Input{.interact = true}, config);
+    pressInteract(walking, config);
     EXPECT_FALSE(walking.dialog.showing());
+}
+
+TEST(Signs, MessagesAskedForTogetherOpenOneAfterAnother) {
+    const zorlduh::Assets assets = headlessAssets();
+    const zorlduh::Config config = headlessConfig(assets);
+    zorlduh::GameState state = zorlduh::newGame(config);
+    // Two says asked for on one tick, handed to the game's handlers as ActorKit hands them over.
+    const ScriptKit::Script twoSays{
+        .name = "two says",
+        .body = {zorlduh::say("FIRST.", Material::Wood), zorlduh::say("SECOND.", Material::Stone)}};
+    ScriptKit::ScriptProcessor processor({&twoSays}, retropp::EngineConfig::active);
+    processor.start(twoSays);
+    processor.advance(ScriptKit::Values{});
+    ASSERT_EQ(processor.requests().size(), 2u);
+    for (const ScriptKit::Request& request : processor.requests()) {
+        zorlduh::gameHandlers().apply(state, state.hero, request);
+    }
+    ASSERT_EQ(state.messages.size(), 2u);
+
+    zorlduh::tick(state, zorlduh::Input{}, config);
+    ASSERT_TRUE(state.dialog.showing());
+    EXPECT_EQ(state.dialog.text(), "FIRST.");
+    EXPECT_EQ(state.reading, Material::Wood);
+    EXPECT_EQ(state.messages.size(), 1u);
+    // The first closes: the opening finished, the page shown, the close started, then finished.
+    for (int press = 0; press < 4; ++press) {
+        zorlduh::tick(state, zorlduh::Input{.interact = true}, config);
+    }
+    ASSERT_FALSE(state.dialog.showing());
+    zorlduh::tick(state, zorlduh::Input{}, config);
+    ASSERT_TRUE(state.dialog.showing());
+    EXPECT_EQ(state.dialog.text(), "SECOND.");
+    EXPECT_EQ(state.reading, Material::Stone);
+    EXPECT_TRUE(state.messages.empty());
 }
 
 // ── The message box ──────────────────────────────────────────────────────────────────────────
@@ -257,7 +375,7 @@ TEST(Signs, TheMessageBoxIsDrawnInTheBorderOfWhatIsRead) {
     EXPECT_TRUE(std::get<retropp::SpriteContent>(closed.content).sprites.empty());
 
     zorlduh::tick(state, zorlduh::Input{.interact = true}, config);
-    untilOpen(state, config);
+    untilOpen(state, config);  // its first tick opens the message
     const retropp::DrawLayer wood = zorlduh::Dialog(state, assets, 21);
     const std::span<const retropp::Sprite> woodSprites = std::get<retropp::SpriteContent>(wood.content).sprites;
     const retropp::Sprite* corner = nullptr;
@@ -272,10 +390,8 @@ TEST(Signs, TheMessageBoxIsDrawnInTheBorderOfWhatIsRead) {
     EXPECT_EQ(corner->atlas, assets.borders.wood.sheet.atlasId);
 
     // The rock's message is in stone.
-    zorlduh::GameState atTheRock{.player = zorlduh::Player{{.x = 220, .y = 16}, Dir::Up},
-                                 .camera = WorldKit::Camera{Layout::Overworld, Area::Lake}};
-    atTheRock.camera.place(config.world, atTheRock.player.collision(config.player).bounds());
-    zorlduh::tick(atTheRock, zorlduh::Input{.interact = true}, config);
+    zorlduh::GameState atTheRock = standing(config, {.x = 220, .y = 16}, Dir::Up, Area::Lake);
+    pressInteract(atTheRock, config);
     ASSERT_TRUE(atTheRock.dialog.showing());
     EXPECT_EQ(atTheRock.reading, Material::Stone);
     EXPECT_EQ(atTheRock.dialog.pageCount(), 2u);

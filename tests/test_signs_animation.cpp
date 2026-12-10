@@ -13,6 +13,7 @@
 
 #include "retropp/atlas_manifest.h"
 #include "retropp/draw_state.h"
+#include "retropp/engine_config.h"
 #include "retropp/geometry.h"
 #include "retropp/image.h"
 #include "retropp/input_actions.h"
@@ -25,6 +26,7 @@
 #include "WorldKit/camera.h"
 
 #include "assets/assets.h"
+#include "config/config.h"
 #include "game/areas.h"
 #include "game/signs.h"
 #include "game/sim.h"
@@ -34,11 +36,8 @@
 
 namespace {
 
-using retropp::Dir;
 using retropp::Vec2i;
 using WindowKit::Phase;
-
-constexpr retropp::TimingProfile kHz60{.tickPeriodNs = retropp::TickPeriodNs::Hz60};
 
 retropp::AtlasManifest tileset(retropp::AtlasId id, int width, int height, int count = 0) {
     return retropp::AtlasManifest{
@@ -106,21 +105,39 @@ zorlduh::Assets headlessAssets() {
     return assets;
 }
 
-// The game's config over the made-up assets. The message's animation resolves its time at the Game Boy
-// Color cadence, the engine's own until a game makes another active.
+// The game's config over the made-up assets, with the game's engine config active for the scene and the
+// hero's walk. The message's animation is timed at the Game Boy Color cadence, set here.
 zorlduh::Config headlessConfig(const zorlduh::Assets& assets) {
+    retropp::EngineConfig::setActive(zorlduh::engineConfig());
     zorlduh::Config config = zorlduh::gameConfig(assets, zorlduh::kView, zorlduh::kAreaDepths, zorlduh::kDialogBox,
                                                  zorlduh::kMenuBoxes);
-    config.player.timing = kHz60;
     config.messageAnimation.timing = retropp::TimingProfile::GameBoyColor;
     return config;
 }
 
+// A new game with the hero at `at` in `area` of the overworld, facing up: it stands a pixel lower and
+// walks up into place in one tick, the camera placed on it.
+zorlduh::GameState facingUp(const zorlduh::Config& config, Vec2i at, int area) {
+    zorlduh::GameState state = zorlduh::newGame(config);
+    state.scene.actors().moveTo(state.hero, {.layout = zorlduh::Layout::Overworld, .area = area},
+                                {.x = at.x, .y = at.y + 1});
+    state.scene.camera() = WorldKit::Camera{zorlduh::Layout::Overworld, area};
+    state.scene.camera().place(config.world, state.scene.actors().box(state.hero));
+    zorlduh::tick(state, zorlduh::Input{.move = {.held = {.up = true}, .pressed = {.up = true}}}, config);
+    return state;
+}
+
+// Presses Interact, then ticks once: the sign's script asks for its message on the tick after the press,
+// and the message starts on that tick.
+void read(zorlduh::GameState& state, const zorlduh::Config& config) {
+    zorlduh::tick(state, zorlduh::Input{.interact = true}, config);
+    zorlduh::tick(state, zorlduh::Input{}, config);
+}
+
 // Below the meadow's sign, facing it, with Interact pressed: its message is starting.
 zorlduh::GameState readingTheSign(const zorlduh::Config& config) {
-    zorlduh::GameState state{.player = zorlduh::Player{{.x = 44, .y = 32}, Dir::Up}};
-    state.camera.place(config.world, state.player.collision(config.player).bounds());
-    zorlduh::tick(state, zorlduh::Input{.interact = true}, config);
+    zorlduh::GameState state = facingUp(config, {.x = 44, .y = 32}, zorlduh::Area::Meadow);
+    read(state, config);
     return state;
 }
 
@@ -239,11 +256,9 @@ TEST(SignsAnimation, TheShrinesSixSignsEachOpenTheirBoxInTheirOwnStyle) {
                   static_cast<std::uint16_t>(zorlduh::CollisionCell::Solid));
 
         // Below the sign, its collision box's middle under the sign's cell, facing up.
-        zorlduh::GameState state{
-            .player = zorlduh::Player{{.x = sign.cell.x * 8 - 4, .y = sign.cell.y * 8}, Dir::Up},
-            .camera = WorldKit::Camera{zorlduh::Layout::Overworld, zorlduh::Area::Shrine}};
-        state.camera.place(config.world, state.player.collision(config.player).bounds());
-        press(state, config);
+        zorlduh::GameState state =
+            facingUp(config, {.x = sign.cell.x * 8 - 4, .y = sign.cell.y * 8}, zorlduh::Area::Shrine);
+        read(state, config);
         ASSERT_TRUE(state.dialog.showing());
         EXPECT_EQ(state.readingStyle, sign.style);
         EXPECT_EQ(state.reading, zorlduh::Material::Wood);

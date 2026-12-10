@@ -13,18 +13,18 @@
 
 #include "retropp/atlas_manifest.h"
 #include "retropp/draw_state.h"
+#include "retropp/engine_config.h"
 #include "retropp/geometry.h"
 #include "retropp/image.h"
 #include "retropp/palette.h"
-#include "retropp/timing.h"
 
 #include "TextKit/font.h"
-#include "TopDownMovement/walker.h"
+#include "TopDownMovement/directions.h"
 #include "WorldKit/camera.h"
 
 #include "assets/assets.h"
+#include "config/config.h"
 #include "game/areas.h"
-#include "game/player.h"
 #include "game/sim.h"
 #include "render/area_name.h"
 #include "render/layout.h"
@@ -36,7 +36,6 @@ using zorlduh::Layout;
 using zorlduh::Room;
 using zorlduh::Woods;
 
-constexpr retropp::TimingProfile kHz60{.tickPeriodNs = retropp::TickPeriodNs::Hz60};
 constexpr zorlduh::AreaDepths kDepths{.ground = 0, .underfoot = 5, .actors = 10, .overhead = 15};
 
 retropp::AtlasManifest tileset(retropp::AtlasId id, int width, int height, int count = 0) {
@@ -115,17 +114,15 @@ zorlduh::Assets headlessAssets() {
     return assets;
 }
 
+// The game's config, with the game's engine config active: the scene times its scripts' waits, and the
+// hero's walk animations are timed, by the active config.
 zorlduh::Config headlessConfig(const zorlduh::Assets& assets) {
-    zorlduh::Config config = zorlduh::gameConfig(assets, zorlduh::kView, kDepths, zorlduh::kDialogBox,
-                                                 zorlduh::kMenuBoxes);
-    config.player.timing = kHz60;
-    return config;
+    retropp::EngineConfig::setActive(zorlduh::engineConfig());
+    return zorlduh::gameConfig(assets, zorlduh::kView, kDepths, zorlduh::kDialogBox, zorlduh::kMenuBoxes);
 }
 
 zorlduh::GameState start(const zorlduh::Config& config) {
-    zorlduh::GameState state{.player = zorlduh::Player{zorlduh::kPlayerStart}};
-    state.camera.place(config.world, state.player.collision(config.player).bounds());
-    return state;
+    return zorlduh::newGame(config);
 }
 
 // Ticks `count` times holding `held`; returns whether the last tick entered an area.
@@ -197,7 +194,7 @@ TEST(AreaName, EnteringAnAreaTypesItsNameFromTheStart) {
     EXPECT_TRUE(state.nameReveal.done(6));
 
     EXPECT_TRUE(run(state, config, {}, 1));
-    ASSERT_EQ(state.camera.area(), Area::Lake);
+    ASSERT_EQ(state.scene.camera().area(), Area::Lake);
     EXPECT_EQ(state.nameReveal.shown(), 0u);
     EXPECT_TRUE(zorlduh::AreaName(state, assets).empty());
 
@@ -212,9 +209,10 @@ TEST(AreaName, EnteringAnAreaTypesItsNameFromTheStart) {
 TEST(AreaName, ANameWithASpaceDrawsEveryLetterAndNothingForTheSpace) {
     const zorlduh::Assets assets = headlessAssets();
     const zorlduh::Config config = headlessConfig(assets);
-    zorlduh::GameState state{.player = zorlduh::Player{{.x = 40, .y = 24}}};
-    state.camera = WorldKit::Camera{Layout::DungeonOne, Room::WestWing};
-    state.camera.place(config.world, state.player.collision(config.player).bounds());
+    zorlduh::GameState state = start(config);
+    state.scene.actors().moveTo(state.hero, {.layout = Layout::DungeonOne, .area = Room::WestWing}, {.x = 40, .y = 24});
+    state.scene.camera() = WorldKit::Camera{Layout::DungeonOne, Room::WestWing};
+    state.scene.camera().place(config.world, state.scene.actors().box(state.hero));
 
     run(state, config, {}, 2 * 9 - 1);
     EXPECT_FALSE(state.nameReveal.done(9));

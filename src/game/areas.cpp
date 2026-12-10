@@ -8,6 +8,10 @@
 #include <utility>
 #include <vector>
 
+#include "game/actors.h"
+#include "game/player.h"
+#include "game/signs.h"
+
 namespace zorlduh {
 
 namespace {
@@ -360,9 +364,19 @@ retropp::TileCatalog ForestArt(const Assets& assets) {
     }};
 }
 
-WorldKit::World gameWorld(const Assets& assets, CameraKit::View view, const AreaDepths& depths) {
+WorldKit::World gameWorld(const Assets& assets, CameraKit::View view, const AreaDepths& depths,
+                          const TopDownMovement::WalkerConfig& player) {
     WorldKit::World world{.layouts = {overworld(assets, view, depths), dungeonOne(assets, view, depths),
-                                      seamlessForest(assets, view, depths)}};
+                                      seamlessForest(assets, view, depths)},
+                          .actors = {WorldKit::WorldActor{.name = std::string{kHeroName},
+                                                          .actor = Hero(player),
+                                                          .in = {.layout = kStartLayout, .area = kStartArea},
+                                                          .at = kPlayerStart}}};
+    for (const Sign& sign : signs()) {
+        world.layouts[static_cast<std::size_t>(sign.layout)].areas[static_cast<std::size_t>(sign.area)].actors.push_back(
+            WorldKit::AreaActor{.actor = Readable(sign),
+                                .at = {.x = sign.cell.x * kCellSize, .y = sign.cell.y * kCellSize}});
+    }
     WorldKit::validate(world);
     return world;
 }

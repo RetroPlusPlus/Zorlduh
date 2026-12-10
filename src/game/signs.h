@@ -1,12 +1,12 @@
-// The things in the world that can be read: a sign, a rock with words cut into it. Each stands on one
-// cell of an area, which its map marks solid, and is read by pressing Interact while facing it.
+// The things in the world that can be read, and where they stand: a sign, a rock with words cut into it.
+// Each stands on one cell of an area, which its map marks solid. The world lists an actor on each one's
+// cell (actors.h), read by pressing Interact while facing it.
 #pragma once
 
 #include <span>
 #include <string_view>
 
 #include "retropp/geometry.h"
-#include "retropp/input_actions.h"
 
 #include "game/areas.h"
 
@@ -33,10 +33,5 @@ struct Sign {
 
 // Every readable thing in the world.
 [[nodiscard]] std::span<const Sign> signs() noexcept;
-
-// The one a walker reads from where it stands: the one on the cell holding the point one pixel beyond
-// the middle of the side of `box` it faces, in `area` of `layout`. nullptr when that cell holds none.
-// `box` is the walker's collision box in the area's pixels.
-[[nodiscard]] const Sign* signFaced(Layout layout, int area, retropp::IntRect box, retropp::Dir facing) noexcept;
 
 }  // namespace zorlduh

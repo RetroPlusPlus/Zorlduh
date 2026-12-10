@@ -47,44 +47,10 @@ constexpr std::array<Sign, 8> kSigns{{
      .style = MessageStyle::Pop, .text = kPopSign},
 }};
 
-// Division rounding toward negative infinity, so a point left of or above an area is in a cell
-// outside it.
-int floorDiv(int a, int b) noexcept {
-    const int q = a / b;
-    return (a % b != 0 && (a < 0) != (b < 0)) ? q - 1 : q;
-}
-
 }  // namespace
 
 std::span<const Sign> signs() noexcept {
     return kSigns;
-}
-
-const Sign* signFaced(Layout layout, int area, retropp::IntRect box, retropp::Dir facing) noexcept {
-    retropp::Vec2i point{.x = box.x + box.width / 2, .y = box.y + box.height / 2};
-    switch (facing) {
-    case retropp::Dir::Up:
-        point.y = box.y - 1;
-        break;
-    case retropp::Dir::Down:
-        point.y = box.y + box.height;
-        break;
-    case retropp::Dir::Left:
-        point.x = box.x - 1;
-        break;
-    case retropp::Dir::Right:
-        point.x = box.x + box.width;
-        break;
-    case retropp::Dir::None:
-        return nullptr;
-    }
-    const retropp::Vec2i cell{.x = floorDiv(point.x, kCellSize), .y = floorDiv(point.y, kCellSize)};
-    for (const Sign& sign : kSigns) {
-        if (sign.layout == layout && sign.area == area && sign.cell == cell) {
-            return &sign;
-        }
-    }
-    return nullptr;
 }
 
 }  // namespace zorlduh

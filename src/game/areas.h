@@ -1,7 +1,7 @@
 // The game's layouts and areas: their names, and the world they make with their maps, art, layers and
 // openings.
 //
-//     const WorldKit::World world = zorlduh::gameWorld(assets, kView, kAreaDepths);
+//     const WorldKit::World world = zorlduh::gameWorld(assets, kView, kAreaDepths, zorlduh::PlayerConfig(assets));
 //     WorldKit::Camera camera{zorlduh::kStartLayout, zorlduh::kStartArea};
 #pragma once
 
@@ -11,6 +11,7 @@
 #include "retropp/tilemap.h"
 
 #include "CameraKit/camera.h"
+#include "TopDownMovement/walker.h"
 #include "WorldKit/area.h"
 
 #include "assets/assets.h"
@@ -66,9 +67,13 @@ inline constexpr Area kStartArea = Area::Meadow;
 // to the thicket's east wall, and the brook to the hollow's east wall, two cells lower. Every opening
 // has one leading back. Every area has a ground layer at `depths.ground` and the actor slot
 // kActorSlot at `depths.actors`; the meadow has rock over its cave mouth and the forest's glade a band
-// of canopy, both at `depths.overhead`, and the forest's edge a path at `depths.underfoot`. Validated
-// before it is returned.
-[[nodiscard]] WorldKit::World gameWorld(const Assets& assets, CameraKit::View view, const AreaDepths& depths);
+// of canopy, both at `depths.overhead`, and the forest's edge a path at `depths.underfoot`.
+//
+// The world lists its actors: the hero, named kHeroName (actors.h), on the world at kPlayerStart in the
+// start area and walked through `player`, so it goes anywhere; and on each area every readable thing of
+// signs() that stands in it, on its cell. Validated before it is returned.
+[[nodiscard]] WorldKit::World gameWorld(const Assets& assets, CameraKit::View view, const AreaDepths& depths,
+                                        const TopDownMovement::WalkerConfig& player);
 
 // How an overworld area's map values are drawn: each kind of cell from its terrain tile through the
 // palette of its kind; doorways and stairs through the floor palette.
