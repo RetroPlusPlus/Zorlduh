@@ -1,7 +1,7 @@
 // The game's layouts and areas: their names, and the world they make with their maps, art, layers and
 // openings.
 //
-//     const WorldKit::World world = zorlduh::gameWorld(assets, kView, kAreaDepths);
+//     const WorldKit::World world = zorlduh::gameWorld(assets, kView, kAreaDepths, zorlduh::PlayerConfig(assets));
 //     WorldKit::Camera camera{zorlduh::kStartLayout, zorlduh::kStartArea};
 #pragma once
 
@@ -11,6 +11,7 @@
 #include "retropp/tilemap.h"
 
 #include "CameraKit/camera.h"
+#include "TopDownMovement/walker.h"
 #include "WorldKit/area.h"
 
 #include "assets/assets.h"
@@ -33,19 +34,22 @@ enum Woods : std::uint8_t { Edge, Glade, Thicket, Bower, Hollow, Brook, Clearing
 // The side of one map cell, in pixels.
 inline constexpr int kCellSize = 8;
 
-// The depths every area's layers and its actor slot are built at: the ground, what lies on it under
-// the player's feet, the actors, and what hangs over them. Handed in by whoever owns the game's depth
-// table, as the view is.
+// The depths every area's layers and its actor slots are built at: the ground, what lies on it under
+// the player's feet, the actors lying underfoot, the actors, and what hangs over them. Handed in by
+// whoever owns the game's depth table, as the view is.
 struct AreaDepths {
     std::int32_t ground = 0;
     std::int32_t underfoot = 0;
+    std::int32_t underfootSlot = 0;
     std::int32_t actors = 0;
     std::int32_t overhead = 0;
 };
 
-// The name of the actor slot every area has: where the player, and everything else that walks the
-// world, is drawn.
+// The names of the two actor slots every area has: kActorSlot, where the player and everything else that
+// walks the world is drawn, sorted by their feet; and kUnderfootSlot, beneath it, for an actor walked
+// over, such as the pressure plate.
 inline constexpr std::string_view kActorSlot = "actors";
+inline constexpr std::string_view kUnderfootSlot = "underfoot";
 
 // The name of `area` in `layout`, in mixed case, as the HUD strip shows it: "Meadow", "West Wing",
 // "Clearing". An index past the layout's last area, or a layout past the last, is an empty name.
@@ -64,11 +68,18 @@ inline constexpr Area kStartArea = Area::Meadow;
 // open along its whole length into the treasury, joined seamlessly. The forest's rooms are joined only
 // seamlessly: the edge, the thicket, the hollow and the clearing to the glade's four walls, the bower
 // to the thicket's east wall, and the brook to the hollow's east wall, two cells lower. Every opening
-// has one leading back. Every area has a ground layer at `depths.ground` and the actor slot
-// kActorSlot at `depths.actors`; the meadow has rock over its cave mouth and the forest's glade a band
-// of canopy, both at `depths.overhead`, and the forest's edge a path at `depths.underfoot`. Validated
+// has one leading back. Every area has a ground layer at `depths.ground`, the actor slot kUnderfootSlot
+// at `depths.underfootSlot`, and the actor slot kActorSlot at `depths.actors`; the meadow has rock over
+// its cave mouth and the forest's glade a band of canopy, both at `depths.overhead`, and the forest's edge
+// a path at `depths.underfoot`.
+//
+// The world lists its actors: the hero, named kHeroName (actors.h), on the world at kPlayerStart in the
+// start area and walked through `player`, so it goes anywhere; on each area every readable thing of
+// signs() that stands in it, on its cell; and on the field the guarded gate's cast at its places
+// (gate.h) — the guard, the pass chest, the coin chest, the plate, and the gate, each named. Validated
 // before it is returned.
-[[nodiscard]] WorldKit::World gameWorld(const Assets& assets, CameraKit::View view, const AreaDepths& depths);
+[[nodiscard]] WorldKit::World gameWorld(const Assets& assets, CameraKit::View view, const AreaDepths& depths,
+                                        const TopDownMovement::WalkerConfig& player);
 
 // How an overworld area's map values are drawn: each kind of cell from its terrain tile through the
 // palette of its kind; doorways and stairs through the floor palette.

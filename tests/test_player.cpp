@@ -1,7 +1,7 @@
-// The player: its walker config, where it starts, walking the real world map through the tick, the
-// depths it is drawn at among the world's layers, the controls read into Input, and the Player
-// component. The config and the component use the game's real assets, loaded through a renderer on a
-// GPU device.
+// The hero the player moves: its walker config, where it starts, walking the real world map through the
+// tick, the depths it is drawn at among the world's layers, the controls read into Input, and its sprite
+// in the scene's layers. The walk animations and the sprite use the game's real assets, loaded through a
+// renderer on a GPU device.
 
 #include <gtest/gtest.h>
 
@@ -11,9 +11,13 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <variant>
 
 #include "retropp/animation.h"
 #include "retropp/clock.h"
+#include "retropp/draw_state.h"
+#include "retropp/engine_config.h"
 #include "retropp/geometry.h"
 #include "retropp/image.h"
 #include "retropp/input.h"
@@ -23,16 +27,19 @@
 #include "retropp/timing.h"
 
 #include "assets/assets.h"
+#include "config/config.h"
 #include "game/areas.h"
 #include "game/player.h"
 #include "game/sim.h"
 #include "input/input.h"
 #include "TopDownMovement/walker.h"
 #include "WorldKit/area.h"
+#include "WorldKit/scene.h"
 #include "WorldKit/world_layers.h"
 #include "render/layers.h"
 #include "render/layout.h"
-#include "render/player.h"
+
+#include "gate_sheets.h"
 
 namespace {
 
@@ -103,25 +110,31 @@ zorlduh::Assets headlessAssets() {
     forest.brook.collision = retropp::loadMapPng("assets/maps/seamless-forest/brook/collision.png");
     forest.clearing.tiles = retropp::loadMapPng("assets/maps/seamless-forest/clearing/tiles.png");
     forest.clearing.collision = retropp::loadMapPng("assets/maps/seamless-forest/clearing/collision.png");
+    addGateSheets(assets);
     return assets;
 }
 
-// The game as main makes it: the view and the depths from the render side.
+// The game as main makes it: the game's engine config active, the view and the depths from the render
+// side.
+zorlduh::Config gameConfigOver(const zorlduh::Assets& assets) {
+    retropp::EngineConfig::setActive(zorlduh::engineConfig());
+    return zorlduh::gameConfig(assets, zorlduh::kView, zorlduh::kAreaDepths, zorlduh::kDialogBox, zorlduh::kMenuBoxes);
+}
+
 zorlduh::Config headlessConfig(const zorlduh::Assets& assets) {
-    zorlduh::Config config = zorlduh::gameConfig(assets, zorlduh::kView, zorlduh::kAreaDepths, zorlduh::kDialogBox,
-                                                 zorlduh::kMenuBoxes);
-    config.player.timing = kHz60;
-    return config;
+    return gameConfigOver(assets);
 }
 
 zorlduh::GameState start(const zorlduh::Config& config) {
-    zorlduh::GameState state{.player = {zorlduh::kPlayerStart}};
-    state.camera.place(config.world, state.player.collision(config.player).bounds());
-    return state;
+    return zorlduh::newGame(config);
 }
 
 TopDownMovement::DirectionalInput Hold(TopDownMovement::Directions held) {
     return TopDownMovement::DirectionalInput{.held = held, .pressed = held};
+}
+
+Vec2i heroAt(const zorlduh::GameState& state) {
+    return state.scene.actors().position(state.hero);
 }
 
 // ── Where it starts and how it walks the world ───────────────────────────────────────────────
@@ -131,9 +144,11 @@ TEST(Player, StartsCenteredInTheMeadowClearOfEverySolidCell) {
     const zorlduh::Config config = headlessConfig(assets);
     const zorlduh::GameState state = start(config);
     EXPECT_EQ(zorlduh::kPlayerStart, (Vec2i{72, 56}));
-    EXPECT_EQ(state.camera.layout(), zorlduh::Layout::Overworld);
-    EXPECT_EQ(state.camera.area(), zorlduh::Area::Meadow);
-    EXPECT_FALSE(config.player.collision.hits(state.camera.solids(config.world), zorlduh::kPlayerStart));
+    EXPECT_EQ(heroAt(state), zorlduh::kPlayerStart);
+    EXPECT_EQ(state.scene.following(), state.hero);
+    EXPECT_EQ(state.scene.camera().layout(), zorlduh::Layout::Overworld);
+    EXPECT_EQ(state.scene.camera().area(), zorlduh::Area::Meadow);
+    EXPECT_FALSE(config.player.collision.hits(state.scene.camera().solids(config.world), zorlduh::kPlayerStart));
 }
 
 TEST(Player, CollidesWithTheBottomHalfOfItsFrame) {
@@ -151,38 +166,42 @@ TEST(Player, TheTickWalksItUntilItsCollisionBoxMeetsTheWall) {
         zorlduh::tick(state, zorlduh::Input{.move = Hold({.left = true})}, config);
     }
     // The meadow's west wall is column 0, pixels 0–7; the box starts 3 px into the frame.
-    EXPECT_EQ(state.player.position(), (Vec2i{5, 56}));
-    EXPECT_EQ(state.player.facing(), Dir::Left);
+    EXPECT_EQ(heroAt(state), (Vec2i{5, 56}));
+    EXPECT_EQ(state.scene.actors().facing(state.hero), Dir::Left);
     for (int i = 0; i < 100; ++i) {
         zorlduh::tick(state, zorlduh::Input{.move = Hold({.up = true})}, config);
     }
     // Its north wall is row 0; the box starts 8 px down the frame.
-    EXPECT_EQ(state.player.position(), (Vec2i{5, 0}));
+    EXPECT_EQ(heroAt(state), (Vec2i{5, 0}));
     EXPECT_TRUE(state.events.empty());
 }
 
-TEST(Player, KeepsWalkingAndAnimatingThroughTicksThatMoveItNowhereElse) {
+// The scene moves the hero where the camera says every tick, a move of zero while it walks inside its
+// area; the walk goes on a pixel a tick. The frame it shows through those ticks is checked on a GPU device
+// below, where the walk animations resolve.
+TEST(Player, KeepsWalkingThroughTicksThatMoveItNowhereElse) {
     const zorlduh::Assets assets = headlessAssets();
     const zorlduh::Config config = headlessConfig(assets);
     zorlduh::GameState state = start(config);
     for (int i = 0; i < 12; ++i) {
         zorlduh::tick(state, zorlduh::Input{.move = Hold({.down = true})}, config);
     }
-    // The stride is not reset by the camera's empty move: twelve ticks in, the second walk frame shows.
-    EXPECT_TRUE(state.player.moving());
-    EXPECT_EQ(state.player.position(), (Vec2i{72, 68}));
+    EXPECT_EQ(heroAt(state), (Vec2i{72, 68}));
 }
 
 // ── Its depth among the world's layers ──────────────────────────────────────────────────────
 
 // The depth table is the one the world is built at: the actors between what lies underfoot and what
-// hangs overhead in every area, and the effects and the HUD over the world's top.
+// hangs overhead in every area, the underfoot actor slot between the underfoot layers and the actors, and
+// the effects and the HUD over the world's top.
 TEST(Player, IsDrawnAtTheActorsDepthInEveryAreaBetweenUnderfootAndOverhead) {
     EXPECT_LT(zorlduh::kGroundZ, zorlduh::kUnderfootZ);
-    EXPECT_LT(zorlduh::kUnderfootZ, zorlduh::kActorsZ);
+    EXPECT_LT(zorlduh::kUnderfootZ, zorlduh::kUnderfootSlotZ);
+    EXPECT_LT(zorlduh::kUnderfootSlotZ, zorlduh::kActorsZ);
     EXPECT_LT(zorlduh::kActorsZ, zorlduh::kOverheadZ);
     EXPECT_EQ(zorlduh::kAreaDepths.ground, zorlduh::kGroundZ);
     EXPECT_EQ(zorlduh::kAreaDepths.underfoot, zorlduh::kUnderfootZ);
+    EXPECT_EQ(zorlduh::kAreaDepths.underfootSlot, zorlduh::kUnderfootSlotZ);
     EXPECT_EQ(zorlduh::kAreaDepths.actors, zorlduh::kActorsZ);
     EXPECT_EQ(zorlduh::kAreaDepths.overhead, zorlduh::kOverheadZ);
 
@@ -314,25 +333,60 @@ TEST_F(PlayerOnDevice, EachFacingWalksThroughItsOwnRowForEightTicksAFrame) {
     expectRow(assets.playerWalk.right, zorlduh::PlayerWalk::Right);
 }
 
-TEST_F(PlayerOnDevice, ThePlayerComponentIsOneSpriteKeyedPlayer) {
+// The hero's sprite in the scene's layer of the actor slot: its sprites drawn among the actors of every
+// area on screen.
+const retropp::Sprite* heroSprite(const zorlduh::GameState& state, const LayerKit::Layers& layers) {
+    const std::string key = state.scene.actors().key(state.hero);
+    for (const retropp::DrawLayer& layer : layers) {
+        if (std::string_view(layer.key) != WorldKit::SceneLayerKey(zorlduh::kActorSlot)) {
+            continue;
+        }
+        for (const retropp::Sprite& sprite : std::get<retropp::SpriteContent>(layer.content).sprites) {
+            if (std::string_view(sprite.key) == key) {
+                return &sprite;
+            }
+        }
+    }
+    return nullptr;
+}
+
+TEST_F(PlayerOnDevice, TheHeroIsOneSpriteOfTheScenesActorsLayer) {
     retropp::Renderer renderer{device_, nullptr};
     const zorlduh::Assets assets = zorlduh::loadAssets(renderer);
-    TopDownMovement::WalkerConfig player = zorlduh::PlayerConfig(assets);
-    player.timing = kHz60;
-    const zorlduh::GameState state{.player = {zorlduh::kPlayerStart}};
+    const zorlduh::Config config = gameConfigOver(assets);
+    zorlduh::GameState state = zorlduh::newGame(config);
 
-    const LayerKit::Sprites sprites = zorlduh::Player(state, player);
-    ASSERT_EQ(sprites.size(), 1u);
-    const retropp::Sprite& sprite = sprites[0];
-    EXPECT_EQ(sprite.key.value, "player");
-    EXPECT_EQ(sprite.x, 72);
-    EXPECT_EQ(sprite.y, 56);
-    EXPECT_EQ(sprite.z, 56 + 16);  // the bottom of its collision box: its feet
-    EXPECT_EQ(sprite.atlas, assets.player.atlasId);
+    const LayerKit::Layers layers = state.scene.layers(state);
+    std::size_t actorsLayers = 0;
+    for (const retropp::DrawLayer& layer : layers) {
+        if (std::string_view(layer.key) == WorldKit::SceneLayerKey(zorlduh::kActorSlot)) {
+            ++actorsLayers;
+            // The hero alone: the meadow's sign shows on the map, and its actor is unseen.
+            EXPECT_EQ(std::get<retropp::SpriteContent>(layer.content).sprites.size(), 1u);
+        }
+    }
+    EXPECT_EQ(actorsLayers, 1u);
+    const retropp::Sprite* sprite = heroSprite(state, layers);
+    ASSERT_NE(sprite, nullptr);
+    EXPECT_EQ(sprite->x, 72);
+    EXPECT_EQ(sprite->y, 56);
+    EXPECT_EQ(sprite->z, 56 + 16);  // the bottom of its collision box: its feet
+    EXPECT_EQ(sprite->atlas, assets.player.atlasId);
     const std::size_t standingDown = static_cast<std::size_t>(zorlduh::PlayerWalk::Down) * 2;
-    EXPECT_EQ(sprite.tile, assets.player[standingDown].tile);
-    EXPECT_EQ(sprite.size, (retropp::AssetDimensions{.width = 16, .height = 16}));
-    EXPECT_EQ(sprite.palette, assets.palettes.player);
+    EXPECT_EQ(sprite->tile, assets.player[standingDown].tile);
+    EXPECT_EQ(sprite->size, (retropp::AssetDimensions{.width = 16, .height = 16}));
+    EXPECT_EQ(sprite->palette, assets.palettes.player);
+
+    // Twelve ticks walking down, the scene moving it by zero each tick: the stride carries on, and the
+    // second walk frame shows.
+    for (int i = 0; i < 12; ++i) {
+        zorlduh::tick(state, zorlduh::Input{.move = Hold({.down = true})}, config);
+    }
+    const LayerKit::Layers walking = state.scene.layers(state);
+    const retropp::Sprite* stepping = heroSprite(state, walking);
+    ASSERT_NE(stepping, nullptr);
+    EXPECT_EQ(stepping->y, 68);
+    EXPECT_EQ(stepping->tile, assets.player[standingDown + 1].tile);
 }
 
 }  // namespace

@@ -86,13 +86,31 @@ enum class OverlayTile : std::size_t {
     Roof = 3,
 };
 
-// The animations of the player sheet: one row of two walk frames per facing. A standing player
-// shows frame 0 of its facing.
+// The animations of the player sheet and the guard sheet: one row of two walk frames per facing. A
+// standing character shows frame 0 of its facing.
 enum class PlayerWalk : std::size_t {
     Down = 0,
     Up = 1,
     Left = 2,
     Right = 3,
+};
+
+// The slots of the chest sheet: one 16×16 slot each.
+enum class ChestLook : std::size_t {
+    Shut = 0,
+    Open = 1,
+};
+
+// The slots of the pressure plate's sheet: one 16×16 slot each.
+enum class PlateLook : std::size_t {
+    Up = 0,
+    Pressed = 1,
+};
+
+// The slots of the gate's sheet: one 32×8 slot each, four cells across one.
+enum class GateLook : std::size_t {
+    Shut = 0,  // bars between the posts: the gate is solid
+    Open = 1,  // the posts alone
 };
 
 // The slots of the hearts sheet.
@@ -120,6 +138,10 @@ struct Palettes {
     retropp::PaletteId player{};
     retropp::PaletteId enemy{};
     retropp::PaletteId sword{};
+    retropp::PaletteId guard{};
+    retropp::PaletteId chest{};
+    retropp::PaletteId plate{};
+    retropp::PaletteId gate{};
     retropp::PaletteId hearts{};
     retropp::PaletteId text{};    // the glyphs: white; entry 0 is never drawn
     retropp::PaletteId shadow{};  // the glyphs' shadow: black; entry 0 is never drawn
@@ -192,6 +214,12 @@ struct Assets {
                                                         // frames of 8 ticks each, through the player palette
     retropp::AtlasManifest enemy;    // SingleAnimation: two 16×16 frames
     retropp::AtlasManifest sword;    // Single: one 8×16 frame pointing up
+    retropp::AtlasManifest guard;    // AnimationSeries of 16×16 frames, animations in PlayerWalk order
+    TopDownMovement::DirectionalAnimations guardWalk;  // each facing's row of the guard sheet, two
+                                                       // frames of 8 ticks each, through the guard palette
+    retropp::AtlasManifest chest;    // Tileset of 16×16 slots in ChestLook order
+    retropp::AtlasManifest plate;    // Tileset of 16×16 slots in PlateLook order
+    retropp::AtlasManifest gate;     // Tileset of 32×8 slots in GateLook order
     retropp::AtlasManifest hearts;   // SpriteSeries of 8×8 cells, slots in Heart order
     retropp::AtlasManifest glyphs;   // Tileset of 8×8 cells, one slot per character of kGlyphOrder
     retropp::AtlasManifest woodBorder;   // Tileset of 8×8 cells: the nine pieces in WindowKit::Piece
@@ -208,8 +236,8 @@ struct Assets {
 };
 
 // Uploads every sheet and palette to `renderer` and decodes every area's maps. Index 0 is transparent
-// on the overlay, player, enemy, sword, hearts, glyph and border sheets; the terrain and forest sheets
-// have no transparent index. Throws std::runtime_error when a file cannot be decoded or uploaded.
+// on the overlay, player, enemy, sword, guard, chest, plate, gate, hearts, glyph, and border sheets; the
+// terrain and forest sheets have no transparent index. Throws std::runtime_error when a file cannot be decoded or uploaded.
 [[nodiscard]] Assets loadAssets(retropp::Renderer& renderer);
 
 }  // namespace zorlduh

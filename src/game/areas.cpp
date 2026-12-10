@@ -8,6 +8,12 @@
 #include <utility>
 #include <vector>
 
+#include "game/actors.h"
+#include "game/gate.h"
+#include "game/player.h"
+#include "game/scripting.h"
+#include "game/signs.h"
+
 namespace zorlduh {
 
 namespace {
@@ -58,9 +64,10 @@ WorldKit::MapLayer overlayLayer(std::string name, const retropp::IndexGrid& tile
     return WorldKit::MapLayer{.name = std::move(name), .tiles = &tiles, .art = OverlayArt(assets), .z = z};
 }
 
-// The actor slot every area has.
+// The two actor slots every area has: underfoot, then the actors.
 std::vector<WorldKit::ActorSlot> actorSlotsAt(const AreaDepths& depths) {
-    return {WorldKit::ActorSlot{.name = std::string{kActorSlot}, .z = depths.actors}};
+    return {WorldKit::ActorSlot{.name = std::string{kUnderfootSlot}, .z = depths.underfootSlot},
+            WorldKit::ActorSlot{.name = std::string{kActorSlot}, .z = depths.actors}};
 }
 
 WorldKit::Layout overworld(const Assets& assets, CameraKit::View view, const AreaDepths& depths) {
@@ -360,9 +367,32 @@ retropp::TileCatalog ForestArt(const Assets& assets) {
     }};
 }
 
-WorldKit::World gameWorld(const Assets& assets, CameraKit::View view, const AreaDepths& depths) {
+WorldKit::World gameWorld(const Assets& assets, CameraKit::View view, const AreaDepths& depths,
+                          const TopDownMovement::WalkerConfig& player) {
     WorldKit::World world{.layouts = {overworld(assets, view, depths), dungeonOne(assets, view, depths),
-                                      seamlessForest(assets, view, depths)}};
+                                      seamlessForest(assets, view, depths)},
+                          .actors = {WorldKit::WorldActor{.name = std::string{kHeroName},
+                                                          .actor = Hero(player),
+                                                          .in = {.layout = kStartLayout, .area = kStartArea},
+                                                          .at = kPlayerStart}}};
+    for (const Sign& sign : signs()) {
+        world.layouts[static_cast<std::size_t>(sign.layout)].areas[static_cast<std::size_t>(sign.area)].actors.push_back(
+            WorldKit::AreaActor{.actor = Readable(sign),
+                                .at = {.x = sign.cell.x * kCellSize, .y = sign.cell.y * kCellSize}});
+    }
+    std::vector<WorldKit::AreaActor>& field = world.layouts[Layout::Overworld].areas[Area::Field].actors;
+    field.push_back(WorldKit::AreaActor{.name = std::string{kGuardName}, .actor = Guard(assets), .at = kGuardStart});
+    field.push_back(WorldKit::AreaActor{.name = std::string{kPassChestName},
+                                        .actor = Chest(assets, PassChestOpen, kPassChestText, set(HasPass, true)),
+                                        .at = kPassChestAt});
+    field.push_back(WorldKit::AreaActor{
+        .name = std::string{kCoinChestName},
+        .actor = Chest(assets, CoinChestOpen, kCoinChestText, set(Coins, Coins + kCoinsInTheChest)),
+        .at = kCoinChestAt});
+    field.push_back(WorldKit::AreaActor{.name = std::string{kPlateName}, .actor = Plate(assets), .at = kPlateAt});
+    field.push_back(WorldKit::AreaActor{.name = std::string{kGateName},
+                                        .actor = Gate(assets),
+                                        .at = {.x = kGateLeft, .y = kGateY}});
     WorldKit::validate(world);
     return world;
 }

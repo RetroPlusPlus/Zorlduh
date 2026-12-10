@@ -27,6 +27,9 @@ shrine, six signs each open their message box in a different way: growing, clipp
 slid up from below, or standing still. The game opens on a title screen with a menu, and Start pauses
 the world under another: options for how fast messages type and how the menus' windows open, nested a
 menu over a menu, and a list of every area, a page at a time, that puts the player in the one chosen.
+In the field a guard paces before a gate across the way down into the forest and blocks the player's
+way; a pressure plate raises an alarm, and two chests hold a pass and twenty coins, counted in the HUD
+strip. Shown the pass, the guard steps aside and the gate opens.
 
 ## Progress
 
@@ -66,7 +69,8 @@ menu over a menu, and a list of every area, a page at a time, that puts the play
   rock of a cave mouth
 - [x] **Signs** — a sign and a rock read with Interact, each in a border of its own
 - [x] **Title screen and pause menu** — START, CONTINUE and OPTIONS; RESUME, OPTIONS, WARP and TITLE
-- [ ] **Actors** — the player as an actor, a wandering enemy
+- [x] **Actors** — the player, the signs, and a guarded gate's cast as actors run by scripts: a guard,
+  two chests, a pressure plate, and the gate
 - [ ] **Combat** — the sword, damage, invulnerability, death and restart
 - [ ] **HUD and pickups** — hearts and the heart pickup
 - [ ] **Sound** — a cue for every game event

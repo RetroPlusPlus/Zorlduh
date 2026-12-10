@@ -4,13 +4,14 @@
 #include <cstddef>
 #include <cstdlib>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "retropp/geometry.h"
 
 #include "WorldKit/solids.h"
 
-#include "game/player.h"
+#include "game/actors.h"
 
 namespace zorlduh {
 
@@ -51,12 +52,19 @@ bool applyOption(GameState& state, MenuKit::Value value) {
     }
 }
 
-// Puts the player in `warp`'s area at the open place nearest its middle: over the area's cells in order
+// The hero's collision box with its top-left at `at`.
+retropp::IntRect heroBoxAt(const Config& config, retropp::Vec2i at) noexcept {
+    const retropp::IntRect feet = config.player.collision.bounds();
+    return {.x = at.x + feet.x, .y = at.y + feet.y, .width = feet.width, .height = feet.height};
+}
+
+// Puts the hero in `warp`'s area at the open place nearest its middle: over the area's cells in order
 // of distance from the middle cell (the sum of the two distances, ties by row then column), the first
-// whose pixel position leaves the player's collision box clear of the area's solids. The camera is
-// placed on it, the area's name types from its start, and the entry is an AreaChanged event.
+// whose pixel position leaves the hero's collision box clear of the area's solids. The camera is placed
+// on it, the hero appears there in the next frame, the area's name types from its start, and the entry
+// is an AreaChanged event.
 void warpTo(GameState& state, const Config& config, const Warp& warp) {
-    state.camera = WorldKit::Camera{warp.layout, warp.area};
+    WorldKit::Camera camera{warp.layout, warp.area};
     const WorldKit::Layout& layout = config.world.layouts[static_cast<std::size_t>(warp.layout)];
     const retropp::IndexGrid& map = *layout.areas[static_cast<std::size_t>(warp.area)].collision;
     const retropp::Vec2i middle{.x = map.width / 2, .y = map.height / 2};
@@ -72,14 +80,19 @@ void warpTo(GameState& state, const Config& config, const Warp& warp) {
     std::stable_sort(cells.begin(), cells.end(),
                      [&](retropp::Vec2i a, retropp::Vec2i b) { return distance(a) < distance(b); });
 
-    const WorldKit::AreaSolids solids = state.camera.solids(config.world);
+    const WorldKit::AreaSolids solids = camera.solids(config.world);
+    retropp::Vec2i at{};
     for (const retropp::Vec2i cell : cells) {
-        state.player.place({.x = cell.x * layout.cellSize, .y = cell.y * layout.cellSize});
-        if (!solids.solidBox(state.player.collision(config.player).bounds())) {
+        at = {.x = cell.x * layout.cellSize, .y = cell.y * layout.cellSize};
+        if (!solids.solidBox(heroBoxAt(config, at))) {
             break;
         }
     }
-    state.camera.place(config.world, state.player.collision(config.player).bounds());
+    ActorKit::Actors& actors = state.scene.actors();
+    actors.moveTo(state.hero, {.layout = warp.layout, .area = warp.area}, at);
+    camera.place(config.world, actors.box(state.hero));
+    state.scene.camera() = camera;
+    actors.fresh(state.hero);
     state.events.push_back(AreaChanged{.layout = warp.layout, .area = warp.area});
     state.nameReveal = TextKit::Reveal{};
 }
@@ -133,9 +146,12 @@ Config gameConfig(const Assets& assets, CameraKit::View view, const AreaDepths& 
     messageAnimation.duration = kMessageAnimationTime;
     WindowKit::Animation menuAnimation;
     menuAnimation.duration = kMenuAnimationTime;
+    TopDownMovement::WalkerConfig player = PlayerConfig(assets);
+    WorldKit::World world = gameWorld(assets, view, depths, player);
     return Config{
-        .player = PlayerConfig(assets),
-        .world = gameWorld(assets, view, depths),
+        .player = std::move(player),
+        .world = std::move(world),
+        .actors = {.interactAction = Action::Interact, .bindings = &gameBindings(), .handlers = &gameHandlers()},
         .font = assets.font,
         .borders = assets.borders,
         .messageBox = messageBox,
@@ -149,15 +165,21 @@ const WindowKit::Border& borderOf(const Borders& borders, Material material) noe
     return material == Material::Stone ? borders.stone : borders.wood;
 }
 
+GameState newGame(const Config& config) {
+    WorldKit::Camera camera{kStartLayout, kStartArea};
+    camera.place(config.world, heroBoxAt(config, kPlayerStart));
+    GameState state{.scene = WorldKit::Scene{config.world, std::move(camera), config.actors}};
+    state.hero = state.scene.actor(kHeroName).id();
+    state.scene.follow(state.hero);
+    return state;
+}
+
 void returnToTitle(GameState& state, const Config& config) {
-    state.player = Player{kPlayerStart};
-    state.camera = WorldKit::Camera{kStartLayout, kStartArea};
-    state.camera.place(config.world, state.player.collision(config.player).bounds());
-    state.nameReveal = TextKit::Reveal{};
-    state.dialog = WindowKit::Dialog{};
-    state.title = MenuKit::Menu{};
-    state.pause = MenuKit::Menu{};
-    state.screen = Screen::Title;
+    GameState next = newGame(config);
+    next.messageTicksPerGlyph = state.messageTicksPerGlyph;
+    next.menuStyle = state.menuStyle;
+    next.screen = Screen::Title;
+    state = std::move(next);
 }
 
 void tick(GameState& state, const Input& input, const Config& config) {
@@ -175,44 +197,35 @@ void tick(GameState& state, const Input& input, const Config& config) {
         return;
     }
 
-    // A message holds the world still. The press that opens one is never also its first confirm: the
-    // tick that opens it does not advance it.
+    // A message holds the whole world still: the scene skips its tick.
     if (state.dialog.showing()) {
         state.dialog.advance(input.interact);
         state.nameReveal.advance();
         return;
     }
 
-    if (!state.camera.transitioning()) {
-        state.player.walk(config.player, input.move, state.camera.solids(config.world));
-    }
-
-    const WorldKit::Step step = state.camera.follow(config.world, state.player.collision(config.player).bounds());
-    if (step.move != retropp::Vec2i{}) {
-        const retropp::Vec2i at = state.player.position();
-        state.player.place({.x = at.x + step.move.x, .y = at.y + step.move.y});
-    }
+    const WorldKit::Step step = state.scene.tick(input, state);
     if (step.entered) {
         state.events.push_back(AreaChanged{.layout = static_cast<Layout>(step.entered->layout), .area = step.entered->area});
         state.nameReveal = TextKit::Reveal{};
     }
 
-    if (input.interact && !state.camera.transitioning()) {
-        const Sign* sign = signFaced(static_cast<Layout>(state.camera.layout()), state.camera.area(),
-                                     state.player.collision(config.player).bounds(), state.player.facing());
-        if (sign != nullptr) {
-            const retropp::IntRect room = WindowKit::inside(config.messageBox, borderOf(config.borders, sign->material));
-            state.reading = sign->material;
-            state.readingStyle = sign->style;
-            state.dialog.animation = config.messageAnimation;
-            state.dialog.ticksPerGlyph = state.messageTicksPerGlyph;
-            state.dialog.open(sign->text, {.width = room.width, .height = room.height}, config.font);
-        }
+    // The first message waiting opens. The tick that opens it leaves it as it opened, so the first press
+    // it reads comes after it opens.
+    if (!state.dialog.showing() && !state.messages.empty()) {
+        const Message message = state.messages.front();
+        state.messages.erase(state.messages.begin());
+        const retropp::IntRect room = WindowKit::inside(config.messageBox, borderOf(config.borders, message.material));
+        state.reading = message.material;
+        state.readingStyle = message.style;
+        state.dialog.animation = config.messageAnimation;
+        state.dialog.ticksPerGlyph = state.messageTicksPerGlyph;
+        state.dialog.open(message.text, {.width = room.width, .height = room.height}, config.font);
     }
 
-    // The press that opens the pause menu is never also read by it: the tick that opens it does not
-    // advance it.
-    if (input.start && !state.camera.transitioning() && !state.dialog.showing()) {
+    // The tick that opens the pause menu leaves it as it opened, so the first press it reads comes after
+    // the one that opened it.
+    if (input.start && !state.scene.camera().transitioning() && !state.dialog.showing()) {
         state.pause.open(config.pause);
     }
 

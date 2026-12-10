@@ -85,4 +85,3 @@ from the next.
 
 - **A switchboard,** a system in the game's state through which one actor's script affects others by
   values alone, streamlining what the game's bound values do today.
-- **The game's own actors** — the player among them, and a wandering enemy — built on the scene.

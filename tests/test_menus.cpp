@@ -17,10 +17,10 @@
 
 #include "retropp/atlas_manifest.h"
 #include "retropp/draw_state.h"
+#include "retropp/engine_config.h"
 #include "retropp/geometry.h"
 #include "retropp/image.h"
 #include "retropp/palette.h"
-#include "retropp/timing.h"
 
 #include "MenuKit/input.h"
 #include "MenuKit/menu.h"
@@ -33,6 +33,7 @@
 #include "WorldKit/solids.h"
 
 #include "assets/assets.h"
+#include "config/config.h"
 #include "game/areas.h"
 #include "game/menus.h"
 #include "game/player.h"
@@ -42,6 +43,8 @@
 #include "render/layout.h"
 #include "render/menus.h"
 
+#include "gate_sheets.h"
+
 namespace {
 
 using MenuKit::MenuInput;
@@ -50,7 +53,6 @@ using retropp::Vec2i;
 using zorlduh::Layout;
 using zorlduh::MenuItem;
 
-constexpr retropp::TimingProfile kHz60{.tickPeriodNs = retropp::TickPeriodNs::Hz60};
 constexpr retropp::AtlasId kPlainSheet{19};
 constexpr retropp::PaletteId kText{2};
 constexpr retropp::PaletteId kPlain{21};
@@ -125,21 +127,49 @@ zorlduh::Assets headlessAssets() {
     forest.brook.collision = retropp::loadMapPng("assets/maps/seamless-forest/brook/collision.png");
     forest.clearing.tiles = retropp::loadMapPng("assets/maps/seamless-forest/clearing/tiles.png");
     forest.clearing.collision = retropp::loadMapPng("assets/maps/seamless-forest/clearing/collision.png");
+    addGateSheets(assets);
     return assets;
 }
 
+// The game's config, with the game's engine config active: the scene times its scripts' waits, and the
+// hero's walk animations are timed, by the active config.
 zorlduh::Config headlessConfig(const zorlduh::Assets& assets) {
-    zorlduh::Config config =
-        zorlduh::gameConfig(assets, zorlduh::kView, zorlduh::kAreaDepths, zorlduh::kDialogBox, zorlduh::kMenuBoxes);
-    config.player.timing = kHz60;
-    return config;
+    retropp::EngineConfig::setActive(zorlduh::engineConfig());
+    return zorlduh::gameConfig(assets, zorlduh::kView, zorlduh::kAreaDepths, zorlduh::kDialogBox, zorlduh::kMenuBoxes);
 }
 
-// The player at `at` facing `facing`, in the meadow, in play.
+// A new game with the hero at `at` facing `facing`, in the meadow, in play, the camera placed on it. The
+// hero starts facing down; for another facing it stands one pixel short of `at` and walks the last pixel
+// toward it in one tick, turning as it pushes.
 zorlduh::GameState standing(const zorlduh::Config& config, Vec2i at = zorlduh::kPlayerStart, Dir facing = Dir::Down) {
-    zorlduh::GameState state{.player = zorlduh::Player{at, facing}};
-    state.camera.place(config.world, state.player.collision(config.player).bounds());
+    zorlduh::GameState state = zorlduh::newGame(config);
+    Vec2i from = at;
+    TopDownMovement::Directions held{};
+    if (facing == Dir::Up) {
+        from.y += 1;
+        held.up = true;
+    } else if (facing == Dir::Left) {
+        from.x += 1;
+        held.left = true;
+    } else if (facing == Dir::Right) {
+        from.x -= 1;
+        held.right = true;
+    }
+    state.scene.actors().moveTo(state.hero, {.layout = Layout::Overworld, .area = zorlduh::Area::Meadow}, from);
+    state.scene.camera().place(config.world, state.scene.actors().box(state.hero));
+    if (facing != Dir::Down) {
+        zorlduh::tick(state, {.move = {.held = held, .pressed = held}}, config);
+    }
     return state;
+}
+
+Vec2i heroAt(const zorlduh::GameState& state) {
+    return state.scene.actors().position(state.hero);
+}
+
+// Whether the hero's collision box overlaps a solid of the area the camera is in.
+bool heroInASolid(const zorlduh::GameState& state, const zorlduh::Config& config) {
+    return state.scene.camera().solids(config.world).solidBox(state.scene.actors().box(state.hero));
 }
 
 constexpr MenuInput kConfirm{.confirm = true};
@@ -268,7 +298,7 @@ TEST(Menus, TheTitleScreenMovesNothingAndStartBeginsPlayOnceItsMenuHasClosed) {
     for (int i = 0; i < 30; ++i) {
         zorlduh::tick(state, {.move = {.held = {.right = true}, .pressed = {.right = true}}, .start = true}, config);
     }
-    EXPECT_EQ(state.player.position(), zorlduh::kPlayerStart);
+    EXPECT_EQ(heroAt(state), zorlduh::kPlayerStart);
     EXPECT_EQ(state.nameReveal.shown(), 0u);
     ASSERT_TRUE(state.title.showing());
     EXPECT_FALSE(state.pause.showing());
@@ -280,7 +310,7 @@ TEST(Menus, TheTitleScreenMovesNothingAndStartBeginsPlayOnceItsMenuHasClosed) {
     EXPECT_EQ(state.screen, zorlduh::Screen::Playing);
     EXPECT_FALSE(state.title.showing());
     zorlduh::tick(state, {.move = {.held = {.right = true}, .pressed = {.right = true}}}, config);
-    EXPECT_EQ(state.player.position().x, zorlduh::kPlayerStart.x + 1);
+    EXPECT_EQ(heroAt(state).x, zorlduh::kPlayerStart.x + 1);
 }
 
 // ── The pause menu ───────────────────────────────────────────────────────────────────────────
@@ -293,13 +323,13 @@ TEST(Menus, StartPausesTheWorldAndStartOrResumeClosesTheMenu) {
     for (int i = 0; i < 20; ++i) {
         zorlduh::tick(state, {.move = {.held = {.right = true}, .pressed = {.right = true}}}, config);
     }
-    EXPECT_EQ(state.player.position(), zorlduh::kPlayerStart);
+    EXPECT_EQ(heroAt(state), zorlduh::kPlayerStart);
 
     zorlduh::tick(state, {.start = true}, config);
     until(state, config, [&] { return !state.pause.showing(); });
     EXPECT_FALSE(state.pause.showing());
     zorlduh::tick(state, {.move = {.held = {.right = true}, .pressed = {.right = true}}}, config);
-    EXPECT_EQ(state.player.position().x, zorlduh::kPlayerStart.x + 1);
+    EXPECT_EQ(heroAt(state).x, zorlduh::kPlayerStart.x + 1);
 
     zorlduh::GameState resumed = paused(config);
     choose(resumed, config, kConfirm);  // RESUME
@@ -313,16 +343,17 @@ TEST(Menus, StartDoesNothingDuringAMessageOrAScroll) {
     // Below the meadow's sign, facing it.
     zorlduh::GameState reading = standing(config, {.x = 44, .y = 32}, Dir::Up);
     zorlduh::tick(reading, {.interact = true}, config);
+    zorlduh::tick(reading, {}, config);  // the sign's script asks for its message on the tick after the press
     ASSERT_TRUE(reading.dialog.showing());
     zorlduh::tick(reading, {.start = true}, config);
     EXPECT_FALSE(reading.pause.showing());
 
     // Walking out of the meadow's east door.
     zorlduh::GameState walking = standing(config, {.x = 140, .y = 56}, Dir::Right);
-    for (int i = 0; i < 40 && !walking.camera.transitioning(); ++i) {
+    for (int i = 0; i < 40 && !walking.scene.camera().transitioning(); ++i) {
         zorlduh::tick(walking, {.move = {.held = {.right = true}}}, config);
     }
-    ASSERT_TRUE(walking.camera.transitioning());
+    ASSERT_TRUE(walking.scene.camera().transitioning());
     zorlduh::tick(walking, {.start = true}, config);
     EXPECT_FALSE(walking.pause.showing());
 }
@@ -342,6 +373,7 @@ TEST(Menus, TextSetsHowFastTheNextMessageTypesAndStepsBack) {
     zorlduh::tick(state, {.start = true}, config);
     until(state, config, [&] { return !state.pause.showing(); });
     zorlduh::tick(state, {.interact = true}, config);
+    zorlduh::tick(state, {}, config);  // the sign's script asks for its message on the tick after the press
     ASSERT_TRUE(state.dialog.showing());
     until(state, config, [&] { return state.dialog.animation.phase() == WindowKit::Phase::Open; });
     const std::size_t typed = state.dialog.shown();
@@ -377,9 +409,11 @@ TEST(Menus, WarpPutsThePlayerInTheAreaChosen) {
     zorlduh::GameState state = paused(config);
     pick(state, config, 2);  // WARP
     pick(state, config, 9);  // Treasury
-    EXPECT_EQ(state.camera.layout(), Layout::DungeonOne);
-    EXPECT_EQ(state.camera.area(), zorlduh::Room::Treasury);
-    EXPECT_FALSE(state.camera.solids(config.world).solidBox(state.player.collision(config.player).bounds()));
+    EXPECT_EQ(state.scene.camera().layout(), Layout::DungeonOne);
+    EXPECT_EQ(state.scene.camera().area(), zorlduh::Room::Treasury);
+    EXPECT_EQ(state.scene.actors().place(state.hero),
+              (WorldKit::Place{.layout = Layout::DungeonOne, .area = zorlduh::Room::Treasury}));
+    EXPECT_FALSE(heroInASolid(state, config));
     ASSERT_EQ(state.events.size(), 1u);
     const auto* changed = std::get_if<zorlduh::AreaChanged>(&state.events[0]);
     ASSERT_NE(changed, nullptr);
@@ -400,9 +434,9 @@ TEST(Menus, EveryWarpLandsClearOfItsAreasSolids) {
         zorlduh::GameState state = paused(config);
         pick(state, config, 2);
         pick(state, config, static_cast<int>(n));
-        EXPECT_EQ(state.camera.layout(), all[n].layout) << n;
-        EXPECT_EQ(state.camera.area(), all[n].area) << n;
-        EXPECT_FALSE(state.camera.solids(config.world).solidBox(state.player.collision(config.player).bounds())) << n;
+        EXPECT_EQ(state.scene.camera().layout(), all[n].layout) << n;
+        EXPECT_EQ(state.scene.camera().area(), all[n].area) << n;
+        EXPECT_FALSE(heroInASolid(state, config)) << n;
     }
 }
 
@@ -415,9 +449,9 @@ TEST(Menus, TitleReturnsToTheTitleScreenKeepingTheSettings) {
     zorlduh::tick(state, {.start = true}, config);
     pick(state, config, 3);  // TITLE
     EXPECT_EQ(state.screen, zorlduh::Screen::Title);
-    EXPECT_EQ(state.player.position(), zorlduh::kPlayerStart);
-    EXPECT_EQ(state.camera.layout(), zorlduh::kStartLayout);
-    EXPECT_EQ(state.camera.area(), zorlduh::kStartArea);
+    EXPECT_EQ(heroAt(state), zorlduh::kPlayerStart);
+    EXPECT_EQ(state.scene.camera().layout(), zorlduh::kStartLayout);
+    EXPECT_EQ(state.scene.camera().area(), zorlduh::kStartArea);
     EXPECT_FALSE(state.pause.showing());
     EXPECT_FALSE(state.dialog.showing());
     EXPECT_EQ(state.messageTicksPerGlyph, 4u);

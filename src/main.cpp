@@ -1,10 +1,10 @@
 // Zorlduh's entry point. It activates the game's engine configuration, creates the four engine
 // objects, loads the game's art and maps, and runs the loop until the window is closed. The game opens
-// on the title screen: the game's name and the title menu. In play, each tick the player walks the
-// world; each displayed frame is the layers of the areas on screen with the actors among them at the
-// current area's actor slot, and the fade over everything, placed under the HUD strip, in the strip the
-// current area's name, over it the message box while a sign or a rock is read, and over it all the
-// pause menu while Start holds the world still.
+// on the title screen: the game's name and the title menu. In play, each tick runs the game's scene: the
+// hero walks the world and the readable things answer Interact. Each displayed frame is the scene's
+// layers — the areas on screen with their actors among them — and its fade, placed under the HUD strip;
+// in the strip the coins the hero carries and the current area's name, over it the message box while a
+// script shows a message, and over it all the pause menu while Start holds the world still.
 
 #include <utility>
 
@@ -19,18 +19,15 @@
 
 #include "assets/assets.h"
 #include "config/config.h"
-#include "game/player.h"
 #include "game/sim.h"
 #include "input/input.h"
 #include "LayerKit/sprite_layer.h"
-#include "TopDownMovement/walker.h"
-#include "WorldKit/world_layers.h"
 #include "render/area_name.h"
+#include "render/coin_count.h"
 #include "render/dialog.h"
 #include "render/layers.h"
 #include "render/layout.h"
 #include "render/menus.h"
-#include "render/player.h"
 
 int main() {
     retropp::EngineConfig::setActive(zorlduh::engineConfig());
@@ -44,9 +41,8 @@ int main() {
     const zorlduh::Assets assets = zorlduh::loadAssets(renderer);
     const zorlduh::Config config =
         zorlduh::gameConfig(assets, zorlduh::kView, zorlduh::kAreaDepths, zorlduh::kDialogBox, zorlduh::kMenuBoxes);
-    zorlduh::GameState state{.player = {zorlduh::kPlayerStart},
-                             .screen = zorlduh::Screen::Title};
-    state.camera.place(config.world, state.player.collision(config.player).bounds());
+    zorlduh::GameState state = zorlduh::newGame(config);
+    state.screen = zorlduh::Screen::Title;
 
     loop.simTick([&](const retropp::InputState& in) {
         zorlduh::tick(state, zorlduh::readInput(in), config);
@@ -61,16 +57,15 @@ int main() {
             renderer.renderFrame(frame);
             return;
         }
-        frame.layers = WorldKit::WorldLayers(state.camera, config.world);
-        frame.layers.push_back(WorldKit::Actors(state.camera, config.world, zorlduh::kActorSlot,
-                                                {zorlduh::Player(state, config.player)}));
-        frame.layers.push_back(LayerKit::SpriteLayer("hud:area-name", zorlduh::HudZ(config.world),
-                                                     {zorlduh::AreaName(state, assets)}));
+        frame.layers = state.scene.layers(state);
+        frame.layers.push_back(LayerKit::SpriteLayer("hud", zorlduh::HudZ(config.world),
+                                                     {zorlduh::AreaName(state, assets),
+                                                      zorlduh::CoinCount(state, assets)}));
         frame.layers.push_back(zorlduh::Dialog(state, assets, zorlduh::DialogZ(config.world)));
         for (retropp::DrawLayer& layer : zorlduh::PauseMenu(state, config, assets, zorlduh::MenuZ(config.world))) {
             frame.layers.push_back(std::move(layer));
         }
-        frame.regions = WorldKit::Fade(state.camera, config.world);
+        frame.regions = state.scene.fade();
         renderer.renderFrame(frame);
     });
 

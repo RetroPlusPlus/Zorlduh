@@ -79,16 +79,18 @@ endif()
 add_library(zorlduh-lib STATIC
     src/assets/assets.cpp
     src/config/config.cpp
+    src/game/actors.cpp
     src/game/areas.cpp
     src/game/menus.cpp
     src/game/player.cpp
+    src/game/scripting.cpp
     src/game/signs.cpp
     src/game/sim.cpp
     src/input/input.cpp
     src/render/area_name.cpp
+    src/render/coin_count.cpp
     src/render/dialog.cpp
-    src/render/menus.cpp
-    src/render/player.cpp)
+    src/render/menus.cpp)
 target_include_directories(zorlduh-lib PUBLIC src)
 target_compile_features(zorlduh-lib PUBLIC cxx_std_20)
 target_compile_options(zorlduh-lib PRIVATE ${_zorlduh_warn})
@@ -168,6 +170,7 @@ zorlduh_add_test(WindowKit_animation)
 zorlduh_add_test(MenuKit)
 zorlduh_add_test(signs)
 zorlduh_add_test(signs_animation)
+zorlduh_add_test(gate)
 zorlduh_add_test(menus)
 zorlduh_add_test(ScriptKit)
 zorlduh_add_test(ActorKit)

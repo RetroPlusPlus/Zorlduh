@@ -13,23 +13,31 @@
 #include <cstdint>
 #include <set>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
 #include "retropp/atlas_manifest.h"
+#include "retropp/engine_config.h"
 #include "retropp/geometry.h"
 #include "retropp/image.h"
 #include "retropp/palette.h"
-#include "retropp/timing.h"
 
+#include "ActorKit/actor.h"
 #include "TopDownMovement/walker.h"
 #include "WorldKit/area.h"
 
 #include "assets/assets.h"
+#include "config/config.h"
+#include "game/actors.h"
 #include "game/areas.h"
+#include "game/gate.h"
 #include "game/player.h"
+#include "game/signs.h"
 #include "game/sim.h"
 #include "render/layout.h"
+
+#include "gate_sheets.h"
 
 namespace {
 
@@ -42,10 +50,9 @@ using zorlduh::Room;
 using zorlduh::WorldCell;
 using zorlduh::Woods;
 
-constexpr retropp::TimingProfile kHz60{.tickPeriodNs = retropp::TickPeriodNs::Hz60};
 
 // The depths the world is built at, written out rather than read from the game's depth table.
-constexpr zorlduh::AreaDepths kDepths{.ground = 0, .underfoot = 5, .actors = 10, .overhead = 15};
+constexpr zorlduh::AreaDepths kDepths{.ground = 0, .underfoot = 5, .underfootSlot = 7, .actors = 10, .overhead = 15};
 
 // The real maps, with the sheets and palettes as handles the test makes up.
 zorlduh::Assets headlessAssets() {
@@ -116,20 +123,33 @@ zorlduh::Assets headlessAssets() {
     forest.brook.collision = retropp::loadMapPng("assets/maps/seamless-forest/brook/collision.png");
     forest.clearing.tiles = retropp::loadMapPng("assets/maps/seamless-forest/clearing/tiles.png");
     forest.clearing.collision = retropp::loadMapPng("assets/maps/seamless-forest/clearing/collision.png");
+    addGateSheets(assets);
     return assets;
 }
 
+// The hero's walker config, with the game's engine config active: the scene times its scripts' waits,
+// and the walk animations are timed, by the active config.
+TopDownMovement::WalkerConfig walk(const zorlduh::Assets& assets) {
+    retropp::EngineConfig::setActive(zorlduh::engineConfig());
+    return zorlduh::PlayerConfig(assets);
+}
+
 zorlduh::Config headlessConfig(const zorlduh::Assets& assets) {
-    zorlduh::Config config = zorlduh::gameConfig(assets, zorlduh::kView, kDepths, zorlduh::kDialogBox,
-                                                 zorlduh::kMenuBoxes);
-    config.player.timing = kHz60;
-    return config;
+    retropp::EngineConfig::setActive(zorlduh::engineConfig());
+    return zorlduh::gameConfig(assets, zorlduh::kView, kDepths, zorlduh::kDialogBox, zorlduh::kMenuBoxes);
 }
 
 zorlduh::GameState start(const zorlduh::Config& config) {
-    zorlduh::GameState state{.player = zorlduh::Player{zorlduh::kPlayerStart}};
-    state.camera.place(config.world, state.player.collision(config.player).bounds());
-    return state;
+    return zorlduh::newGame(config);
+}
+
+Vec2i heroAt(const zorlduh::GameState& state) {
+    return state.scene.actors().position(state.hero);
+}
+
+// Puts the hero at `at` in the area it is in.
+void placeHero(zorlduh::GameState& state, Vec2i at) {
+    state.scene.actors().moveTo(state.hero, state.scene.actors().place(state.hero), at);
 }
 
 TopDownMovement::DirectionalInput Hold(TopDownMovement::Directions held) {
@@ -168,7 +188,7 @@ std::uint16_t value(CollisionCell cell) {
 
 TEST(Areas, OneLayoutPerNameAndOneAreaPerNameInOrderOverItsOwnMaps) {
     const zorlduh::Assets assets = headlessAssets();
-    const WorldKit::World world = zorlduh::gameWorld(assets, zorlduh::kView, kDepths);
+    const WorldKit::World world = zorlduh::gameWorld(assets, zorlduh::kView, kDepths, walk(assets));
     ASSERT_EQ(world.layouts.size(), 3u);
     const WorldKit::Layout& overworld = world.layouts[Layout::Overworld];
     ASSERT_EQ(overworld.areas.size(), 5u);
@@ -202,13 +222,52 @@ TEST(Areas, OneLayoutPerNameAndOneAreaPerNameInOrderOverItsOwnMaps) {
     }
     EXPECT_EQ(zorlduh::kStartLayout, Layout::Overworld);
     EXPECT_EQ(zorlduh::kStartArea, Area::Meadow);
+
+    // The world lists the hero, on the world, at its start; each readable thing, unnamed, on its cell of its
+    // area; and on the field the gate's cast, each named, at its place.
+    ASSERT_EQ(world.actors.size(), 1u);
+    EXPECT_EQ(world.actors[0].name, zorlduh::kHeroName);
+    EXPECT_EQ(world.actors[0].in, (WorldKit::Place{.layout = Layout::Overworld, .area = Area::Meadow}));
+    EXPECT_EQ(world.actors[0].at, zorlduh::kPlayerStart);
+    std::size_t readable = 0;
+    std::vector<std::pair<std::string, Vec2i>> named;
+    for (std::size_t l = 0; l < world.layouts.size(); ++l) {
+        EXPECT_TRUE(world.layouts[l].actors.empty()) << l;
+        for (std::size_t a = 0; a < world.layouts[l].areas.size(); ++a) {
+            for (const WorldKit::AreaActor& entry : world.layouts[l].areas[a].actors) {
+                if (!entry.name.empty()) {
+                    EXPECT_EQ(l, static_cast<std::size_t>(Layout::Overworld)) << entry.name;
+                    EXPECT_EQ(a, static_cast<std::size_t>(Area::Field)) << entry.name;
+                    named.emplace_back(entry.name, entry.at);
+                    continue;
+                }
+                ++readable;
+                bool onASign = false;
+                for (const zorlduh::Sign& sign : zorlduh::signs()) {
+                    onASign = onASign || (sign.layout == static_cast<int>(l) && sign.area == static_cast<int>(a) &&
+                                          entry.at == Vec2i{sign.cell.x * kCellSize, sign.cell.y * kCellSize});
+                }
+                EXPECT_TRUE(onASign) << l << ":" << a << " (" << entry.at.x << ", " << entry.at.y << ")";
+            }
+        }
+    }
+    EXPECT_EQ(readable, zorlduh::signs().size());
+    const std::vector<std::pair<std::string, Vec2i>> cast{
+        {std::string{zorlduh::kGuardName}, zorlduh::kGuardStart},
+        {std::string{zorlduh::kPassChestName}, zorlduh::kPassChestAt},
+        {std::string{zorlduh::kCoinChestName}, zorlduh::kCoinChestAt},
+        {std::string{zorlduh::kPlateName}, zorlduh::kPlateAt},
+        {std::string{zorlduh::kGateName}, Vec2i{zorlduh::kGateLeft, zorlduh::kGateY}},
+    };
+    EXPECT_EQ(named, cast);
 }
 
-// Every area is its ground at the ground's depth with the actor slot at the actors' depth; the meadow,
-// the edge and the glade each have one more layer, at the depth of what it is.
-TEST(Areas, EveryAreaHasItsGroundAndTheActorSlotAndThreeHaveAnOverlay) {
+// Every area is its ground at the ground's depth with the underfoot actor slot at its depth and the actor
+// slot at the actors' depth; the meadow, the edge, and the glade each have one more layer, at the depth of
+// what it is.
+TEST(Areas, EveryAreaHasItsGroundAndTwoActorSlotsAndThreeHaveAnOverlay) {
     const zorlduh::Assets assets = headlessAssets();
-    const WorldKit::World world = zorlduh::gameWorld(assets, zorlduh::kView, kDepths);
+    const WorldKit::World world = zorlduh::gameWorld(assets, zorlduh::kView, kDepths, walk(assets));
     struct Over {
         Layout layout;
         int area;
@@ -229,9 +288,11 @@ TEST(Areas, EveryAreaHasItsGroundAndTheActorSlotAndThreeHaveAnOverlay) {
             ASSERT_GE(area.layers.size(), 1u) << name;
             EXPECT_EQ(area.layers[0].name, "ground") << name;
             EXPECT_EQ(area.layers[0].z, kDepths.ground) << name;
-            ASSERT_EQ(area.actorSlots.size(), 1u) << name;
-            EXPECT_EQ(area.actorSlots[0].name, zorlduh::kActorSlot) << name;
-            EXPECT_EQ(area.actorSlots[0].z, kDepths.actors) << name;
+            ASSERT_EQ(area.actorSlots.size(), 2u) << name;
+            EXPECT_EQ(area.actorSlots[0].name, zorlduh::kUnderfootSlot) << name;
+            EXPECT_EQ(area.actorSlots[0].z, kDepths.underfootSlot) << name;
+            EXPECT_EQ(area.actorSlots[1].name, zorlduh::kActorSlot) << name;
+            EXPECT_EQ(area.actorSlots[1].z, kDepths.actors) << name;
             std::size_t expected = 1;
             for (const Over& over : overlays) {
                 if (static_cast<std::size_t>(over.layout) == l && static_cast<std::size_t>(over.area) == a) {
@@ -252,7 +313,7 @@ TEST(Areas, EveryAreaHasItsGroundAndTheActorSlotAndThreeHaveAnOverlay) {
 
 TEST(Areas, EveryWayOutHasAWayBack) {
     const zorlduh::Assets assets = headlessAssets();
-    const WorldKit::World world = zorlduh::gameWorld(assets, zorlduh::kView, kDepths);
+    const WorldKit::World world = zorlduh::gameWorld(assets, zorlduh::kView, kDepths, walk(assets));
     int exits = 0;
     for (std::size_t l = 0; l < world.layouts.size(); ++l) {
         const WorldKit::Layout& layout = world.layouts[l];
@@ -281,7 +342,7 @@ TEST(Areas, EveryWayOutHasAWayBack) {
 // The doorway and stairs cells on each map are exactly where its openings say.
 TEST(Areas, EveryOpeningIsOnItsMap) {
     const zorlduh::Assets assets = headlessAssets();
-    const WorldKit::World world = zorlduh::gameWorld(assets, zorlduh::kView, kDepths);
+    const WorldKit::World world = zorlduh::gameWorld(assets, zorlduh::kView, kDepths, walk(assets));
     for (std::size_t l = 0; l < world.layouts.size(); ++l) {
         for (std::size_t a = 0; a < world.layouts[l].areas.size(); ++a) {
             const WorldKit::Area& area = world.layouts[l].areas[a];
@@ -374,7 +435,7 @@ TEST(Areas, TheArtDrawsEveryKindOfCellFromItsTileThroughItsPalette) {
     EXPECT_EQ(entry(forest, WorldCell::Stairs).slot, 4);
     EXPECT_EQ(entry(forest, WorldCell::Stairs).palette, assets.palettes.floor);
     // Every value any map holds has an entry in all four.
-    const WorldKit::World world = zorlduh::gameWorld(assets, zorlduh::kView, kDepths);
+    const WorldKit::World world = zorlduh::gameWorld(assets, zorlduh::kView, kDepths, walk(assets));
     for (const WorldKit::Layout& layout : world.layouts) {
         for (const WorldKit::Area& area : layout.areas) {
             for (const std::uint16_t cell : area.layers[0].tiles->values) {
@@ -427,11 +488,11 @@ TEST(Travel, StartsInTheMeadowWithTheCameraAtItsTopLeft) {
     const zorlduh::Assets assets = headlessAssets();
     const zorlduh::Config config = headlessConfig(assets);
     const zorlduh::GameState state = start(config);
-    EXPECT_EQ(state.camera.layout(), Layout::Overworld);
-    EXPECT_EQ(state.camera.area(), Area::Meadow);
-    EXPECT_EQ(state.camera.position(), (Vec2i{0, 0}));
-    EXPECT_EQ(state.camera.scroll(config.world), (retropp::LayerScroll{.x = 0, .y = -16}));
-    EXPECT_FALSE(config.player.collision.hits(state.camera.solids(config.world), zorlduh::kPlayerStart));
+    EXPECT_EQ(state.scene.camera().layout(), Layout::Overworld);
+    EXPECT_EQ(state.scene.camera().area(), Area::Meadow);
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{0, 0}));
+    EXPECT_EQ(state.scene.camera().scroll(config.world), (retropp::LayerScroll{.x = 0, .y = -16}));
+    EXPECT_FALSE(config.player.collision.hits(state.scene.camera().solids(config.world), zorlduh::kPlayerStart));
 }
 
 // Walking right from (72, 56): the box's center, 8 px in, crosses the east wall at x = 152 on tick 80,
@@ -442,29 +503,29 @@ TEST(Travel, WalkingOutThroughTheEastDoorScrollsIntoTheLake) {
     zorlduh::GameState state = start(config);
 
     Entered entered = run(state, config, {.right = true}, 80);
-    EXPECT_EQ(state.player.position(), (Vec2i{152, 56}));
-    EXPECT_TRUE(state.camera.transitioning());
-    EXPECT_EQ(state.camera.area(), Area::Meadow);
+    EXPECT_EQ(heroAt(state), (Vec2i{152, 56}));
+    EXPECT_TRUE(state.scene.camera().transitioning());
+    EXPECT_EQ(state.scene.camera().area(), Area::Meadow);
     EXPECT_EQ(entered.count, 0);
 
     // Mid-scroll, holding up changes nothing: the player is carried, not walked.
     entered = run(state, config, {.up = true}, 16);
-    EXPECT_EQ(state.player.position(), (Vec2i{160, 56}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{80, 0}));
+    EXPECT_EQ(heroAt(state), (Vec2i{160, 56}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{80, 0}));
     EXPECT_EQ(entered.count, 0);
 
     entered = run(state, config, {.up = true}, 16);
-    EXPECT_FALSE(state.camera.transitioning());
-    EXPECT_EQ(state.camera.area(), Area::Lake);
+    EXPECT_FALSE(state.scene.camera().transitioning());
+    EXPECT_EQ(state.scene.camera().area(), Area::Lake);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.layout, Layout::Overworld);
     EXPECT_EQ(entered.last.area, Area::Lake);
-    EXPECT_EQ(state.player.position(), (Vec2i{8, 56}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{0, 0}));
+    EXPECT_EQ(heroAt(state), (Vec2i{8, 56}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{0, 0}));
 
     // Now walking again, in the lake's pixels.
     entered = run(state, config, {.right = true}, 10);
-    EXPECT_EQ(state.player.position(), (Vec2i{18, 56}));
+    EXPECT_EQ(heroAt(state), (Vec2i{18, 56}));
     EXPECT_EQ(entered.count, 0);
 }
 
@@ -473,19 +534,19 @@ TEST(Travel, TheCameraFollowsAcrossTheLakeAndStopsAtItsEdges) {
     const zorlduh::Config config = headlessConfig(assets);
     zorlduh::GameState state = start(config);
     run(state, config, {.right = true}, 112);
-    ASSERT_EQ(state.camera.area(), Area::Lake);
+    ASSERT_EQ(state.scene.camera().area(), Area::Lake);
 
     // Walking right along row 56 (the box on rows 64–71) clears the pond (rows 40–87, columns 128–191)
     // only below it, so walk down first.
     run(state, config, {.down = true}, 40);
-    EXPECT_EQ(state.player.position(), (Vec2i{8, 96}));
+    EXPECT_EQ(heroAt(state), (Vec2i{8, 96}));
     run(state, config, {.right = true}, 100);
-    EXPECT_EQ(state.player.position(), (Vec2i{108, 96}));   // center x 116: the camera follows
-    EXPECT_EQ(state.camera.position(), (Vec2i{36, 0}));
+    EXPECT_EQ(heroAt(state), (Vec2i{108, 96}));   // center x 116: the camera follows
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{36, 0}));
     run(state, config, {.right = true}, 300);
-    EXPECT_EQ(state.player.position(), (Vec2i{299, 96}));   // the box flush with the east wall at 312
-    EXPECT_EQ(state.camera.position(), (Vec2i{160, 0}));    // stopped at the lake's edge
-    EXPECT_FALSE(state.camera.transitioning());
+    EXPECT_EQ(heroAt(state), (Vec2i{299, 96}));   // the box flush with the east wall at 312
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{160, 0}));    // stopped at the lake's edge
+    EXPECT_FALSE(state.scene.camera().transitioning());
 }
 
 // The field is one and a half screens wide and the meadow one. Coming back up the north road from the
@@ -498,28 +559,28 @@ TEST(Travel, AnAreaThatFillsTheScreenComesIntoPlaceAsThePlayerWalksThatWay) {
     const zorlduh::Config config = headlessConfig(assets);
     zorlduh::GameState state = start(config);
     run(state, config, {.down = true}, 60 + 32);   // down the south road into the field
-    ASSERT_EQ(state.camera.area(), Area::Field);
-    EXPECT_EQ(state.player.position(), (Vec2i{72, 4}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{0, 0}));
+    ASSERT_EQ(state.scene.camera().area(), Area::Field);
+    EXPECT_EQ(heroAt(state), (Vec2i{72, 4}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{0, 0}));
     run(state, config, {.right = true}, 100);     // the camera follows to the field's right
-    EXPECT_EQ(state.camera.position(), (Vec2i{80, 0}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{80, 0}));
     run(state, config, {.left = true}, 92);        // back to the road's right-hand columns
-    EXPECT_EQ(state.player.position(), (Vec2i{80, 4}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{8, 0}));
+    EXPECT_EQ(heroAt(state), (Vec2i{80, 4}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{8, 0}));
     Entered entered = run(state, config, {.up = true}, 17 + 32);
     EXPECT_EQ(entered.last.area, Area::Meadow);
-    EXPECT_EQ(state.player.position(), (Vec2i{80, 99}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{8, 0}));
+    EXPECT_EQ(heroAt(state), (Vec2i{80, 99}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{8, 0}));
     run(state, config, {}, 30);
-    EXPECT_EQ(state.camera.position(), (Vec2i{8, 0}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{8, 0}));
     run(state, config, {.right = true}, 20);
-    EXPECT_EQ(state.camera.position(), (Vec2i{8, 0}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{8, 0}));
     run(state, config, {.left = true}, 5);
-    EXPECT_EQ(state.camera.position(), (Vec2i{3, 0}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{3, 0}));
     run(state, config, {.left = true}, 20);
-    EXPECT_EQ(state.camera.position(), (Vec2i{0, 0}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{0, 0}));
     run(state, config, {.right = true}, 20);
-    EXPECT_EQ(state.camera.position(), (Vec2i{0, 0}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{0, 0}));
 }
 
 // The cave mouth is cells (12, 4) and (13, 4): pixels 96–111 across, 32–39 down. The player's box
@@ -528,34 +589,34 @@ TEST(Travel, SteppingOnTheCaveMouthFadesDownIntoTheCave) {
     const zorlduh::Assets assets = headlessAssets();
     const zorlduh::Config config = headlessConfig(assets);
     zorlduh::GameState state = start(config);
-    state.player.place({.x = 92, .y = 40});
+    placeHero(state,{.x = 92, .y = 40});
     run(state, config, {}, 1);
-    EXPECT_FALSE(state.camera.transitioning());
-    state.player.place({.x = 92, .y = 24});
+    EXPECT_FALSE(state.scene.camera().transitioning());
+    placeHero(state,{.x = 92, .y = 24});
     Entered entered = run(state, config, {}, 1);
-    EXPECT_TRUE(state.camera.transitioning());
+    EXPECT_TRUE(state.scene.camera().transitioning());
     EXPECT_EQ(entered.count, 0);
 
     entered = run(state, config, {.left = true}, 16);
-    EXPECT_EQ(state.camera.area(), Area::Cave);
+    EXPECT_EQ(state.scene.camera().area(), Area::Cave);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.area, Area::Cave);
     // Centered on the cave's stairs, cells (5, 4)–(6, 4): pixels 40–55 × 32–39.
-    EXPECT_EQ(state.player.position(), (Vec2i{40, 24}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{-32, -24}));   // the cave is centered on screen
+    EXPECT_EQ(heroAt(state), (Vec2i{40, 24}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-32, -24}));   // the cave is centered on screen
 
     entered = run(state, config, {.left = true}, 16);
-    EXPECT_FALSE(state.camera.transitioning());
+    EXPECT_FALSE(state.scene.camera().transitioning());
     EXPECT_EQ(entered.count, 0);
-    EXPECT_EQ(state.player.position(), (Vec2i{40, 24}));   // not walked while fading in
+    EXPECT_EQ(heroAt(state), (Vec2i{40, 24}));   // not walked while fading in
 
     // Walking off the stairs and back fades up again.
     run(state, config, {.down = true}, 8);
     entered = run(state, config, {.up = true}, 8);
-    EXPECT_TRUE(state.camera.transitioning());
+    EXPECT_TRUE(state.scene.camera().transitioning());
     entered = run(state, config, {}, 16);
     EXPECT_EQ(entered.last.area, Area::Meadow);
-    EXPECT_EQ(state.player.position(), (Vec2i{96, 24}));   // centered on the cave mouth: box (99, 32)
+    EXPECT_EQ(heroAt(state), (Vec2i{96, 24}));   // centered on the cave mouth: box (99, 32)
 }
 
 // ── The dungeon ──────────────────────────────────────────────────────────────────────────────
@@ -566,9 +627,9 @@ TEST(Travel, SteppingOnTheCaveMouthFadesDownIntoTheCave) {
 zorlduh::GameState inTheEntrance(const zorlduh::Config& config) {
     zorlduh::GameState state = start(config);
     run(state, config, {.right = true}, 112);   // into the lake
-    state.player.place({.x = 236, .y = 24});
+    placeHero(state,{.x = 236, .y = 24});
     run(state, config, {}, 1);
-    state.player.place({.x = 236, .y = 8});
+    placeHero(state,{.x = 236, .y = 8});
     run(state, config, {}, 1);
     run(state, config, {}, 32);
     return state;
@@ -579,24 +640,24 @@ TEST(Dungeon, TheLakesDungeonDoorFadesDownIntoTheEntrance) {
     const zorlduh::Config config = headlessConfig(assets);
     zorlduh::GameState state = start(config);
     run(state, config, {.right = true}, 112);
-    state.player.place({.x = 236, .y = 24});
+    placeHero(state,{.x = 236, .y = 24});
     run(state, config, {}, 1);
-    EXPECT_FALSE(state.camera.transitioning());
-    state.player.place({.x = 236, .y = 8});
+    EXPECT_FALSE(state.scene.camera().transitioning());
+    placeHero(state,{.x = 236, .y = 8});
     Entered entered = run(state, config, {}, 1);
-    EXPECT_TRUE(state.camera.transitioning());
-    EXPECT_EQ(state.camera.layout(), Layout::Overworld);
+    EXPECT_TRUE(state.scene.camera().transitioning());
+    EXPECT_EQ(state.scene.camera().layout(), Layout::Overworld);
 
     entered = run(state, config, {}, 16);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.layout, Layout::DungeonOne);
     EXPECT_EQ(entered.last.area, Room::Entrance);
-    EXPECT_EQ(state.camera.layout(), Layout::DungeonOne);
-    EXPECT_EQ(state.camera.area(), Room::Entrance);
-    EXPECT_EQ(state.player.position(), (Vec2i{72, 96}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{0, 0}));   // the entrance is one screen
+    EXPECT_EQ(state.scene.camera().layout(), Layout::DungeonOne);
+    EXPECT_EQ(state.scene.camera().area(), Room::Entrance);
+    EXPECT_EQ(heroAt(state), (Vec2i{72, 96}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{0, 0}));   // the entrance is one screen
     run(state, config, {}, 16);
-    EXPECT_FALSE(state.camera.transitioning());
+    EXPECT_FALSE(state.scene.camera().transitioning());
 }
 
 // From (72, 96) the box's center (80, 108) reaches the north wall, y < 0, after 109 ticks up; the hall
@@ -605,18 +666,18 @@ TEST(Dungeon, TheEntrancesNorthDoorScrollsIntoTheHall) {
     const zorlduh::Assets assets = headlessAssets();
     const zorlduh::Config config = headlessConfig(assets);
     zorlduh::GameState state = inTheEntrance(config);
-    ASSERT_EQ(state.camera.area(), Room::Entrance);
+    ASSERT_EQ(state.scene.camera().area(), Room::Entrance);
     Entered entered = run(state, config, {.up = true}, 109);
-    EXPECT_EQ(state.player.position(), (Vec2i{72, -13}));
-    EXPECT_TRUE(state.camera.transitioning());
+    EXPECT_EQ(heroAt(state), (Vec2i{72, -13}));
+    EXPECT_TRUE(state.scene.camera().transitioning());
     entered = run(state, config, {.up = true}, 32);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.layout, Layout::DungeonOne);
     EXPECT_EQ(entered.last.area, Room::Hall);
-    EXPECT_EQ(state.camera.area(), Room::Hall);
-    EXPECT_EQ(state.player.position(), (Vec2i{72, 99}));   // −13 − 16 + 128
-    EXPECT_EQ(state.camera.position(), (Vec2i{0, 0}));
-    EXPECT_FALSE(state.camera.transitioning());
+    EXPECT_EQ(state.scene.camera().area(), Room::Hall);
+    EXPECT_EQ(heroAt(state), (Vec2i{72, 99}));   // −13 − 16 + 128
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{0, 0}));
+    EXPECT_FALSE(state.scene.camera().transitioning());
 }
 
 // The treasury (30×16) sits over the hall (20×16) with their open walls level: its top-left is
@@ -627,16 +688,16 @@ TEST(Dungeon, TheHallsNorthWallIsASeamlessJoinWithTheTreasuryAndBack) {
     const zorlduh::Config config = headlessConfig(assets);
     zorlduh::GameState state = inTheEntrance(config);
     run(state, config, {.up = true}, 141);
-    ASSERT_EQ(state.camera.area(), Room::Hall);
-    ASSERT_EQ(state.player.position(), (Vec2i{72, 99}));
+    ASSERT_EQ(state.scene.camera().area(), Room::Hall);
+    ASSERT_EQ(heroAt(state), (Vec2i{72, 99}));
 
     Entered entered = run(state, config, {.up = true}, 111);
-    EXPECT_EQ(state.player.position(), (Vec2i{72, -12}));
-    EXPECT_EQ(state.camera.area(), Room::Hall);
-    EXPECT_EQ(state.camera.position(), (Vec2i{0, -64}));   // the law follows the center (80, 0) up past the wall
+    EXPECT_EQ(heroAt(state), (Vec2i{72, -12}));
+    EXPECT_EQ(state.scene.camera().area(), Room::Hall);
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{0, -64}));   // the law follows the center (80, 0) up past the wall
     EXPECT_EQ(entered.count, 0);
     // Both rooms are on screen, the treasury's layer 128 px up and 40 px left.
-    std::vector<WorldKit::Shown> shown = state.camera.shown(config.world);
+    std::vector<WorldKit::Shown> shown = state.scene.camera().shown(config.world);
     ASSERT_EQ(shown.size(), 2u);
     EXPECT_EQ(shown[1].area, Room::Treasury);
     EXPECT_EQ(shown[1].scroll, (retropp::LayerScroll{.x = 40, .y = -64 - 16 + 128}));
@@ -645,12 +706,12 @@ TEST(Dungeon, TheHallsNorthWallIsASeamlessJoinWithTheTreasuryAndBack) {
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.layout, Layout::DungeonOne);
     EXPECT_EQ(entered.last.area, Room::Treasury);
-    EXPECT_EQ(state.camera.area(), Room::Treasury);
-    EXPECT_FALSE(state.camera.transitioning());
-    EXPECT_EQ(state.player.position(), (Vec2i{112, 115}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{40, 63}));
+    EXPECT_EQ(state.scene.camera().area(), Room::Treasury);
+    EXPECT_FALSE(state.scene.camera().transitioning());
+    EXPECT_EQ(heroAt(state), (Vec2i{112, 115}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{40, 63}));
     // The hall's layer keeps the scroll it had and the treasury's is now the camera's own.
-    shown = state.camera.shown(config.world);
+    shown = state.scene.camera().shown(config.world);
     ASSERT_EQ(shown.size(), 2u);
     EXPECT_EQ(shown[0].area, Room::Treasury);
     EXPECT_EQ(shown[0].scroll, (retropp::LayerScroll{.x = 40, .y = 47}));
@@ -659,14 +720,14 @@ TEST(Dungeon, TheHallsNorthWallIsASeamlessJoinWithTheTreasuryAndBack) {
 
     // Walking on, the camera follows into the treasury; walking back down crosses the seam again.
     run(state, config, {.up = true}, 40);
-    EXPECT_EQ(state.player.position(), (Vec2i{112, 75}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{40, 23}));
+    EXPECT_EQ(heroAt(state), (Vec2i{112, 75}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{40, 23}));
     entered = run(state, config, {.down = true}, 41);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.area, Room::Hall);
-    EXPECT_EQ(state.camera.area(), Room::Hall);
-    EXPECT_EQ(state.player.position(), (Vec2i{72, -12}));
-    EXPECT_FALSE(state.camera.transitioning());
+    EXPECT_EQ(state.scene.camera().area(), Room::Hall);
+    EXPECT_EQ(heroAt(state), (Vec2i{72, -12}));
+    EXPECT_FALSE(state.scene.camera().transitioning());
 }
 
 // From the hall's (72, 99), the west door (rows 6–9, pixels 48–79) is reached by walking up to row 60
@@ -676,32 +737,32 @@ TEST(Dungeon, TheWingsAreReachedThroughTheHallsSideDoors) {
     const zorlduh::Config config = headlessConfig(assets);
     zorlduh::GameState state = inTheEntrance(config);
     run(state, config, {.up = true}, 141);
-    ASSERT_EQ(state.camera.area(), Room::Hall);
+    ASSERT_EQ(state.scene.camera().area(), Room::Hall);
     run(state, config, {.up = true}, 39);
-    EXPECT_EQ(state.player.position(), (Vec2i{72, 60}));
+    EXPECT_EQ(heroAt(state), (Vec2i{72, 60}));
     Entered entered = run(state, config, {.left = true}, 81);
-    EXPECT_EQ(state.player.position(), (Vec2i{-9, 60}));
-    EXPECT_TRUE(state.camera.transitioning());
+    EXPECT_EQ(heroAt(state), (Vec2i{-9, 60}));
+    EXPECT_TRUE(state.scene.camera().transitioning());
     entered = run(state, config, {}, 32);
     EXPECT_EQ(entered.last.area, Room::WestWing);
-    EXPECT_EQ(state.camera.area(), Room::WestWing);
+    EXPECT_EQ(state.scene.camera().area(), Room::WestWing);
     // The west wing is 12 cells wide (96 px) and its door is rows 3–6, three cells above the hall's.
-    EXPECT_EQ(state.player.position(), (Vec2i{-9 - 16 + 96, 60 - 24}));
+    EXPECT_EQ(heroAt(state), (Vec2i{-9 - 16 + 96, 60 - 24}));
     // The camera slid one screen west and no further: the wing sits against the right of the screen
     // with 64 px of void left of it, 24 px below the top as the door lined it up. It fits the screen,
     // so the camera holds there until the next transition, whatever the player does.
-    EXPECT_EQ(state.camera.position(), (Vec2i{-64, -24}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-64, -24}));
     run(state, config, {}, 30);
-    EXPECT_EQ(state.camera.position(), (Vec2i{-64, -24}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-64, -24}));
     entered = run(state, config, {.left = true}, 20);
     entered = run(state, config, {.right = true}, 20);
-    EXPECT_EQ(state.player.position(), (Vec2i{71, 36}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{-64, -24}));
+    EXPECT_EQ(heroAt(state), (Vec2i{71, 36}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-64, -24}));
     // Back through the door, and across the hall to the east wing.
     entered = run(state, config, {.right = true}, 360);
     EXPECT_EQ(entered.last.area, Room::EastWing);
-    EXPECT_EQ(state.camera.area(), Room::EastWing);
-    EXPECT_EQ(state.camera.position(), (Vec2i{0, -24}));   // against the left of the screen this time
+    EXPECT_EQ(state.scene.camera().area(), Room::EastWing);
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{0, -24}));   // against the left of the screen this time
 }
 
 TEST(Dungeon, TheEntrancesDoorFadesBackUpToTheLakeWithoutGoingStraightDownAgain) {
@@ -710,18 +771,18 @@ TEST(Dungeon, TheEntrancesDoorFadesBackUpToTheLakeWithoutGoingStraightDownAgain)
     zorlduh::GameState state = inTheEntrance(config);
     // Standing on the door where the fade left the player starts nothing; stepping off and back does.
     Entered entered = run(state, config, {}, 2);
-    EXPECT_FALSE(state.camera.transitioning());
+    EXPECT_FALSE(state.scene.camera().transitioning());
     run(state, config, {.up = true}, 8);
     entered = run(state, config, {.down = true}, 8);
-    EXPECT_TRUE(state.camera.transitioning());
+    EXPECT_TRUE(state.scene.camera().transitioning());
     entered = run(state, config, {}, 16);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.layout, Layout::Overworld);
     EXPECT_EQ(entered.last.area, Area::Lake);
-    EXPECT_EQ(state.camera.layout(), Layout::Overworld);
-    EXPECT_EQ(state.player.position(), (Vec2i{240, 8}));   // centered on the dungeon door: box (243, 16)
+    EXPECT_EQ(state.scene.camera().layout(), Layout::Overworld);
+    EXPECT_EQ(heroAt(state), (Vec2i{240, 8}));   // centered on the dungeon door: box (243, 16)
     run(state, config, {}, 16);
-    EXPECT_FALSE(state.camera.transitioning());
+    EXPECT_FALSE(state.scene.camera().transitioning());
 }
 
 // ── The forest ───────────────────────────────────────────────────────────────────────────────
@@ -730,12 +791,22 @@ TEST(Dungeon, TheEntrancesDoorFadesBackUpToTheLakeWithoutGoingStraightDownAgain)
 // (184, −80), the hollow's (240, 64), the brook's (400, 80) and the clearing's (32, 160). The player's
 // box is its position plus (3, 8), 10×8, so its center is the position plus (8, 12).
 
-// From the meadow down the south road into the field at (72, 4), right to (104, 4) — the camera
-// following to x = 32 — and down through the forest path: the box's center reaches y = 128 after 112
-// ticks, and the scroll carries the player 16 px into the edge, which sits 40 px right of the field's
-// left edge and 128 px down.
+// The gate across the field's forest path open, as it stands once the guard has let the hero through:
+// GuardAside true, and the guard at his place aside to the right of the gate.
+void openTheGate(zorlduh::GameState& state) {
+    state.guardAside = true;
+    const ActorKit::Id guard = state.scene.actor(zorlduh::kGuardName).id();
+    state.scene.actors().moveTo(guard, state.scene.actors().place(guard),
+                                Vec2i{zorlduh::kAsideRight, zorlduh::kGuardStart.y});
+}
+
+// With the gate open, from the meadow down the south road into the field at (72, 4), right to (104, 4) —
+// the camera following to x = 32 — and down through the forest path: the box's center reaches y = 128
+// after 112 ticks, and the scroll carries the player 16 px into the edge, which sits 40 px right of the
+// field's left edge and 128 px down.
 zorlduh::GameState inTheEdge(const zorlduh::Config& config) {
     zorlduh::GameState state = start(config);
+    openTheGate(state);
     run(state, config, {.down = true}, 60 + 32);
     run(state, config, {.right = true}, 32);
     run(state, config, {.down = true}, 112 + 32);
@@ -752,45 +823,46 @@ zorlduh::GameState inTheGlade(const zorlduh::Config& config) {
 
 // The scroll slides down only, so the edge lands where the field's camera was across: 8 px left of its
 // own place. The edge is exactly the view's size, so the camera follows it on both axes — but only with
-// the player's steps toward that place.
+// the player's steps toward that place. The gate is open.
 TEST(Forest, TheFieldsForestPathScrollsDownIntoTheEdgeWhichComesIntoPlaceAsThePlayerWalks) {
     const zorlduh::Assets assets = headlessAssets();
     const zorlduh::Config config = headlessConfig(assets);
     zorlduh::GameState state = start(config);
+    openTheGate(state);
     run(state, config, {.down = true}, 60 + 32);
     run(state, config, {.right = true}, 32);
-    EXPECT_EQ(state.camera.position(), (Vec2i{32, 0}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{32, 0}));
     Entered entered = run(state, config, {.down = true}, 112);
-    EXPECT_TRUE(state.camera.transitioning());
+    EXPECT_TRUE(state.scene.camera().transitioning());
     EXPECT_EQ(entered.count, 0);
     entered = run(state, config, {.down = true}, 32);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.layout, Layout::SeamlessForest);
     EXPECT_EQ(entered.last.area, Woods::Edge);
-    EXPECT_FALSE(state.camera.transitioning());
-    EXPECT_EQ(state.player.position(), (Vec2i{64, 4}));   // (104 − 40, 116 + 16 − 128)
-    EXPECT_EQ(state.camera.position(), (Vec2i{-8, 0}));   // 32 − 40
+    EXPECT_FALSE(state.scene.camera().transitioning());
+    EXPECT_EQ(heroAt(state), (Vec2i{64, 4}));   // (104 − 40, 116 + 16 − 128)
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-8, 0}));   // 32 − 40
 
     run(state, config, {}, 30);
-    EXPECT_EQ(state.camera.position(), (Vec2i{-8, 0}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-8, 0}));
     run(state, config, {.left = true}, 10);
-    EXPECT_EQ(state.camera.position(), (Vec2i{-8, 0}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-8, 0}));
     run(state, config, {.right = true}, 5);
-    EXPECT_EQ(state.camera.position(), (Vec2i{-3, 0}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-3, 0}));
     run(state, config, {.right = true}, 8);
-    EXPECT_EQ(state.camera.position(), (Vec2i{0, 0}));     // in place, and it stays there
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{0, 0}));     // in place, and it stays there
     run(state, config, {.left = true}, 20);
-    EXPECT_EQ(state.camera.position(), (Vec2i{0, 0}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{0, 0}));
 
     // Back up the path: the field scrolls in above, sliding up only.
     run(state, config, {.right = true}, 20);
-    EXPECT_EQ(state.player.position(), (Vec2i{67, 4}));
+    EXPECT_EQ(heroAt(state), (Vec2i{67, 4}));
     entered = run(state, config, {.up = true}, 17 + 32);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.layout, Layout::Overworld);
     EXPECT_EQ(entered.last.area, Area::Field);
-    EXPECT_EQ(state.player.position(), (Vec2i{107, 99}));   // (67 + 40, −13 − 16 + 128)
-    EXPECT_EQ(state.camera.position(), (Vec2i{40, 0}));
+    EXPECT_EQ(heroAt(state), (Vec2i{107, 99}));   // (67 + 40, −13 − 16 + 128)
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{40, 0}));
 }
 
 // The glade sits 16 px higher than level with the edge: crossing moves the player and the camera by
@@ -801,12 +873,12 @@ TEST(Forest, CrossingIntoTheBiggerGladeMovesNothingOnScreenAndTheCameraFollowsOn
     const zorlduh::Config config = headlessConfig(assets);
     zorlduh::GameState state = inTheEdge(config);
     run(state, config, {.down = true}, 52);
-    EXPECT_EQ(state.player.position(), (Vec2i{64, 56}));
+    EXPECT_EQ(heroAt(state), (Vec2i{64, 56}));
     Entered entered = run(state, config, {.right = true}, 87);
     EXPECT_EQ(entered.count, 0);
-    EXPECT_EQ(state.player.position(), (Vec2i{151, 56}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{79, 0}));
-    std::vector<WorldKit::Shown> shown = state.camera.shown(config.world);
+    EXPECT_EQ(heroAt(state), (Vec2i{151, 56}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{79, 0}));
+    std::vector<WorldKit::Shown> shown = state.scene.camera().shown(config.world);
     ASSERT_EQ(shown.size(), 2u);
     EXPECT_EQ(shown[1].area, Woods::Glade);
     EXPECT_EQ(shown[1].scroll, (retropp::LayerScroll{.x = 79 - 160, .y = -16 + 16}));
@@ -815,30 +887,30 @@ TEST(Forest, CrossingIntoTheBiggerGladeMovesNothingOnScreenAndTheCameraFollowsOn
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.layout, Layout::SeamlessForest);
     EXPECT_EQ(entered.last.area, Woods::Glade);
-    EXPECT_FALSE(state.camera.transitioning());
-    EXPECT_EQ(state.player.position(), (Vec2i{-8, 72}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{-80, 16}));
-    shown = state.camera.shown(config.world);
+    EXPECT_FALSE(state.scene.camera().transitioning());
+    EXPECT_EQ(heroAt(state), (Vec2i{-8, 72}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-80, 16}));
+    shown = state.scene.camera().shown(config.world);
     ASSERT_EQ(shown.size(), 2u);
     EXPECT_EQ(shown[0].scroll, (retropp::LayerScroll{.x = -80, .y = 0}));    // one step on from (−81, 0)
     EXPECT_EQ(shown[1].area, Woods::Edge);
     EXPECT_EQ(shown[1].scroll, (retropp::LayerScroll{.x = 80, .y = -16}));   // one step on from (79, −16)
 
     run(state, config, {}, 20);
-    EXPECT_EQ(state.camera.position(), (Vec2i{-80, 16}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-80, 16}));
     run(state, config, {.up = true}, 4);
-    EXPECT_EQ(state.camera.position(), (Vec2i{-80, 16}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-80, 16}));
     run(state, config, {.down = true}, 10);
-    EXPECT_EQ(state.camera.position(), (Vec2i{-80, 26}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-80, 26}));
     run(state, config, {.right = true}, 20);
-    EXPECT_EQ(state.camera.position(), (Vec2i{-60, 26}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-60, 26}));
 
     // Back across: the edge is current again, the camera 10 px below its rows where the glade had it.
     entered = run(state, config, {.left = true}, 21);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.area, Woods::Edge);
-    EXPECT_EQ(state.player.position(), (Vec2i{151, 62}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{79, 10}));
+    EXPECT_EQ(heroAt(state), (Vec2i{151, 62}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{79, 10}));
 }
 
 // Below the thicket in the glade, the view reaches past the thicket's east wall, so the bower — two
@@ -849,15 +921,15 @@ TEST(Forest, TheBowerIsSeenThroughTheThicketWhichFollowsOnBothAxesWhileTheBowerH
     const zorlduh::Assets assets = headlessAssets();
     const zorlduh::Config config = headlessConfig(assets);
     zorlduh::GameState state = inTheGlade(config);
-    ASSERT_EQ(state.camera.area(), Woods::Glade);
-    ASSERT_EQ(state.player.position(), (Vec2i{-8, 72}));
+    ASSERT_EQ(state.scene.camera().area(), Woods::Glade);
+    ASSERT_EQ(heroAt(state), (Vec2i{-8, 72}));
     run(state, config, {.right = true}, 128);
-    EXPECT_EQ(state.camera.position(), (Vec2i{48, 16}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{48, 16}));
     Entered entered = run(state, config, {.up = true}, 84);
     EXPECT_EQ(entered.count, 0);
-    EXPECT_EQ(state.player.position(), (Vec2i{120, -12}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{48, -64}));
-    std::vector<WorldKit::Shown> shown = state.camera.shown(config.world);
+    EXPECT_EQ(heroAt(state), (Vec2i{120, -12}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{48, -64}));
+    std::vector<WorldKit::Shown> shown = state.scene.camera().shown(config.world);
     ASSERT_EQ(shown.size(), 3u);
     EXPECT_EQ(shown[1].area, Woods::Thicket);
     EXPECT_EQ(shown[1].scroll, (retropp::LayerScroll{.x = 48 - 88, .y = -80 + 80}));
@@ -867,9 +939,9 @@ TEST(Forest, TheBowerIsSeenThroughTheThicketWhichFollowsOnBothAxesWhileTheBowerH
     entered = run(state, config, {.up = true}, 1);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.area, Woods::Thicket);
-    EXPECT_EQ(state.player.position(), (Vec2i{32, 67}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{-40, 15}));
-    shown = state.camera.shown(config.world);
+    EXPECT_EQ(heroAt(state), (Vec2i{32, 67}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-40, 15}));
+    shown = state.scene.camera().shown(config.world);
     ASSERT_EQ(shown.size(), 3u);
     EXPECT_EQ(shown[1].area, Woods::Glade);
     EXPECT_EQ(shown[1].scroll, (retropp::LayerScroll{.x = 48, .y = -81}));
@@ -877,35 +949,35 @@ TEST(Forest, TheBowerIsSeenThroughTheThicketWhichFollowsOnBothAxesWhileTheBowerH
     EXPECT_EQ(shown[2].scroll, (retropp::LayerScroll{.x = -136, .y = -1}));
 
     run(state, config, {.up = true}, 14);   // the camera follows up, though the thicket is short
-    EXPECT_EQ(state.camera.position(), (Vec2i{-40, 1}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-40, 1}));
     entered = run(state, config, {.right = true}, 56);   // and across, with the player's steps
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.area, Woods::Bower);
-    EXPECT_EQ(state.player.position(), (Vec2i{-8, 53}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{-80, 1}));   // (16 − 96, 1)
+    EXPECT_EQ(heroAt(state), (Vec2i{-8, 53}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-80, 1}));   // (16 − 96, 1)
 
     run(state, config, {.right = true}, 30);
-    EXPECT_EQ(state.camera.position(), (Vec2i{-50, 1}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-50, 1}));
     run(state, config, {.down = true}, 10);
-    EXPECT_EQ(state.player.position(), (Vec2i{22, 56}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{-50, 1}));
+    EXPECT_EQ(heroAt(state), (Vec2i{22, 56}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-50, 1}));
     run(state, config, {.up = true}, 60);
-    EXPECT_EQ(state.player.position(), (Vec2i{22, 0}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{-50, 1}));
+    EXPECT_EQ(heroAt(state), (Vec2i{22, 0}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-50, 1}));
 
     // Back into the thicket, and down into the glade.
     entered = run(state, config, {.left = true}, 31);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.area, Woods::Thicket);
-    EXPECT_EQ(state.player.position(), (Vec2i{87, 0}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{15, 1}));
+    EXPECT_EQ(heroAt(state), (Vec2i{87, 0}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{15, 1}));
     run(state, config, {.left = true}, 20);
-    EXPECT_EQ(state.camera.position(), (Vec2i{0, 1}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{0, 1}));
     entered = run(state, config, {.down = true}, 68);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.area, Woods::Glade);
-    EXPECT_EQ(state.player.position(), (Vec2i{155, -12}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{88, -64}));
+    EXPECT_EQ(heroAt(state), (Vec2i{155, -12}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{88, -64}));
 }
 
 // The hollow and the brook are half the view's height: through the chain the camera holds still up
@@ -919,48 +991,48 @@ TEST(Forest, TheChainHoldsStillUpAndDownAndTheBrookSitsTwoCellsLower) {
     Entered entered = run(state, config, {.right = true}, 240);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.area, Woods::Hollow);
-    EXPECT_EQ(state.player.position(), (Vec2i{-8, 8}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{-80, -48}));   // (160 − 240, 16 − 64)
-    std::vector<WorldKit::Shown> shown = state.camera.shown(config.world);
+    EXPECT_EQ(heroAt(state), (Vec2i{-8, 8}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-80, -48}));   // (160 − 240, 16 − 64)
+    std::vector<WorldKit::Shown> shown = state.scene.camera().shown(config.world);
     ASSERT_EQ(shown.size(), 2u);
     EXPECT_EQ(shown[1].area, Woods::Glade);
 
     run(state, config, {.right = true}, 40);
-    EXPECT_EQ(state.camera.position(), (Vec2i{-40, -48}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-40, -48}));
     run(state, config, {.up = true}, 10);
-    EXPECT_EQ(state.player.position(), (Vec2i{32, 0}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{-40, -48}));
+    EXPECT_EQ(heroAt(state), (Vec2i{32, 0}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-40, -48}));
     entered = run(state, config, {.right = true}, 200);   // along the top row: the brook's void stops it
     EXPECT_EQ(entered.count, 0);
-    EXPECT_EQ(state.player.position(), (Vec2i{147, 0}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{75, -48}));
-    EXPECT_TRUE(state.camera.solids(config.world).solidBox({.x = 160, .y = 8, .width = 1, .height = 8}));
-    EXPECT_FALSE(state.camera.solids(config.world).solidBox({.x = 160, .y = 24, .width = 1, .height = 8}));
+    EXPECT_EQ(heroAt(state), (Vec2i{147, 0}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{75, -48}));
+    EXPECT_TRUE(state.scene.camera().solids(config.world).solidBox({.x = 160, .y = 8, .width = 1, .height = 8}));
+    EXPECT_FALSE(state.scene.camera().solids(config.world).solidBox({.x = 160, .y = 24, .width = 1, .height = 8}));
     run(state, config, {.down = true}, 24);
-    EXPECT_EQ(state.camera.position(), (Vec2i{75, -48}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{75, -48}));
 
     entered = run(state, config, {.right = true}, 5);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.area, Woods::Brook);
-    EXPECT_EQ(state.player.position(), (Vec2i{-8, 8}));       // (152 − 160, 24 − 16)
-    EXPECT_EQ(state.camera.position(), (Vec2i{-80, -64}));    // (80 − 160, −48 − 16)
-    shown = state.camera.shown(config.world);
+    EXPECT_EQ(heroAt(state), (Vec2i{-8, 8}));       // (152 − 160, 24 − 16)
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-80, -64}));    // (80 − 160, −48 − 16)
+    shown = state.scene.camera().shown(config.world);
     ASSERT_EQ(shown.size(), 2u);
     EXPECT_EQ(shown[1].area, Woods::Hollow);
     EXPECT_EQ(shown[1].scroll, (retropp::LayerScroll{.x = 80, .y = -64}));   // the hollow's own, one step on
     run(state, config, {.right = true}, 20);
-    EXPECT_EQ(state.camera.position(), (Vec2i{-60, -64}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-60, -64}));
 
     entered = run(state, config, {.left = true}, 21);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.area, Woods::Hollow);
-    EXPECT_EQ(state.player.position(), (Vec2i{151, 24}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{79, -48}));
+    EXPECT_EQ(heroAt(state), (Vec2i{151, 24}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{79, -48}));
     entered = run(state, config, {.left = true}, 160);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.area, Woods::Glade);
-    EXPECT_EQ(state.player.position(), (Vec2i{231, 88}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{159, 16}));
+    EXPECT_EQ(heroAt(state), (Vec2i{231, 88}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{159, 16}));
 }
 
 // The clearing is the view's size, centered under the wider glade. Crossing near its left end, the
@@ -972,36 +1044,36 @@ TEST(Forest, TheClearingIsEnteredOffCenterAndComesIntoPlaceOnlyAsThePlayerWalks)
     const zorlduh::Config config = headlessConfig(assets);
     zorlduh::GameState state = inTheGlade(config);
     run(state, config, {.right = true}, 48);
-    EXPECT_EQ(state.camera.position(), (Vec2i{-32, 16}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-32, 16}));
     Entered entered = run(state, config, {.down = true}, 76);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.area, Woods::Clearing);
-    EXPECT_EQ(state.player.position(), (Vec2i{8, -12}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{-64, -68}));   // (−32 − 32, 92 − 160)
-    const std::vector<WorldKit::Shown> shown = state.camera.shown(config.world);
+    EXPECT_EQ(heroAt(state), (Vec2i{8, -12}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-64, -68}));   // (−32 − 32, 92 − 160)
+    const std::vector<WorldKit::Shown> shown = state.scene.camera().shown(config.world);
     ASSERT_EQ(shown.size(), 3u);
     EXPECT_EQ(shown[1].area, Woods::Glade);
     EXPECT_EQ(shown[1].scroll, (retropp::LayerScroll{.x = -32, .y = 76}));
     EXPECT_EQ(shown[2].area, Woods::Edge);
 
     run(state, config, {}, 20);
-    EXPECT_EQ(state.camera.position(), (Vec2i{-64, -68}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-64, -68}));
     run(state, config, {.left = true}, 3);
-    EXPECT_EQ(state.camera.position(), (Vec2i{-64, -68}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-64, -68}));
     run(state, config, {.right = true}, 30);
-    EXPECT_EQ(state.camera.position(), (Vec2i{-34, -68}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-34, -68}));
     run(state, config, {.down = true}, 20);
-    EXPECT_EQ(state.camera.position(), (Vec2i{-34, -48}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{-34, -48}));
     run(state, config, {.right = true}, 50);
-    EXPECT_EQ(state.camera.position(), (Vec2i{0, -48}));     // in place across, and no further
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{0, -48}));     // in place across, and no further
     run(state, config, {.left = true}, 10);
-    EXPECT_EQ(state.camera.position(), (Vec2i{0, -48}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{0, -48}));
 
     entered = run(state, config, {.up = true}, 21);
     EXPECT_EQ(entered.count, 1);
     EXPECT_EQ(entered.last.area, Woods::Glade);
-    EXPECT_EQ(state.player.position(), (Vec2i{107, 147}));
-    EXPECT_EQ(state.camera.position(), (Vec2i{32, 95}));
+    EXPECT_EQ(heroAt(state), (Vec2i{107, 147}));
+    EXPECT_EQ(state.scene.camera().position(), (Vec2i{32, 95}));
 }
 
 }  // namespace

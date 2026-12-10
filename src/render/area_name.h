@@ -1,6 +1,6 @@
 // The current area's name in the HUD strip, for the sprite layer over the world.
 //
-//     LayerKit::SpriteLayer("hud:area-name", HudZ(world), {AreaName(state, assets)});
+//     LayerKit::SpriteLayer("hud", HudZ(world), {AreaName(state, assets), CoinCount(state, assets)});
 #pragma once
 
 #include "assets/assets.h"
