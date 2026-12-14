@@ -147,22 +147,26 @@ inline void otherLayoutStrips(std::vector<retropp::IntRect>& strips, const World
 //      true; and what its confinement holds it inside: for every actor but the player, everything
 //      outside its area's own rectangle under Confinement::Area, and the strip beyond each edge opening
 //      that leads to another layout under Confinement::Layout. Under Confinement::None, and for the
-//      player, the map and the actors are all that stop it.
+//      player, the map and the actors are all that stop it. An actor with a push (Actors::push) is moved
+//      by it against the same solids in place of its drive, and one with an empty mover by its push
+//      outright; the push is used up.
 //   4. Actions. Each action an awake actor's rows drive this tick, and each asked for with Actors::act,
 //      is performed on the awake actor it faces: that actor's scripts on ActorKit::Interact start when
 //      the action is `config.interactAction`, and its scripts on any of the game's triggers bound to the
 //      action. A frozen actor's actions asked for with act wait for its first tick awake.
 //   5. Triggers. Every detection the trigger map binds is worked out for each awake actor, with every
-//      present actor as a setter, and the scripts it sets off start. The camera's area is the one
-//      `camera` is in when tick is called. A frozen actor's Touched and what it remembers of each
-//      trigger hold.
+//      present actor as a setter, and the scripts it sets off start; then each trigger raised on the
+//      actor (Actors::raise), in the order raised. The camera's area is the one `camera` is in when tick
+//      is called. A frozen actor's Touched, what it remembers of each trigger, and its raised triggers
+//      hold.
 //   6. Scripts. Each awake actor with a running script is handed its values, and its processor steps
 //      once.
 //
 // An actor spawned during a tick, or since the last, takes part from the next. A script started in step
 // 5 asks for its first things in step 6, and they are written in step 1 of the next tick. A freeze or a
-// wake from a handler holds from step 2 of the same tick. `camera` is read only: the camera and each
-// actor's area are the game's to change.
+// wake from a handler holds from step 2 of the same tick, a push from a handler moves the actor in step
+// 3 of it, and a raise from a handler starts scripts in step 5 of it. `camera` is read only: the camera
+// and each actor's area are the game's to change.
 //
 // Throws std::invalid_argument when `config.world` is null; std::out_of_range naming the actor for an
 // awake actor in a place outside the world or for an actor reading an unbound value — one outside its
@@ -274,11 +278,16 @@ void tick(Actors& actors, const Config& config, const WorldKit::Camera& camera, 
         live->solidKnown = true;
     }
 
-    // 3. Walking.
+    // 3. Walking. A pushed actor is moved by its push in place of its drive, and the push is used up.
     if (!camera.transitioning()) {
         std::vector<retropp::IntRect> others;
         for (Live* live : taking) {
             if (!live->mover) {
+                if (live->pushed) {
+                    live->position.x += live->pushed->x;
+                    live->position.y += live->pushed->y;
+                    live->pushed.reset();
+                }
                 continue;
             }
             // The solid actors whose boxes lie apart from the walker's; two that overlap walk apart. The
@@ -303,6 +312,12 @@ void tick(Actors& actors, const Config& config, const WorldKit::Camera& camera, 
                                 retropp::IntRect{.x = 0, .y = 0, .width = map.width * layout.cellSize,
                                                  .height = map.height * layout.cellSize},
                                 held && live->confinement == Confinement::Area, others};
+            if (live->pushed) {
+                const retropp::Vec2i by = *live->pushed;
+                live->pushed.reset();
+                live->mover->push(by, solids);
+                continue;
+            }
             if (live->actor->mover.kind()->readsValues()) {
                 gather(*live);
             }
@@ -423,6 +438,11 @@ void tick(Actors& actors, const Config& config, const WorldKit::Camera& camera, 
                     detail::startScripts(target, row.trigger.kind, Any, values);
                 }
             }
+        }
+        const std::vector<std::pair<std::uint32_t, int>> raised = std::move(target.raised);
+        target.raised.clear();
+        for (const auto& [kind, side] : raised) {
+            detail::startScripts(target, kind, side, values);
         }
         target.started = true;
     }

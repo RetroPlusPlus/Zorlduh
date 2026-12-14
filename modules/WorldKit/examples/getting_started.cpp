@@ -323,7 +323,8 @@ struct RoverShape {
 };
 
 // The program's own mover: `speed` pixels a tick on each axis of its heading, a pixel at a time, stopping
-// where its box would meet a solid, and facing the last axis it was headed along.
+// where its box would meet a solid, and facing the last axis it was headed along; pushed, it moves the
+// same way and keeps its facing.
 class Rover {
 public:
     explicit Rover(retropp::Vec2i& at) : at_(&at) {}
@@ -338,22 +339,14 @@ public:
         if (dy != 0) {
             facing_ = dy > 0 ? retropp::Dir::Down : retropp::Dir::Up;
         }
-        for (const retropp::Vec2i unit : {retropp::Vec2i{.x = dx, .y = 0}, retropp::Vec2i{.x = 0, .y = dy}}) {
-            if (unit.x == 0 && unit.y == 0) {
-                continue;
-            }
-            for (int n = 0; n < config.speed; ++n) {
-                const retropp::IntRect next{.x = at_->x + unit.x + config.collision.x,
-                                            .y = at_->y + unit.y + config.collision.y,
-                                            .width = config.collision.width,
-                                            .height = config.collision.height};
-                if (solids.solidBox(next)) {
-                    break;
-                }
-                at_->x += unit.x;
-                at_->y += unit.y;
-            }
-        }
+        step(config, {.x = dx, .y = 0}, config.speed, solids);
+        step(config, {.x = 0, .y = dy}, config.speed, solids);
+    }
+
+    // Moves the rover by `by` against the solids, facing as it was: how Actors::push moves it.
+    void push(const RoverConfig& config, retropp::Vec2i by, const ActorKit::Solids& solids) {
+        step(config, {.x = by.x > 0 ? 1 : by.x < 0 ? -1 : 0, .y = 0}, by.x < 0 ? -by.x : by.x, solids);
+        step(config, {.x = 0, .y = by.y > 0 ? 1 : by.y < 0 ? -1 : 0}, by.y < 0 ? -by.y : by.y, solids);
     }
 
     [[nodiscard]] retropp::Dir facing() const { return facing_; }
@@ -364,6 +357,24 @@ public:
     [[nodiscard]] const retropp::AnimationFrame& frame(const RoverConfig& config) const { return config.frame; }
 
 private:
+    // Up to `count` pixels by `unit`, stopping where the collision box would meet a solid.
+    void step(const RoverConfig& config, retropp::Vec2i unit, int count, const ActorKit::Solids& solids) {
+        if (unit.x == 0 && unit.y == 0) {
+            return;
+        }
+        for (int n = 0; n < count; ++n) {
+            const retropp::IntRect next{.x = at_->x + unit.x + config.collision.x,
+                                        .y = at_->y + unit.y + config.collision.y,
+                                        .width = config.collision.width,
+                                        .height = config.collision.height};
+            if (solids.solidBox(next)) {
+                return;
+            }
+            at_->x += unit.x;
+            at_->y += unit.y;
+        }
+    }
+
     retropp::Vec2i* at_;
     retropp::Dir facing_ = retropp::Dir::Down;
 };

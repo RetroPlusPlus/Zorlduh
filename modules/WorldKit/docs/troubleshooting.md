@@ -195,8 +195,10 @@ does, and its reach and `atEdge` wait.
 |---|---|
 | Its trigger has yet to happen to this actor. | See the next three sections for Interact, touch, and near. |
 | The script's `when` was false at the moment the trigger happened. | `when` is tested once, when the trigger happens. Make the condition true before the trigger, or start the script on `ActorKit::Becomes` of the condition's value. |
-| The script has a `from`, and its trigger is touch, near, enter, or becomes. | Leave `from` at `Any`: a side applies to `Interact` and to triggers bound to `actedOn`. |
-| Its `on` is a trigger of your own that the trigger map leaves out, or the map is missing from the config. | Add the row, and set `.triggers` in your `ActorKit::Config` ([triggers.md](triggers.md#triggers-of-your-own)). |
+| The script has a `from`, and its trigger is touch, near, enter, or becomes. | Leave `from` at `Any`: a side applies to `Interact`, to triggers bound to `actedOn`, and to raised triggers. |
+| Its `on` is a trigger of your own that the trigger map leaves out, or the map is missing from the config. | Add the row, and set `.triggers` in your `ActorKit::Config` ([triggers.md](triggers.md#triggers-of-your-own)); or, for a trigger your code sets off, raise it ([actors.md](actors.md#raise)). |
+| Its trigger is raised with `Actors::raise` from another side than its `from`. | Raise it with the side the script names, or set the script's `from` to `Any`. |
+| Its trigger is raised on another actor, or with the default `ScriptKit::Trigger{}`. | Raise it on the actor whose script it is, with the script's own trigger. |
 | Its `on` is `ActorKit::Enter` and the actor is in another area than the camera. | It starts when the camera comes into the actor's area. An actor your code moves into the camera's area with `moveTo` keeps its `Enter` scripts off. |
 | Its `on` is `ActorKit::Becomes(value)` and the value was already true on the actor's first tick. | The trigger happens when the value goes from false to true. Start it false. |
 | The script is still running from an earlier trigger. | See [A script answers its trigger once](#a-script-answers-its-trigger-once). |
@@ -306,6 +308,7 @@ replaced one another. Count with a command ([scripts.md](scripts.md#count-with-a
 | The camera is in a scroll or a fade, and walking waits until it ends. | Keep calling `camera.follow` every tick so the transition finishes. |
 | `tick` is skipped for the actor's set. | Call `tick` once per tick for each `Actors` value. |
 | It is frozen. | A frozen actor stands. Wake it ([actors.md](actors.md#freeze-wake-and-frozen)). |
+| Your code pushes it on every tick. | A push takes the place of the walk it is used in ([actors.md](actors.md#push)). Stop pushing once the knockback or the hold is over. |
 | It is held by something solid. | See [An actor is held in place](#an-actor-is-held-in-place). |
 | The mover itself stands. | For a `TopDownMovement` walker, see that module's `docs/troubleshooting.md`, "The walker stands still". |
 
@@ -318,6 +321,8 @@ replaced one another. Count with a command ([scripts.md](scripts.md#count-with-a
 | The other actor is the player, and the walker's `solidToPlayer` is false. | Leave `solidToPlayer` at its default, `true` ([actors.md](actors.md#actor)). |
 | The walker's own collision shape is empty. | Set the shape in the mover's config. |
 | The actor was put there by `spawn` or `moveTo`, which place it exactly, walls included. | Choose a position in open ground. |
+| It was pushed with `Actors::push`, and its `mover` is empty: such an actor is moved by its push outright. | Give it a mover with a `push`, or test the solids yourself before you push it. |
+| It was pushed, and its own mover's `push` moves it straight through the solids. | Test each step with `solids.solidBox` in the mover's `push` ([movers.md](movers.md#a-mover-of-your-own)). |
 | The map's walkable value differs from the layout's `open`. | Set `open` in your `WorldKit::Layout`. |
 | The two boxes already overlapped as the walk began: two solid actors that overlap walk apart ([movers.md](movers.md#what-a-mover-collides-with)). | Spawn and move actors apart. For a gate that shuts while a walker stands in it, have its script wait until the box is clear: `waitWhile(ActorKit::Touched)` before the `set`, with `ActorKit::On::Touch` in the walker's `setsOff`. |
 
@@ -411,8 +416,9 @@ Touch, near, Interact, and solidity work within one `Actors` value.
 | `ActorKit::Actors::spawn` | `std::invalid_argument`, `…the value with id N is listed twice in ownValues` | a value is listed twice in `ownValues` |
 | `ActorKit::Actors::spawn` | `std::invalid_argument`, `…a null script` | a script in `scripts` is a null pointer |
 | `ActorKit::Actors::spawn` | `std::logic_error`, ScriptKit's | ScriptKit refuses the actor's scripts: two of one name, a script naming one outside the list, a script that calls itself, an interrupt ring |
-| `Actors::place`, `position`, `box`, `facing`, `touching`, `moveTo`, `key`, `fresh`, `get`, `set`, `act`, `processor`, `confinement`, `freeze`, `wake`, `frozen`, and `player(id)` with an id other than `kNoId` | `std::out_of_range`, `ActorKit::Actors: no live actor has id N` | the id's actor was removed, or the set has yet to hand the id out |
+| `Actors::place`, `position`, `box`, `facing`, `touching`, `moveTo`, `key`, `fresh`, `get`, `set`, `part`, `act`, `push`, `raise`, `processor`, `confinement`, `freeze`, `wake`, `frozen`, and `player(id)` with an id other than `kNoId` | `std::out_of_range`, `ActorKit::Actors: no live actor has id N` | the id's actor was removed, or the set has yet to hand the id out |
 | `Actors::get`, `Actors::set` | `std::out_of_range`, `ActorKit::Actors: actor N owns no value with id V` | the value is outside the actor's `ownValues` |
+| `Actors::push` | `std::logic_error`, `ActorKit::Actors::push: actor N has a mover whose type has no push` | the actor's mover is of a type that lacks a `push` member ([movers.md](movers.md#a-mover-of-your-own)) |
 | the `TriggerMap` constructor | `std::invalid_argument`, `ActorKit::TriggerMap: trigger N is bound twice` | a trigger is bound twice |
 | `ActorKit::lookOf` | `std::out_of_range` | the slot is past the sheet's last |
 | `ActorKit::tick` | `std::invalid_argument`, `ActorKit::tick: the config names no world` | `config.world` is null |

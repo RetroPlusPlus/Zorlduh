@@ -11,12 +11,12 @@ New to the module? Read [getting-started.md](getting-started.md), then [concepts
 |---|---|
 | [getting-started.md](getting-started.md) | A complete example program, explained step by step. |
 | [concepts.md](concepts.md) | How the module works: the config, the walker, the position, the three ways to move a walker, facing, sprites, lifetimes. |
-| [collision.md](collision.md) | Solids and collision shapes. Reference for `CollisionShape`, `TileCollision`, `CellValue` and `SolidQuery`. Limits and cost. |
+| [collision.md](collision.md) | Solids and collision shapes. Reference for `CollisionShape`, `TileCollision`, `CellValue`, and `SolidQuery`. Limits and cost. |
 | [routes.md](routes.md) | Moving a walker along the engine's `SpritePath`. Reference for `routeFrom` and `follow`. |
 | [how-to.md](how-to.md) | Recipes for specific tasks. |
-| [troubleshooting.md](troubleshooting.md) | Symptoms, causes and fixes. Compile errors and exceptions. |
+| [troubleshooting.md](troubleshooting.md) | Symptoms, causes, and fixes. Compile errors and exceptions. |
 | [testing.md](testing.md) | Testing code that uses the module. |
-| [walker.md](walker.md) | Reference for `WalkerConfig`, `Walker`, `InputWalker`, `WalkerSprite`, `readDirections` and the direction types. |
+| [walker.md](walker.md) | Reference for `WalkerConfig`, `Walker`, `InputWalker`, `WalkerSprite`, `readDirections`, and the direction types. |
 
 ## Find it by task
 
@@ -28,7 +28,7 @@ New to the module? Read [getting-started.md](getting-started.md), then [concepts
 | Move in four directions only | [how-to.md](how-to.md#move-in-four-directions-only) |
 | Use eight directions of art | [how-to.md](how-to.md#give-the-diagonals-their-own-sprites) |
 | Use a round or polygon collision shape | [collision.md](collision.md#collision-shapes) |
-| Make doors, blocks or other walkers solid | [collision.md](collision.md#solids), [how-to.md](how-to.md#stop-walkers-walking-through-each-other) |
+| Make doors, blocks, or other walkers solid | [collision.md](collision.md#solids), [how-to.md](how-to.md#stop-walkers-walking-through-each-other) |
 | Move a walker from my own code | [how-to.md](how-to.md#push-a-walker), [how-to.md](how-to.md#move-a-walker-with-your-own-mover) |
 | Walk the player through a scripted scene | [how-to.md](how-to.md#walk-the-player-along-a-route) |
 | Keep walkers in a `std::vector` or copy my game state | [concepts.md](concepts.md#lifetimes), [how-to.md](how-to.md#keep-a-walker-and-its-position-in-one-value) |
@@ -75,7 +75,8 @@ New to the module? Read [getting-started.md](getting-started.md), then [concepts
 | Four facings, with the press order for input | [concepts.md](concepts.md#facing) |
 | 4 or 8 sprite directions, a walk animation for each | [concepts.md](concepts.md#sprite-directions) |
 | Walking by a heading from the game's own code | [how-to.md](how-to.md#wander-against-walls) |
-| Routes, waits, playback modes and detours, through the engine's `SpritePath` | [routes.md](routes.md) |
+| Pushing a walker against walls with its facing kept: a knockback, a conveyor belt | [walker.md](walker.md#push) |
+| Routes, waits, playback modes, and detours, through the engine's `SpritePath` | [routes.md](routes.md) |
 | Movement slower than a pixel per tick, on a route | [how-to.md](how-to.md#walk-slower-than-a-pixel-a-tick) |
 | Collision shapes: box, any `ShapePoints`, polygon through anchors | [collision.md](collision.md#collision-shapes) |
 | Solids from a collision map or any callable | [collision.md](collision.md#solids) |

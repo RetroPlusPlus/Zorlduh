@@ -94,6 +94,11 @@ public:
     // A copy of this mover bound to `position`.
     [[nodiscard]] virtual std::unique_ptr<MoverState> copyFor(retropp::Vec2i& position) const = 0;
     virtual void walk(const DriveInput& drive, const Solids& solids) = 0;
+    // Whether the mover's type has a push.
+    [[nodiscard]] virtual bool pushes() const noexcept = 0;
+    // Moves the mover by `by` against `solids` through its type's push; a mover whose type lacks one
+    // stays where it is.
+    virtual void push(retropp::Vec2i by, const Solids& solids) = 0;
     [[nodiscard]] virtual retropp::Dir facing() const = 0;
     // The bounds of the mover's collision shape, relative to the actor's position.
     [[nodiscard]] virtual retropp::IntRect box() const = 0;
@@ -137,6 +142,12 @@ struct Heading {
 template <class Drive>
 inline constexpr bool isDirValue = std::same_as<Drive, ScriptKit::Value<retropp::Dir>>;
 
+// Whether a mover of type M under a Config has push(const Config&, retropp::Vec2i, const Solids&).
+template <class M, class Config>
+inline constexpr bool hasPush = requires(M mover, const Config& config, retropp::Vec2i by, const Solids& solids) {
+    mover.push(config, by, solids);
+};
+
 template <class Drive>
 inline constexpr bool isInputMember = std::is_member_object_pointer_v<Drive>;
 
@@ -179,6 +190,14 @@ public:
             mover_.walk(*config_, Heading{drive.values->get(drive_)}, solids);
         } else {
             mover_.walk(*config_, drive_(*drive.values), solids);
+        }
+    }
+
+    [[nodiscard]] bool pushes() const noexcept override { return hasPush<M, Config>; }
+
+    void push(retropp::Vec2i by, const Solids& solids) override {
+        if constexpr (hasPush<M, Config>) {
+            mover_.push(*config_, by, solids);
         }
     }
 
@@ -252,9 +271,12 @@ private:
 //   - has walk(const Config&, D, const Solids&), for the D the drive hands it;
 //   - has facing() returning a retropp::Dir, collision(const Config&) returning something with
 //     bounds() returning a retropp::IntRect in the position's pixels, and frame(const Config&) returning
-//     a const retropp::AnimationFrame&.
+//     a const retropp::AnimationFrame&;
+//   - for an actor the game pushes with Actors::push, has push(const Config&, retropp::Vec2i, const
+//     Solids&), which moves it by the vector against the solids with its facing kept.
 //
-// TopDownMovement::Walker and TopDownMovement::InputWalker are two such types. `drive` is one of:
+// TopDownMovement::Walker and TopDownMovement::InputWalker are two such types, push included. `drive` is
+// one of:
 //
 //   - a member of the game's input value, `D Input::*`: the mover is walked with `input.*drive` each
 //     tick (&Input::move);

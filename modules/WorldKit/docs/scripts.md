@@ -20,6 +20,7 @@ This page covers what ActorKit adds.
 - [Scripts on an actor](#scripts-on-an-actor)
 - [Values](#values)
 - [When a request is written](#when-a-request-is-written)
+- [Start a script from your game: raise](#start-a-script-from-your-game-raise)
 - [Share a script with a function](#share-a-script-with-a-function)
 - [Commands](#commands)
 - [Count with a command](#count-with-a-command)
@@ -85,7 +86,7 @@ in the body and its own waits.
 
 | A script's field | What ActorKit does with it |
 |---|---|
-| `on` | starts the script when that trigger happens to the actor ([triggers.md](triggers.md)) |
+| `on` | starts the script when that trigger happens to the actor ([triggers.md](triggers.md)), or is [raised](#start-a-script-from-your-game-raise) on it |
 | `from` | for an acted-on trigger, starts the script from that side alone ([actors.md](actors.md#side)) |
 | `when` | tests it at the moment the trigger happens; the script starts if it holds |
 | `body` | runs it, one step per tick, in step 6 of the [tick](actors.md#tick) |
@@ -192,6 +193,46 @@ The slime's `hurt` script, hit on tick N with its `Health` at 1:
   ([triggers.md](triggers.md#how-a-trigger-starts-a-script)).
 - **Two scripts that set one value on one tick both read the old worth,** and the later write replaces
   the earlier. To add things up, [count with a command](#count-with-a-command).
+
+## Start a script from your game: raise
+
+To start an actor's scripts from your own code, or from another module, raise a trigger on the actor with
+[`Actors::raise`](actors.md#raise). Its scripts on that trigger start in step 5 of the next tick, as they
+start for a touch: by their `from` and their `when`, and only when off.
+
+A hen that runs right when a door slams on its left:
+
+```cpp
+enum class Game : std::uint8_t { Startled };
+const ScriptKit::Trigger Startled{Game::Startled};
+
+const ScriptKit::Script flee{.name = "flee", .on = Startled, .from = ActorKit::Left,
+                             .body = {set(Heading, retropp::Dir::Right), wait(30), set(Heading, retropp::Dir::None)}};
+```
+
+```cpp
+// Where your game slams the door:
+state.actors.raise(hen, Startled, ActorKit::Left);
+```
+
+`Heading` is a `ScriptKit::Value<retropp::Dir>` in the hen's `ownValues` that drives its mover, and `hen`
+an `ActorKit::Id`.
+
+| Tick | Step | What happens |
+|---|---|---|
+| between N − 1 and N | — | Your code raises `Startled` on the hen, from the left. |
+| N | 5 | `flee` starts. |
+| N | 6 | `flee` asks for `Heading` to become `Right`. |
+| N + 1 | 1 | `Heading` is written. |
+| N + 1 | 3 | The hen walks right, and goes on for 30 ticks. |
+
+- **A raised trigger is complete as it is.** A row in your `TriggerMap` and a `setsOff` entry are for
+  the triggers ActorKit detects; the raise is how `Startled` happens.
+- **Raised from one of your handlers,** during step 1, the scripts start in step 5 of that same tick.
+- **Any trigger can be raised,** ActorKit's own among them: `raise(plate, ActorKit::Touch)` starts the
+  plate's touch scripts with the plate empty.
+- The rules for a raise on a frozen actor, a running script, and two raises at once are in
+  [actors.md](actors.md#raise).
 
 ## Share a script with a function
 

@@ -7,7 +7,9 @@
 //     actors.player(player);                                         // the player among them
 //     const ActorKit::Id hen = actors.spawn(henOf(brown), {Farm, Field}, {40, 32});
 //     actors.confinement(hen, ActorKit::Confinement::Layout);       // the hen roams its layout
-//     actors.freeze(hen);                                            // and holds as it is until woken
+//     actors.push(hen, {2, 0});                                      // knocked 2 px right in its next walk
+//     actors.raise(hen, Startled, ActorKit::Left);                   // its Startled scripts start, from the left
+//     actors.freeze(hen);                                            // the hen holds as it is until woken
 //     actors.remove(hen);
 //
 //     actors.box(player);        // asked, an actor reports where it is: its place, position, box, facing
@@ -79,8 +81,9 @@ struct Live {
           removing(other.removing), solid(other.solid), solidToPlayer(other.solidToPlayer), touched(other.touched),
           touching(other.touching),
           within(other.within), wasTrue(other.wasTrue), queued(other.queued), confinement(other.confinement),
-          frozen(other.frozen), solidKnown(other.solidKnown), shownIn(other.shownIn), shownAt(other.shownAt),
-          freshReported(other.freshReported), keyPhase(other.keyPhase) {}
+          frozen(other.frozen), solidKnown(other.solidKnown), pushed(other.pushed), raised(other.raised),
+          shownIn(other.shownIn), shownAt(other.shownAt), freshReported(other.freshReported),
+          keyPhase(other.keyPhase) {}
 
     Live& operator=(const Live&) = delete;
 
@@ -107,6 +110,9 @@ struct Live {
     Confinement confinement = Confinement::Area;   // what its walk is held inside, unless it is the player
     bool frozen = false;       // Actors::freeze: it holds as it is, and the tick passes over it
     bool solidKnown = false;   // its `solid` has been worked out at least once
+
+    std::optional<retropp::Vec2i> pushed;                // Actors::push: moved by this in its next walk
+    std::vector<std::pair<std::uint32_t, int>> raised;   // Actors::raise: trigger kinds and sides, in order
 
     WorldKit::Place shownIn{};     // where it was when the last tick began: what the last frame showed
     retropp::Vec2i shownAt{};
@@ -360,6 +366,48 @@ public:
     template <retropp::ActionLike A>
     void act(Id id, A action) {
         require(id).queued.push_back(retropp::actionId(action));
+    }
+
+    // Pushes the actor by `by`, in its area's pixels, in its next walk: its mover is moved by `by` against
+    // what is solid to it — its map, the other solid actors, and its confinement, as a walk is — in place
+    // of being walked by its drive, with its facing kept and its walk animation at frame 0. A push of
+    // {0, 0} stands it where it is for that walk. One push a walk: a second call before the walk replaces
+    // the first. The walk is the tick's walking step: a frozen actor's push waits for its first tick awake,
+    // and every push waits while the camera's transition runs. An actor whose `mover` is empty is moved by
+    // `by` outright, walls included. Throws std::logic_error naming the actor when its mover's type lacks a
+    // push (mover.h).
+    void push(Id id, retropp::Vec2i by) {
+        detail::Live& live = require(id);
+        if (live.mover && !live.mover->pushes()) {
+            throw std::logic_error("ActorKit::Actors::push: actor " + std::to_string(id) +
+                                   " has a mover whose type has no push");
+        }
+        live.pushed = by;
+    }
+
+    // Sets off `trigger` on the actor, from `side` (one of Side): in the triggers step of the next tick —
+    // of the same tick, raised from a handler — each of its scripts whose `on` is of the trigger's kind
+    // starts as a touch starts it: its `from` is Any or `side`, its `when` holds, and it is off. Any
+    // trigger starts this way, the game's or ActorKit's own; a trigger map row and a `setsOff` entry are
+    // for the triggers tick detects. Raises are kept in the order made and each sets its trigger off once;
+    // a frozen actor's wait for its first tick awake. A trigger of kind 0, the default ScriptKit::Trigger,
+    // is dropped.
+    void raise(Id id, ScriptKit::Trigger trigger, int side = Any) {
+        detail::Live& live = require(id);
+        if (trigger.set()) {
+            live.raised.emplace_back(trigger.kind, side);
+        }
+    }
+
+    // The first of the actor's `parts` that holds a T, or nullptr.
+    template <class T>
+    [[nodiscard]] const T* part(Id id) const {
+        for (const AnyPart& held : require(id).actor->parts) {
+            if (const T* found = held.as<T>()) {
+                return found;
+            }
+        }
+        return nullptr;
     }
 
     // The actor's script processor, for a readout and for tests.

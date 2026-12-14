@@ -158,7 +158,7 @@ modules/WorldKit/
     world_layers.h                  AreaLayerKey, ActorsKey, TopZ, ViewStencil, WorldLayers, Actors, Fade
     scene.h                         SceneLayerKey, SceneActor, Scene (with ActorKit::ActorKit)
   include/ActorKit/
-    actor.h                         Actor, Id, Side, ScriptRef, Scripts, ActionRow, Actions
+    actor.h                         Actor, Id, Side, ScriptRef, Scripts, ActionRow, Actions, AnyPart, Parts
     actors.h                        Confinement, Actors
     mover.h                         movedBy, Mover, Solids
     look.h                          Look, lookOf, LookRule, Looks

@@ -239,7 +239,8 @@ Every inhabitant moves with a mover of the program's own, a `Rover`:
 
 ```cpp
 // The program's own mover: `speed` pixels a tick on each axis of its heading, a pixel at a time, stopping
-// where its box would meet a solid, and facing the last axis it was headed along.
+// where its box would meet a solid, and facing the last axis it was headed along; pushed, it moves the
+// same way and keeps its facing.
 class Rover {
 public:
     explicit Rover(retropp::Vec2i& at) : at_(&at) {}
@@ -250,7 +251,8 @@ public:
 
 `walk` takes a `Way`, four flags, and the `ActorKit::Solids` the scene hands it each tick: the area's
 walls, the solid inhabitants beside it, and what its reach holds it inside. ActorKit takes any mover type
-with a `walk`, a `facing`, a `collision`, and a `frame` ([movers.md](movers.md)); a game with a movement
+with a `walk`, a `facing`, a `collision`, and a `frame`, and a `push` for an actor the program
+[pushes](actors.md#push) ([movers.md](movers.md)); the rover has all five. A game with a movement
 module hands its walkers in the same way. The marker's rover is driven by the input's `way`; each other
 inhabitant's by its own `Heading`, which its scripts set.
 

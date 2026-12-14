@@ -119,7 +119,12 @@ trigger:
   happens again carries on with the wait. For a script that answers every time, keep its body short.
 - **`when` is tested at the moment the trigger happens.** A trigger that finds `when` false is gone;
   when the condition later turns true, the script starts at the trigger's next occurrence.
-- **`from`** applies to [acted-on](#acted-on) triggers. Leave it at `Any` for the others.
+- **`from`** applies to [acted-on](#acted-on) triggers and to raised ones. Leave it at `Any` for the
+  others.
+- **Your code makes a trigger happen with [`Actors::raise`](actors.md#raise).** Any trigger, yours or
+  ActorKit's own, happens to the actor in step 5 of the next tick, from the side you name, by this same
+  table. A trigger you only raise stays out of your `TriggerMap`
+  ([scripts.md](scripts.md#start-a-script-from-your-game-raise)).
 
 ## The detections
 
@@ -324,7 +329,9 @@ const ActorKit::TriggerMap senses{
 - **Your enum and ActorKit's stay apart.** Number your enumerators from 0 as usual; ActorKit's own are
   numbered from `0x40000000`.
 - **Every map binds ActorKit's own `Touch`, `Near`, `Enter`, and `Becomes`.** Your rows are added to them.
-- **A trigger has a row.** A script whose `on` is a trigger outside the map stays off.
+- **A detected trigger has a row.** A script whose `on` is a trigger outside the map starts when your code
+  [raises](actors.md#raise) that trigger on its actor, and then alone. A trigger your code alone sets off
+  — a hit landing, a door slamming — is an enumerator and a `ScriptKit::Trigger`, kept out of the map.
 - **A trigger bound twice** makes the `TriggerMap` constructor throw `std::invalid_argument`.
 
 ## `On`

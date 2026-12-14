@@ -50,6 +50,8 @@ Movement by hand
 - [Follow the player with the camera](#follow-the-player-with-the-camera)
 - [Warp an actor](#warp-an-actor)
 - [Send an actor to another area](#send-an-actor-to-another-area)
+- [Knock an actor back](#knock-an-actor-back)
+- [Hold an actor still while its scripts run](#hold-an-actor-still-while-its-scripts-run)
 
 The scene
 
@@ -72,6 +74,8 @@ Switches, values, and scripts
 - [Share one script among many actors](#share-one-script-among-many-actors)
 - [Give a script something random](#give-a-script-something-random)
 - [Walk toward the player](#walk-toward-the-player)
+- [Start an actor's script from your game](#start-an-actors-script-from-your-game)
+- [Ride a part on an actor](#ride-a-part-on-an-actor)
 
 Sets
 
@@ -617,6 +621,76 @@ if (state.actors.place(hen) == yard && state.actors.box(hen).x >= kYardWidth) {
 - **A scene does all of this for you:** an actor whose reach takes in the next area goes through by
   itself ([Let an actor roam beyond its area](#let-an-actor-roam-beyond-its-area)).
 
+## Knock an actor back
+
+Push the actor a step on each tick of the knockback, before the actors' tick. The push takes the place of
+its walk, stops at walls and solid actors, and keeps its facing:
+
+```cpp
+// One knockback running: whose, the step each tick, and the ticks left.
+struct Knockback {
+    ActorKit::Id actor = ActorKit::kNoId;
+    retropp::Vec2i step{};
+    int ticksLeft = 0;
+};
+```
+
+```cpp
+// When a slime touches the hero from the right: 8 px left over 8 ticks.
+state.knockbacks.push_back({.actor = hero, .step = {-1, 0}, .ticksLeft = 8});
+```
+
+```cpp
+// Each tick, before ActorKit::tick:
+std::erase_if(state.knockbacks, [&](const Knockback& knockback) {
+    return knockback.ticksLeft == 0 || !state.actors.has(knockback.actor);
+});
+for (Knockback& knockback : state.knockbacks) {
+    state.actors.push(knockback.actor, knockback.step);
+    --knockback.ticksLeft;
+}
+ActorKit::tick(state.actors, config, state.camera, input, state);
+```
+
+`state.knockbacks` is a `std::vector<Knockback>` in your state.
+
+| On the ticks of the knockback | The hero |
+|---|---|
+| the pad held toward the slime | moves a pixel away from it each tick, and walks again on the ninth |
+| a wall 3 px behind it | moves 3 px and stands against the wall for the rest |
+| facing the slime as the knockback begins | goes on facing the slime |
+
+- **On a scene,** push through `state.scene.actors()` before `scene.tick`.
+- **The whole distance at once** is one push: `push(hero, {-8, 0})`.
+- **Start one from a script** with a command whose handler adds the knockback; the handler is handed the
+  asking actor's id ([scripts.md](scripts.md#commands)).
+- **A frozen actor's push waits** for its first tick awake, so a knockback on an actor frozen part of the
+  way through finishes once it wakes.
+
+## Hold an actor still while its scripts run
+
+Push it `{0, 0}` on each tick it is held. The push takes the place of its walk, and everything else about
+the actor runs:
+
+```cpp
+// A guard stands still while it talks; its scripts go on running.
+if (state.actors.get(guard, Talking)) {
+    state.actors.push(guard, {0, 0});
+}
+ActorKit::tick(state.actors, config, state.camera, input, state);
+```
+
+`guard` is an `ActorKit::Id` and `Talking` a `ScriptKit::Value<bool>` in the guard's `ownValues`.
+
+| To hold | Use |
+|---|---|
+| its walk alone, with its scripts, waits, triggers, and actions running | `push(id, {0, 0})` on each tick |
+| the whole actor: its walk, its scripts, its waits, and its triggers | [`freeze`](actors.md#freeze-wake-and-frozen), until `wake` |
+| its walk, from inside its scripts | set the value that drives it to `retropp::Dir::None` |
+
+- **One push holds one walk.** Push again on each tick the actor is held.
+- **A walker pushed `{0, 0}` shows its standing frame,** facing the way it faced.
+
 ## Run the world with the scene
 
 Hand the camera to a `WorldKit::Scene`, name the actor it follows, and make the scene's three calls:
@@ -1104,6 +1178,82 @@ ActorKit::Actor ChasingSlime() {
 - **To flee,** swap the comparisons.
 - **The function is handed the actor's own values and ActorKit's six**
   ([movers.md](movers.md#a-function-of-the-actors-values)).
+
+## Start an actor's script from your game
+
+Give the script a trigger of your own and raise it on the actor with `Actors::raise`. The trigger stays
+out of your `TriggerMap`:
+
+```cpp
+enum class Game : std::uint8_t { Rung };
+const ScriptKit::Trigger Rung{Game::Rung};
+
+// A dog heads up toward the house when the bell is rung.
+const ScriptKit::Script answer{.name = "answer", .on = Rung, .body = {set(Heading, retropp::Dir::Up)}};
+```
+
+```cpp
+// Where your game rings the bell: every dog answers on the next tick.
+for (const ActorKit::Id id : state.actors.ids()) {
+    state.actors.raise(id, Rung);
+}
+```
+
+`Heading` is a `ScriptKit::Value<retropp::Dir>` each dog owns and its mover is driven by. An actor whose
+scripts are on other triggers stays as it is.
+
+| To | Write |
+|---|---|
+| start it from one side alone | `.from = ActorKit::Below` on the script, and `raise(id, Rung, ActorKit::Below)` |
+| start it while a condition holds | `.when = Awake` on the script; a raise that finds it false is used up |
+| start it from another module | the module calls `raise` with a trigger of its own |
+| start it from a script of another actor | a command whose handler calls `raise`; it starts in step 5 of the tick the handler runs in |
+
+- **A running script carries on.** A raise that reaches it while it runs leaves it as it is
+  ([actors.md](actors.md#raise)).
+- **A frozen actor's raises wait** for its first tick awake.
+- **For a trigger ActorKit detects,** bind it in your `TriggerMap` instead
+  ([triggers.md](triggers.md#triggers-of-your-own)); a raise sets off every kind of trigger, detected
+  ones included.
+
+## Ride a part on an actor
+
+Put a value of your own type in the actor's `parts`, and read it back by type with `Actors::part`. A
+slime that drops five coins when it dies:
+
+```cpp
+// What a kind of actor gives up when it dies.
+struct Loot {
+    int coins = 0;
+};
+
+const ScriptKit::Command Died{"died"};
+
+const ScriptKit::Script hurt{.name = "hurt", .on = Hit,
+                             .body = {set(Health, Health - 1), when(Health <= 0, {Died(), ActorKit::remove()})}};
+
+ActorKit::Actor Slime() {
+    return {.slot = "actors", .box = {.x = 0, .y = 8, .width = 16, .height = 8}, .solid = true,
+            .ownValues = {{Health, 3}}, .scripts = {&hurt}, .parts = {Loot{.coins = 5}}};
+}
+
+const ActorKit::Handlers<State> handlers{
+    {Died, [](State& state, ActorKit::Id asker, const ScriptKit::Arguments&) {
+         if (const Loot* loot = state.actors.part<Loot>(asker)) {
+             state.coins += loot->coins;
+         }
+     }},
+};
+```
+
+`Health` is a `ScriptKit::Value<int>`, `Hit` a trigger of yours, and `State` your game state's type, with
+an `int coins` member.
+
+- **The handler runs while the slime is live.** `Died()` and `ActorKit::remove()` are written in the order
+  asked, and the removal waits until every request of the step is written.
+- **A part belongs to the kind.** For what changes per actor, use an own value.
+- **A module rides on actors the same way.** It defines a part type, the game puts one in `parts`, and the
+  module reads it with `part`; ActorKit carries the part and leaves its meaning to the module.
 
 ## Keep several sets and choose their layers
 

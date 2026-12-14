@@ -116,7 +116,7 @@ struct DirectionalActions {
 };
 ```
 
-`DirectionalActions` names the four actions in your game's action enum that mean up, down, left and
+`DirectionalActions` names the four actions in your game's action enum that mean up, down, left, and
 right. `ActionName` converts implicitly from any enumerator or integer the engine accepts as an action,
 so you write your own enumerators:
 
@@ -148,7 +148,7 @@ loop.simTick([&](const retropp::InputState& input) {
   `input.player(n)` ([how-to.md](how-to.md#build-a-directionalinput-by-hand)).
 - **The actions must be bound.** The engine reports an action only when it has a binding in the
   `ActionMap` you gave the platform. `retropp::presets::directional(up, down, left, right)` binds the
-  arrow keys, WASD and the d-pad (the engine's `docs/guide/input.md`).
+  arrow keys, WASD, and the d-pad (the engine's `docs/guide/input.md`).
 - **Simulation code that takes plain values** can call `readDirections` where it reads input and pass the
   `DirectionalInput` on. The simulation and its tests then work from plain values.
 
@@ -239,6 +239,8 @@ public:
     template <SolidQuery Q>
     void walk(const WalkerConfig& config, Directions heading, const Q& solids);
     void moveTo(const WalkerConfig& config, retropp::Vec2i to, retropp::Vec2 travel);
+    template <SolidQuery Q>
+    retropp::Vec2i push(const WalkerConfig& config, retropp::Vec2i by, const Q& solids);
 
     void face(retropp::Dir facing) noexcept;
     void face(Facing facing) noexcept;
@@ -350,6 +352,42 @@ ghost.moveTo(ghostConfig, {40, 41}, {0.0f, 0.5f});   // at (40, 41), facing down
 `travel` can be smaller than a pixel and `to` can equal the current position. The stride still
 advances, so a slow mover animates.
 
+### `push`
+
+```cpp
+template <SolidQuery Q>
+retropp::Vec2i push(const WalkerConfig& config, retropp::Vec2i by, const Q& solids);
+```
+
+One tick of being pushed by `by`, colliding with `solids`. It moves the walker along x, then along y, a
+pixel at a time, and stops at the first solid pixel on each axis. Both facings are kept, and the stride
+is reset, so the walker shows frame 0. It returns how far the walker moved.
+
+Use it when something other than the walker's own step moves it and the walker keeps facing the way it
+faced: a knockback, a conveyor belt, a nudge in a cutscene.
+
+```cpp
+const retropp::Vec2i moved = hero.push(heroConfig, {-3, 0}, walls);   // knocked 3 px left, facing kept
+```
+
+| Before | Call | After |
+|---|---|---|
+| at (10, 16), the wall covering x 0–7 | `push(config, {-5, 3}, walls)` | at (8, 19); returns `{-2, 3}` |
+| at (32, 32), facing right | `push(config, {-4, -2}, walls)` | at (28, 30); `facing()` is `Right`, `spriteFacing` as it was |
+| walking, on frame 1 | `push(config, {2, 0}, walls)` | 2 px further right; `moving()` is `false`, frame 0 |
+| anywhere | `push(config, {0, 0}, walls)` | where it was; returns `{0, 0}`; frame 0 |
+
+Watch for:
+
+- **`by` sets the distance, whatever the `speed`.** The walker moves the whole clear length of `by` in the one call. For a
+  knockback spread over several ticks, push a step on each tick ([how-to.md](how-to.md#push-a-walker)).
+- **`push` and `walk` both move the walker.** On a tick the walker is pushed in place of walking, call
+  `push` alone. Calling both moves it twice, and the push leaves it on frame 0.
+- **A walker pushed every tick shows frame 0 throughout.** Each push resets the stride.
+- **An `InputWalker` records presses in `walk` alone.** A direction pressed on a tick the walker is
+  pushed in place of walked is left out of the press order.
+- `solids` is read during the call only.
+
 ### `face`
 
 ```cpp
@@ -388,7 +426,7 @@ bound.
 retropp::Dir facing() const noexcept;
 ```
 
-`Up`, `Down`, `Left` or `Right`. Use it for game logic.
+`Up`, `Down`, `Left`, or `Right`. Use it for game logic.
 
 ### `spriteFacing`
 
@@ -417,6 +455,7 @@ Whether the walk animation is running.
 | a `walk` with an empty heading, or blocked on every axis | `false` |
 | a `moveTo` with non-zero `travel` | `true`, including when the position stayed the same |
 | a `moveTo` with zero `travel` | `false` |
+| a `push` | `false` |
 | `place` | `false` |
 
 Use it to detect a blocked walker:
@@ -522,7 +561,7 @@ protected:
     static retropp::Dir verticalOf(int dy) noexcept;     // Down if dy > 0, otherwise Up
 ```
 
-`stepToward` is one tick of walking toward `(dx, dy)`, where each is -1, 0 or 1. It moves the walker
+`stepToward` is one tick of walking toward `(dx, dy)`, where each is -1, 0, or 1. It moves the walker
 against `solids`, sets the sprite's facing, and advances or resets the stride. It sets `facing()` this
 way:
 
@@ -581,7 +620,7 @@ sprites = {
 | `anchors` | `config.anchors` |
 | every other field | the engine's default |
 
-- **It needs a renderer.** The frame's `atlas`, `tile` and `size` are resolved through the renderer that
+- **It needs a renderer.** The frame's `atlas`, `tile`, and `size` are resolved through the renderer that
   loaded the sheet. It is the only part of the module that needs one.
 - **The key must be unique in the frame and stable for the character.** The engine matches sprites
   between ticks by key (the engine's `docs/guide/sprites.md`, "Identity — `key`").
