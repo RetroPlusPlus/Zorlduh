@@ -1,6 +1,6 @@
 # ActorKit
 
-**Date:** 2026-12-03
+**Date:** 2026-12-13
 **Status:** In testing — the module, its guide, and its example program are in place; the game's own actors
 are built on it next.
 
@@ -66,6 +66,13 @@ A world runs its actors in one of three ways, all in the one module:
   `solidToPlayer`, `true` by default, says whether the actor's own walk stops against its set's player. Set
   false, the actor walks through the player, and the player still stops against it while it is solid. Two
   actors pass through each other both ways when both are passable.
+- **Other code reaches an actor through three calls ActorKit offers for it.** `push` moves an actor by
+  a vector in its next walk, in place of its drive, against the solids its walk would meet and with its
+  facing kept: a knockback, a conveyor belt, an actor held standing while its scripts run. `raise` sets a
+  trigger off on an actor, so the game's code or another module starts its scripts as a touch would, by
+  their side and their condition. `parts` carry values of any type for other modules and the game, read
+  back by type with `part`, and ActorKit leaves their meaning to the reader. A mover pushed has a `push` of
+  its own; TopDownMovement's walkers have one, and a mover that lacks one is refused when pushed.
 
 ## Implementation details
 
@@ -75,10 +82,11 @@ A world runs its actors in one of three ways, all in the one module:
 | the actor entries of the world, and the scene | `modules/WorldKit/include/WorldKit/area.h`, `scene.h` |
 | the guide | WorldKit's one guide, `modules/WorldKit/docs/`: `actors.md`, `triggers.md`, `scripts.md`, `movers.md`, and `farm.md`, the actors' parts of `concepts.md`, `drawing.md`, `how-to.md`, `troubleshooting.md`, and `testing.md`, and `scene.md` |
 | the example program | `WorldKit-example-farm`, `modules/WorldKit/examples/farm/`: a farmyard of three areas run by the scene, its pond rippling under a shader of its own, its hens and its cat hidden at the edge of their areas and brought back by the program, and both walking through the hero |
-| the tests | `tests/test_ActorKit.cpp`, `test_ActorKit_confinement.cpp`, `test_ActorKit_freezing.cpp`, `test_ActorKit_solid_to_player.cpp`, `test_WorldKit_scene.cpp`, `test_WorldKit_scene_actors.cpp` |
+| the tests | `tests/test_ActorKit.cpp`, `test_ActorKit_confinement.cpp`, `test_ActorKit_freezing.cpp`, `test_ActorKit_solid_to_player.cpp`, `test_ActorKit_parts_push_raise.cpp`, `test_WorldKit_scene.cpp`, `test_WorldKit_scene_actors.cpp` |
 
-A tick of a set, in order: requests written, solidity worked out, movers walked (between the camera's
-scrolls and fades), actions performed, triggers worked out, scripts stepped. An actor spawned during a tick takes part
+A tick of a set, in order: requests written, solidity worked out, movers walked or pushed (between the
+camera's scrolls and fades), actions performed, triggers worked out and raised triggers set off, scripts
+stepped. An actor spawned during a tick takes part
 from the next.
 
 ## Open questions / future work
