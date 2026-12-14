@@ -2,7 +2,7 @@
 
 How the module works: the things you write to put a world of areas on screen with actors in it, what each
 one is for, how the camera takes the thing it follows through the openings, how the areas on screen are
-drawn, what a tick does to the actors, and how the scene runs all of it for you.
+drawn, what a tick does to the actors, how the scene runs all of it for you, and how actors fight.
 
 ## Contents
 
@@ -22,6 +22,7 @@ drawn, what a tick does to the actors, and how the scene runs all of it for you.
 - [Movers](#movers)
 - [The scene](#the-scene)
 - [Several sets](#several-sets)
+- [Combat](#combat)
 - [Where each part lives in a game](#where-each-part-lives-in-a-game)
 - [Lifetimes](#lifetimes)
 
@@ -586,6 +587,74 @@ Put actors that touch, block, or act on each other in one set. Use separate sets
 values, or that you draw on different layers. A scene keeps one set. [how-to.md](how-to.md) has a worked
 example.
 
+## Combat
+
+CombatKit, the third header set, `"CombatKit/…"`, reports which actors' strikes meet which actors' bodies,
+and applies the reactions a strike declares. What a hit means — health, death, a drop, a sound — is your
+game's, in the actors' scripts and your own code.
+
+An actor fights through a part it carries, a `CombatKit::Fighter`:
+
+| Piece | What it is | Example |
+|---|---|---|
+| a body | a box that strikes hit, of one team | the hero's 16 × 16 frame, of `Team::Hero` |
+| a strike | a box that hits the bodies of the teams it lists | a sword's 16 × 8 reach ahead of the hero |
+| a hazard | a strike of the fighter's own, out on every tick | spikes; a slime that hurts to touch |
+| a move | startup, active, and recovery ticks, with strikes out through the active ones | a slash of 2, 6, and 4 ticks |
+| a start | a member of your input that starts a move | `{&Input::attack, "slash"}` |
+| a contact | one strike meeting one body, reported once a meeting | the slash meeting the slime |
+
+A body or a strike is a box for each way the actor faces (`Faced`), relative to the actor's top-left, so
+a sword's reach turns with the hero. Each is in play while its `on`, an expression over the actor's
+values, holds: a shield, a jump, a boss's weak point opening.
+
+The reactions are the strike's to declare and the body's to withstand. Each is off at its default:
+
+| Reaction | Declared by | Does |
+|---|---|---|
+| hitstop | the strike | both actors stop for a few ticks |
+| knockback | the strike | the struck is pushed away from the striker, against walls, its facing kept |
+| stun | the strike | the struck stands, its moves waiting |
+| invincibility | the body | the body is out of play for a while after a hit |
+
+These four land on an exact tick and move an actor against walls; a script reacting to a hit runs a tick
+later. Everything slower is a script: a hit sets off `CombatKit::Hurt` on the struck and
+`CombatKit::Hit` on the striker, and writes the strike's payload, a number, to a value the struck fighter
+names.
+
+```cpp
+const ScriptKit::Script hurt{.name = "hurt", .on = CombatKit::Hurt,
+                             .body = {set(Health, Health - Damage), when(Health <= 0, {ActorKit::remove()})}};
+```
+
+`Health` and `Damage` are `ScriptKit::Value<int>`s the slime owns; `Damage` is its fighter's `payload`
+value. One tick of combat comes right after ActorKit's:
+
+```cpp
+ActorKit::tick(state.actors, config, state.camera, input, state);
+CombatKit::tick(state.fighters, state.actors, config, input, state);
+```
+
+`state.fighters` is a `CombatKit::Fighters` beside the set: a row for each fighter, with its move, its
+stop, its stun, and its bodies' invincibility, and the tick's contacts.
+
+| Within one tick | When |
+|---|---|
+| a press starts a move | that tick |
+| a move whose startup is 0 strikes | that tick |
+| a strike meets a body | that tick, as a contact |
+| hitstop, knockback, stun, invincibility | from the next tick |
+| a script on `Hurt` or `Hit` starts | in the next tick's triggers step |
+| what that script asks for is written | the tick after that |
+
+CombatKit reads ActorKit and writes through three calls ActorKit gives it: `push` for knockback and for
+standing still, `raise` for `Hurt` and `Hit`, and `set` of the payload value. Freezing is your game's: a
+hit's hitstop is reported by `fighters.stopped(id)`, and your game freezes the actor.
+
+Beneath the actors, `faced.h`, `move.h`, and `latches.h` stand alone on the engine and ScriptKit: a game
+with a stage of its own places its own boxes each tick and reads the contacts.
+[combat-kit.md](combat-kit.md) has the whole of it.
+
 ## Where each part lives in a game
 
 | Part | Built or called | Lives in |
@@ -601,6 +670,9 @@ example.
 | `camera.solids(world)` | every tick | the tick, handed to whatever moves |
 | `ActorKit::tick`, then `camera.follow(world, box)`, and `moveTo` | every tick | the tick |
 | `WorldLayers`, a layer per area over `Sprites`, `Fade` | every frame | the components that draw the world |
+| **Combat:** `Fighter` values | once, as parts of `Actor` values | with your loaded data |
+| `Fighters` | at startup, beside its `Actors` | the game state |
+| `CombatKit::tick`, and the freeze of each stopped fighter | every tick, after `ActorKit::tick` | the tick |
 | **The scene:** `Scene` | once, from the world, the camera, and the game's `ActorKit::Config` | the game state, in place of the `Camera` and the `Actors` |
 | `scene.tick(input, state)` | every tick | the tick, in place of `tick`, `follow`, and the moving lines |
 | `scene.layers(state)`, `scene.fade()` | every frame | the frame, in place of `WorldLayers`, the layers per area, and `Fade` |
@@ -628,6 +700,8 @@ What the module keeps a pointer to, and what it copies.
 | `Config::triggers` | copied into the config |
 | the mover's config in `movedBy` | copied, and shared by every actor spawned from the value |
 | the `retropp::EngineConfig` an `Actors` is given | copied; a scene reads `EngineConfig::active` |
+| a `Fighter` part | copied into the actor value, and shared by every actor spawned from it |
+| a `Fighters` | a plain value in your state beside its `Actors`; it keeps the `EngineConfig`'s timing, and a copy fights on by itself |
 | a copy of your state | carries the whole scene, or the camera and every actor: saving and loading is copying your state |
 | the result of `WorldLayers`, `Sprites`, `layers` | vectors you own; the sprite and tile spans behind the layers are kept under each layer's key until the next frame |
 

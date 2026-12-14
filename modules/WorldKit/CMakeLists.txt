@@ -1,12 +1,16 @@
-# The WorldKit module: header-only, in two targets that share the include directory.
+# The WorldKit module: header-only, in three targets that share the include directory.
 #
-#   WorldKit::WorldKit  the world, its solids, its camera, and its layers (headers "WorldKit/…"), on the
-#                       targets retropp::engine, LayerKit::LayerKit and CameraKit::CameraKit.
-#   ActorKit::ActorKit  the actors of a WorldKit world (headers "ActorKit/…"), on WorldKit::WorldKit and
-#                       the targets LayerKit::LayerKit and ScriptKit::ScriptKit. Defined when the project
-#                       has the target ScriptKit::ScriptKit as this directory is added. "WorldKit/scene.h",
-#                       the scene, includes ActorKit's headers: a game that includes it links
-#                       ActorKit::ActorKit.
+#   WorldKit::WorldKit    the world, its solids, its camera, and its layers (headers "WorldKit/…"), on the
+#                         targets retropp::engine, LayerKit::LayerKit, and CameraKit::CameraKit.
+#   ActorKit::ActorKit    the actors of a WorldKit world (headers "ActorKit/…"), on WorldKit::WorldKit and
+#                         the targets LayerKit::LayerKit and ScriptKit::ScriptKit. Defined when the project
+#                         has the target ScriptKit::ScriptKit as this directory is added. "WorldKit/scene.h",
+#                         the scene, includes ActorKit's headers: a game that includes it links
+#                         ActorKit::ActorKit.
+#   CombatKit::CombatKit  bodies, strikes, moves, and the contact between them (headers "CombatKit/…"), on
+#                         ActorKit::ActorKit. Defined when ActorKit::ActorKit is. Its headers faced.h,
+#                         move.h, and latches.h include the engine and ScriptKit alone, for a game that
+#                         places its own boxes.
 #
 # A project adds this directory and links the target for the level it uses.
 add_library(WorldKit INTERFACE)
@@ -21,6 +25,12 @@ if(TARGET ScriptKit::ScriptKit)
     target_include_directories(ActorKit INTERFACE include)
     target_compile_features(ActorKit INTERFACE cxx_std_20)
     target_link_libraries(ActorKit INTERFACE WorldKit::WorldKit LayerKit::LayerKit ScriptKit::ScriptKit)
+
+    add_library(CombatKit INTERFACE)
+    add_library(CombatKit::CombatKit ALIAS CombatKit)
+    target_include_directories(CombatKit INTERFACE include)
+    target_compile_features(CombatKit INTERFACE cxx_std_20)
+    target_link_libraries(CombatKit INTERFACE ActorKit::ActorKit)
 endif()
 
 # Warnings, dead-code removal at link, and a stripped Release build, for each example program.

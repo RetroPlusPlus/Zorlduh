@@ -1,6 +1,7 @@
 # Testing
 
-How to test code that uses the module. The world, the camera, the actors, and the scene are deterministic:
+How to test code that uses the module. The world, the camera, the actors, the scene, and combat are
+deterministic:
 the next state depends on the current state, the world, the config, the input, and your game state alone.
 A test builds a small world in code, ticks in a loop, and asserts the result. Everything but a mover's
 frame runs headless.
@@ -21,6 +22,8 @@ The snippets use `assert`; use your test framework's assertions in their place.
 - [Test what an actor shows](#test-what-an-actor-shows)
 - [Test a saved state](#test-a-saved-state)
 - [Test a scene](#test-a-scene)
+- [Test a fight](#test-a-fight)
+- [Test contact on a stage of your own](#test-contact-on-a-stage-of-your-own)
 - [Test a mover's frame](#test-a-movers-frame)
 
 ## What each part needs
@@ -34,6 +37,8 @@ The snippets use `assert`; use your test framework's assertions in their place.
 | `Sprites`, for actors shown by a look | the same: a `Look` can be filled in by hand |
 | `lookOf` | a `retropp::AtlasManifest`; one filled in by hand works |
 | `Scene` | the same as the actors, with the engine's active config set |
+| `CombatKit::Fighters`, `CombatKit::tick` | the same as the actors |
+| `Faced`, `Timeline`, `Latches` | the engine library alone |
 | `Sprites`, for an actor shown by its mover's frame | a `retropp::Renderer` on a GPU device, with the mover's sheet loaded |
 
 Give a test's walkers an unconditional look and every actor test runs headless: a look that holds is
@@ -505,6 +510,103 @@ assert(running.scene.actor("hidden").hidden());                                 
   match `camera.follow` and `moveTo` tick for tick.
 - **A copied scene runs on by itself,** so a test can copy one, run it forward, and compare with the
   original.
+
+## Test a fight
+
+A fight runs headless over the same world: ActorKit's tick, then CombatKit's, and the contacts and the
+rows asserted tick by tick. A swordsman with a cut of 1, 2, and 1 ticks whose strike stops both actors for
+2 ticks, and a dummy below him with a body alone.
+
+```cpp
+enum class Team : std::uint8_t { Hero, Enemy };
+
+struct Swing {
+    bool attack = false;
+};
+
+struct Fight {
+    ActorKit::Actors actors;
+    WorldKit::Camera camera{0, Room};
+    CombatKit::Fighters fighters;
+};
+
+constexpr retropp::IntRect frame{.x = 0, .y = 0, .width = 16, .height = 16};
+
+const CombatKit::Move cut{.name = "cut", .startup = 1, .active = 2, .recovery = 1,
+                          .strikes = {{.box = CombatKit::Faced::turned({.x = 0, .y = 16, .width = 16, .height = 8}, frame),
+                                       .hits = {Team::Enemy}, .hitstop = 2}}};
+```
+
+```cpp
+const TopDownMovement::WalkerConfig fighterWalk{.collision = frame, .timing = engineConfig.timing};
+const ActorKit::Actor swordsman{
+    .slot = "actors",
+    .ownValues = {{Heading, retropp::Dir::None}},
+    .mover = ActorKit::movedBy<TopDownMovement::Walker>(fighterWalk, Heading),
+    .parts = {CombatKit::Fighter{.bodies = {{.box = frame, .team = Team::Hero}},
+                                 .moves = {cut},
+                                 .starts = {{&Swing::attack, "cut"}}}}};
+const ActorKit::Actor dummy{.slot = "actors", .box = frame,
+                            .parts = {CombatKit::Fighter{.bodies = {{.box = frame, .team = Team::Enemy}}}}};
+
+const ActorKit::Config bare{.world = &world};
+Fight fight{.actors = ActorKit::Actors{engineConfig}, .fighters = CombatKit::Fighters{engineConfig}};
+const ActorKit::Id cutter = fight.actors.spawn(swordsman, here, {40, 40});
+const ActorKit::Id target = fight.actors.spawn(dummy, here, {40, 58});
+
+const auto tick = [&](Swing swing) {
+    ActorKit::tick(fight.actors, bare, fight.camera, swing, fight);
+    CombatKit::tick(fight.fighters, fight.actors, bare, swing, fight);
+};
+
+tick({});                                                     // both take part from here
+tick({.attack = true});                                       // tick 0 of the cut, its startup
+assert(fight.fighters.contacts().empty());
+tick({});                                                     // tick 1: the strike is out
+assert(fight.fighters.contacts().size() == 1);
+assert(fight.fighters.contacts()[0].struck == target);
+assert(fight.fighters.stopped(cutter) && fight.fighters.stopped(target));
+
+fight.actors.freeze(cutter);                                  // as your game freezes the stopped
+tick({});
+tick({});
+assert(fight.fighters.active(cutter)->tick == 1);             // its cut held while frozen
+assert(!fight.fighters.stopped(cutter));                      // its stop ran out
+fight.actors.wake(cutter);
+tick({});
+assert(fight.fighters.active(cutter)->tick == 2);
+```
+
+`world`, `here`, `engineConfig`, and `Heading` are the ones above.
+
+- **Tick both, in order, in one helper.** A test of CombatKit alone still runs ActorKit's tick first:
+  that is where the actors walk, and where pushes and raises land.
+- **A fighter takes part from the tick after its spawn.** Tick once before the first press, or assert
+  `fighters.has(id)` first.
+- **Assert the tick a thing lands on.** Contacts are the last tick's; a knockback shows in the positions
+  from the next tick; a `Hurt` script's request is written two ticks after the hit
+  ([combat-kit.md](combat-kit.md#tick)).
+- **A copied `Fighters`, with its `Actors`, fights on by itself,** so a test can run a copy ahead.
+
+## Test contact on a stage of your own
+
+The pure level runs on the engine alone: place boxes, read, and assert.
+
+```cpp
+CombatKit::Latches latches;
+const std::vector<CombatKit::PlacedStrike> flame{
+    {.owner = 1, .index = 0, .box = {.x = 0, .y = 0, .width = 8, .height = 8}, .hits = {Team::Hero}, .again = 4}};
+const std::vector<CombatKit::PlacedBody> heroBody{
+    {.owner = 2, .index = 0, .box = {.x = 4, .y = 4, .width = 8, .height = 8}, .team = Team::Hero}};
+
+std::vector<int> hits;
+for (int tick = 0; tick < 9; ++tick) {
+    if (!latches.read(flame, heroBody).empty()) {
+        hits.push_back(tick);
+    }
+}
+assert((hits == std::vector<int>{0, 4, 8}));
+```
 
 ## Test a mover's frame
 

@@ -1,7 +1,7 @@
 # Troubleshooting
 
-Symptoms, their causes, and the fix for each: first the world, the camera, and the scene, then the actors.
-The last two sections list every compile error and every exception of both header sets.
+Symptoms, their causes, and the fix for each: first the world, the camera, and the scene, then the actors,
+then combat. The last sections list every compile error and every exception of the three header sets.
 
 ## Contents
 
@@ -40,6 +40,19 @@ The actors
 - [An actor stands beyond its area's edge](#an-actor-stands-beyond-its-areas-edge)
 - [The hero walks off the screen](#the-hero-walks-off-the-screen)
 - [Actors in two sets pass through each other](#actors-in-two-sets-pass-through-each-other)
+
+Combat
+
+- [A strike lands on nothing](#a-strike-lands-on-nothing)
+- [A strike lands more than once](#a-strike-lands-more-than-once)
+- [A move starts again while the button is held](#a-move-starts-again-while-the-button-is-held)
+- [A press goes unanswered](#a-press-goes-unanswered)
+- [A Hurt script stays off](#a-hurt-script-stays-off)
+- [An actor dies on its first hit](#an-actor-dies-on-its-first-hit)
+- [A stopped actor keeps moving](#a-stopped-actor-keeps-moving)
+- [A knocked-back actor goes through a wall](#a-knocked-back-actor-goes-through-a-wall)
+- [A knockback goes the wrong way, or nowhere](#a-knockback-goes-the-wrong-way-or-nowhere)
+- [A fighter's members throw](#a-fighters-members-throw)
 
 Reference
 
@@ -376,6 +389,87 @@ Touch, near, Interact, and solidity work within one `Actors` value.
 | have them touch, block, or act on each other | spawn them into the same `Actors` value |
 | have one react to an event in the other | exchange through a value of your game's, with both sets ticked under the same bindings ([how-to.md](how-to.md#keep-several-sets-and-choose-their-layers)) |
 
+## A strike lands on nothing
+
+| Cause | Fix |
+|---|---|
+| The body's team is missing from the strike's `hits`, or the body's team is `Team{}`. | List the team: `.hits = {Team::Enemy}`, and give every body a `team`. |
+| The body is the striker's own. | A strike passes over its own actor's bodies. |
+| Both actors are solid and their bodies are their collision boxes, so they stop side by side. | Make the one that hurts to touch passable, `solid = false` and `solidToPlayer = false`, or reach its body and strike past its collision box ([combat-kit.md](combat-kit.md#body)). |
+| The body or the strike has an `on` that is false, or the body is invincible. | Read `fighters.invincible(id)`, and the values `on` reads. |
+| The strike is a move's, and the move is past its active ticks, or its `active` is 0. | Give the move `active` ticks; the strike is out through them alone. |
+| The strike's box faces the wrong way. | A `Faced` made from one box is that box every way; use `Faced::turned` or four boxes for a reach ahead. |
+| The two actors are in different areas. | Contact is read area by area. |
+| `CombatKit::tick` is left out of the tick, or called before `ActorKit::tick`. | Call it each tick, right after `ActorKit::tick`. |
+| The actor was spawned this tick. | A fighter takes part from the tick after its spawn: `fighters.has(id)` turns true then. |
+
+## A strike lands more than once
+
+| Cause | Fix |
+|---|---|
+| The strike's `again` is above 0. | `again` hits a body it stays on every `again` ticks; leave it at 0 for one hit. |
+| The move started again: each activation hits each body once. | That is the move's next swing. |
+| The body was out of play and came back while the strike lay on it. | A body back in play meets anew: invincibility running out under a hazard hits again. |
+| The fighter has two strikes on the body. | Each strike makes its own contact. |
+
+## A move starts again while the button is held
+
+A start's member is read on every tick the fighter may start a move. Set the member from the press
+alone, as `justPressed` reads it, for one move a press ([combat-kit.md](combat-kit.md#start)).
+
+## A press goes unanswered
+
+| Cause | Fix |
+|---|---|
+| A move plays outside its cancel window. | Presses during it are passed over: give it a `cancel` window, or buffer the press ([combat-kit.md](combat-kit.md#start)). |
+| The fighter is stunned, stopped, or its actor frozen. | Presses are read again once it is free. |
+| An earlier start in `starts` started its move on that tick. | The first start whose member is true and whose move may start, starts. |
+| A move was begun with `begin` for that tick. | A begun move comes first. |
+| The move has 0 ticks. | Give it `startup`, `active`, or `recovery` ticks. |
+
+## A Hurt script stays off
+
+| Cause | Fix |
+|---|---|
+| Its `from` is a side the striker lies off. | `from` is the side the other actor lies on; leave it `Any` for every side ([combat-kit.md](combat-kit.md#hit-hurt-on)). |
+| It is running from an earlier hit. | A running script is left running; a second hit starts it once it ends. |
+| Its `when` is false. | The raise is used up; check the values `when` reads. |
+| It is checked on the tick of the hit. | It starts in the next tick's triggers step. |
+
+## An actor dies on its first hit
+
+A script that sets a value and then reads it stops at the read until the `set` is written, on the next
+tick. `set(Health, Health - Damage), when(Health <= Damage, …)` reads the new health there, already
+lowered. Test the new value: `when(Health <= 0, …)` ([combat-kit.md](combat-kit.md#hit-hurt-on)).
+
+## A stopped actor keeps moving
+
+CombatKit reports hitstop and holds the fighter's own move, stun, knockback, and invincibility; the
+actor's walk and scripts are ActorKit's. Freeze each fighter `fighters.stopped(id)` reports, and wake it
+when the stop runs out ([combat-kit.md](combat-kit.md#stopped-and-stunned)).
+
+## A knocked-back actor goes through a wall
+
+| Cause | Fix |
+|---|---|
+| The actor's `mover` is empty. | A push moves an actor whose mover is empty outright, walls included: give it a mover with a `push`. |
+| The wall is a solid actor whose box overlaps the pushed one as the walk begins. | Two solid actors that overlap walk apart; place them apart. |
+
+## A knockback goes the wrong way, or nowhere
+
+| Cause | Fix |
+|---|---|
+| The two actors' boxes share one center. | The direction is `Dir::None`, and the struck stays where it is. |
+| The striker lies diagonally, as far to one side as above or below. | The push runs along the horizontal. |
+| The struck is in hitstop. | The knockback starts after the stop. |
+| The strike's `knockback.pixels` is 0. | Set the pixels. |
+
+## A fighter's members throw
+
+`Fighters::active`, `begin`, `cancel`, `stopped`, `stunned`, and `invincible` throw for an actor whose row is
+missing: one spawned since the last `CombatKit::tick`, one removed, or one whose parts lack a `Fighter`.
+Check `fighters.has(id)` first.
+
 ## Compile errors
 
 | Code that fails to compile | Cause | Fix |
@@ -392,6 +486,9 @@ Touch, near, Interact, and solidity work within one `Actors` value.
 | `call(toggle(Open))`, or `stop` or `restart` of a script made by a function | Those three keep the address of a script that outlives the body. | Name a script constant, listed by address. |
 | `set(Health, true)`, `when(Health, {…})`, and other mismatched types in a body | ScriptKit checks value types where a script is written. | See ScriptKit's `docs/scripts.md`, "What does not build". |
 | `actor.position() + step.move` | A `retropp::Vec2i` adds field by field. | Add the fields: `{.x = at.x + step.move.x, .y = at.y + step.move.y}`. |
+| A game state whose `CombatKit::Fighters` member is default-constructed | A `Fighters` is constructed from your `retropp::EngineConfig`. | Write `.fighters = CombatKit::Fighters{engineConfig}`, or give the member a default initializer. |
+| `.starts = {{&Input::attack, Move::Slash}}` | A start names its move by its `name`. | Write `{&Input::attack, "slash"}`. |
+| `.team = 1` | A team is your own enumerator. | Write `.team = Team::Hero`. |
 
 ## Exceptions
 
@@ -431,11 +528,24 @@ Touch, near, Interact, and solidity work within one `Actors` value.
 | `ActorKit::tick`, `ActionRow::performed` | `std::logic_error`, `ActorKit: an action is driven by a member of an input type other than the one handed to tick` | an action row's member belongs to another type than the input |
 | `ActorKit::tick` | `std::logic_error`, `ActorKit: a mover is driven by a member of an input type other than the one handed to tick` | a mover's member belongs to another type than the input |
 | `ActorKit::tick`, `ActorKit::Sprites`, `AnyBindings`, `AnyHandlers` | `std::logic_error`, `ActorKit: the config's bindings are written for another state type than the one handed to this call` (or `handlers`) | the state is of another type than the bindings or handlers were written for |
+| `CombatKit::tick` | `std::out_of_range`, `CombatKit: actor N starts the move '…', which its fighter lacks` | a `Start` names a move missing from the fighter's `moves`, on the first tick the fighter is seen |
+| `CombatKit::tick` | `std::out_of_range`, `CombatKit: actor N writes its payload to the value with id V, which is outside its ownValues` | the fighter's `payload` value is missing from the actor's `ownValues` |
+| `CombatKit::tick` | `std::out_of_range`, `CombatKit: actor N: CombatKit::Timeline: move '…' has a cancel window ending at tick T, past its L ticks` | a move's `cancel.to` is past its length |
+| `CombatKit::tick` | `std::out_of_range`, `CombatKit: actor N's fighter reads the value with id V, which is neither its own, ActorKit's, nor bound` | a body's or a strike's `on` reads a value outside the actor's own, ActorKit's six, and your bindings |
+| `CombatKit::tick`, `Start::pressed` | `std::logic_error`, `CombatKit: a start is driven by a member of an input type other than the one handed to tick` | a start's member belongs to another type than the input |
+| `CombatKit::tick` | `std::logic_error`, as `Actors::push` | a fighter whose move `holds`, who is stunned, or who is knocked back has a mover of a type that lacks a `push` |
+| `CombatKit::tick` | what `ActorKit::AnyBindings` throws | the state is of another type than the bindings were written for |
+| `Fighters::active`, `begin`, `cancel`, `stopped`, `stunned`, `invincible` | `std::out_of_range`, `CombatKit::Fighters: actor N has no fighter` | the actor's row is missing ([A fighter's members throw](#a-fighters-members-throw)) |
+| `Fighters::begin` | `std::out_of_range`, `CombatKit::Fighters::begin: actor N has no move '…'` | the fighter lacks a move of that name |
+| `Fighters::invincible` | `std::out_of_range`, `CombatKit::Fighters::invincible: actor N has B bodies, and body I is past them` | the body index is past the fighter's bodies |
+| the `CombatKit::Timeline` constructor | `std::out_of_range`, `CombatKit::Timeline: move '…' has a cancel window ending at tick T, past its L ticks` | a move's `cancel.to` is past its length |
+| `Timeline::start` | `std::out_of_range`, `CombatKit::Timeline::start: move I of N` | the index is past the moves |
+| `Timeline::activeFrom`, `Timeline::length` | `std::out_of_range` | the index is past the moves |
 | `ActorKit::Sprites` | what the mover's `frame` throws | a `TopDownMovement` walker throws `std::logic_error` when the walk animation for its direction is empty |
 | a drive function calling `ScriptKit::Values::get` | `std::out_of_range` | the function reads a value of your game's that the actor's scripts, `solid`, `solidToPlayer`, and looks leave unread ([movers.md](movers.md#a-function-of-the-actors-values)) |
 
 `Actors::has`, `remove`, `size`, `ids`, and `player()` are exception-free, and so are the `Camera` members
-marked `noexcept`. An exception thrown by one of your bindings, handlers, movers, or camera laws passes
+marked `noexcept`, `Fighters::has` and `contacts`, and every member of `Latches` and `Faced`. An exception thrown by one of your bindings, handlers, movers, or camera laws passes
 through.
 
 ## validate's messages

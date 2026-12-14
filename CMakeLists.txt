@@ -41,9 +41,9 @@ add_subdirectory(engine)
 
 # Modules: systems that include nothing from this project, each with its own
 # CMakeLists.txt. ScriptKit, LayerKit, TopDownMovement, TextKit and CameraKit depend
-# on the engine alone; WorldKit composes LayerKit and CameraKit, and its actors,
-# ActorKit, add ScriptKit; WindowKit composes LayerKit and TextKit, and MenuKit composes
-# LayerKit, TextKit and WindowKit. ScriptKit and TopDownMovement are added before
+# on the engine alone; WorldKit composes LayerKit and CameraKit, its actors, ActorKit,
+# add ScriptKit, and its combat, CombatKit, is built on ActorKit; WindowKit composes
+# LayerKit and TextKit, and MenuKit composes LayerKit, TextKit and WindowKit. ScriptKit and TopDownMovement are added before
 # WorldKit, which builds its actors and its farm example on them. Their example programs
 # are built so the examples their guides walk through always compile.
 set(SCRIPTKIT_BUILD_EXAMPLES ON CACHE BOOL "" FORCE)
@@ -62,7 +62,8 @@ set(CAMERAKIT_BUILD_EXAMPLES ON CACHE BOOL "" FORCE)
 add_subdirectory(modules/CameraKit)  # CameraKit::CameraKit — View, Camera, follow
 set(WORLDKIT_BUILD_EXAMPLES ON CACHE BOOL "" FORCE)
 # WorldKit::WorldKit — Area, Opening, Layout, Camera, AreaSolids, WorldLayers, Fade;
-# ActorKit::ActorKit — Actor, Actors, movedBy, TriggerMap, tick, Sprites
+# ActorKit::ActorKit — Actor, Actors, movedBy, TriggerMap, tick, Sprites;
+# CombatKit::CombatKit — Faced, Move, Strike, Latches, Body, Fighter, Fighters, tick
 add_subdirectory(modules/WorldKit)
 
 # Warnings apply to this project's targets only; the engine keeps its own flags.
@@ -97,7 +98,7 @@ target_compile_options(zorlduh-lib PRIVATE ${_zorlduh_warn})
 target_link_libraries(zorlduh-lib PUBLIC retropp::engine LayerKit::LayerKit TopDownMovement::TopDownMovement
                                           TextKit::TextKit CameraKit::CameraKit WorldKit::WorldKit
                                           WindowKit::WindowKit MenuKit::MenuKit ScriptKit::ScriptKit
-                                          ActorKit::ActorKit)
+                                          ActorKit::ActorKit CombatKit::CombatKit)
 
 # ---------------------------------------------------------------------------
 # The game executable.
@@ -178,6 +179,7 @@ zorlduh_add_test(ActorKit_confinement)
 zorlduh_add_test(ActorKit_freezing)
 zorlduh_add_test(ActorKit_solid_to_player)
 zorlduh_add_test(ActorKit_parts_push_raise)
+zorlduh_add_test(CombatKit)
 # The asset tests decode the sheets from the source tree; the maps come from the bytes baked into
 # the test binary.
 target_compile_definitions(zorlduh-test-assets PRIVATE
