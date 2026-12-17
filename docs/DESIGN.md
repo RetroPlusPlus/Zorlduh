@@ -147,9 +147,9 @@ The template's verbs and systems:
   follows one actor named to it; every other actor goes through the openings its reach allows and
   stops, despawns or hides at the edge of it; and each is awake or frozen by a rule of its own — always,
   while its layout is on screen, or while its area is. An actor's own walk stops against the player
-  unless its `solidToPlayer` is false. Actors are a part of the WorldKit module, in place with two example
-  programs, both run by the scene: the world's castle, and a farmyard whose hens and cat hide at the edge
-  of their areas and are brought back by the program. The game runs its world as a scene: the hero, every
+  unless its `solidToPlayer` is false. Actors are a part of the WorldKit module, in place with three example
+  programs, each run by the scene: the world's castle, a farmyard whose hens and cat hide at the edge of
+  their areas and are brought back by the program, and a boxing gym whose fighters CombatKit runs. The game runs its world as a scene: the hero, every
   sign, the rock, and the guarded gate's cast are actors written in it. One wandering enemy comes with
   combat.
 - **The guarded gate:** an obstacle across a way on, built from actors and scripts alone. A guard paces

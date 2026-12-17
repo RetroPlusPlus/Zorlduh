@@ -1,8 +1,8 @@
 # CombatKit
 
-**Date:** 2026-12-14
-**Status:** In testing — the module, its tests, and its guide pages are in place; the scene runs it and an
-example program shows it next, then the game's combat is built on it.
+**Date:** 2026-12-17
+**Status:** In testing — the module, its tests, and its guide pages are in place; WorldKit's scene runs it,
+and an example program, a boxing gym, shows it. The game's combat is built on it next.
 
 ## Concept
 
@@ -21,8 +21,9 @@ hitstop:
 
 An actor fights through a part it carries, a `CombatKit::Fighter`. One call a tick, `CombatKit::tick`,
 right after ActorKit's, starts moves, places every body and strike, finds the contacts, and applies what
-each strike and body declares. What a hit means — health, death, a drop, a sound — is the game's, in the
-actors' scripts and its own code.
+each strike and body declares. On WorldKit's scene that call is the scene's: a game writes its fighters in
+the world and reads them through `scene.fighters()`. What a hit means — health, death, a drop, a sound —
+is the game's, in the actors' scripts and its own code.
 
 ## Design decisions
 
@@ -44,8 +45,12 @@ actors' scripts and its own code.
 - **Each activation hits each body once.** A move entering its active ticks starts its strikes' meetings
   over; a strike's `again` hits a body it stays on every so many ticks.
 - **The module reads ActorKit and writes through three calls ActorKit offers.** `push` for knockback and
-  for standing still, `raise` for `Hit` and `Hurt`, and `set` of the payload value. Freezing is the game's:
-  a hit's hitstop is reported by `Fighters::stopped`, and the game freezes the actor.
+  for standing still, `raise` for `Hit` and `Hurt`, and `set` of the payload value. A hit's hitstop is
+  reported by `Fighters::stopped`, and the freeze belongs to whoever runs the actors.
+- **The scene runs it.** `WorldKit::Scene` keeps a `Fighters` set beside its actors, calls `CombatKit::tick`
+  right after ActorKit's — both held while a scroll or a fade runs — and freezes an actor its fighters
+  report stopped, from the next tick for the stop's length, whatever its awake rule says. A game on the
+  scene writes nothing to wire combat; a game on ActorKit alone makes the call and the freeze itself.
 - **Moves start from the input, from a script, or from the game.** A fighter's `starts` read members of
   the game's input on the tick of the press; `Fighters::begin` starts a move from a handler or the game's
   code. Buffering a press and reading a motion are the game's input code, which sets a start's member.
@@ -58,9 +63,34 @@ actors' scripts and its own code.
 |---|---|
 | the pure level | `modules/WorldKit/include/CombatKit/` — `faced.h`, `move.h`, `latches.h` |
 | the actor level | `modules/WorldKit/include/CombatKit/` — `triggers.h`, `fighter.h`, `fighters.h`, `tick.h` |
-| the target | `CombatKit::CombatKit`, on `ActorKit::ActorKit`, defined in WorldKit's `CMakeLists.txt` |
-| the guide | WorldKit's one guide: `combat-kit.md`, and combat's parts of `concepts.md`, the index, `troubleshooting.md`, and `testing.md`; a "Combat" section of WorldKit's README |
-| the tests | `tests/test_CombatKit.cpp` |
+| the target | `CombatKit::CombatKit`, on `ActorKit::ActorKit`, defined in WorldKit's `CMakeLists.txt`; a game that includes `WorldKit/scene.h` links it |
+| on the scene | `modules/WorldKit/include/WorldKit/scene.h`: `Scene::fighters()`, the tick's step 6, and the awake rule |
+| the example | `modules/WorldKit/examples/gym/`, built as `WorldKit-example-gym`: a boxing ring of one area, its map and art read from PNGs, a boxer, a sparring partner, a heavy bag, a sandbag, and thrown medicine balls |
+| the guide | WorldKit's one guide: `combat-kit.md`, `gym.md`, ten combat recipes in `how-to.md`, "Strikes and flicker" in `drawing.md`, combat in `scene.md`, and combat's parts of `concepts.md`, the index, `troubleshooting.md`, and `testing.md`; a "Combat" section of WorldKit's README |
+| the tests | `tests/test_CombatKit.cpp`, and `tests/test_CombatKit_scene.cpp` for the scene running it |
+
+The gym, a fighter of each kind:
+
+| Actor | Its fighter | What it shows |
+|---|---|---|
+| the boxer | a body out of play for a second after a hit; a jab whose last ticks are a cancel window into a hook; a hook with hitstop, knockback, stun, and a payload of 3 | starts from the input, a cancel window, the four reactions, `holds` |
+| the sparring partner | a body out of play for 750 ms; a jab started by its script through `Fighters::begin`; a payload value | a move started by a script, invincibility and its flicker, `Hurt` by side |
+| the heavy bag | a body in play while it hangs still, and a payload value; a mover of its own whose push leaves it in place | `on` over a value, a fighter that is a body alone |
+| the sandbag | a hazard that crosses the floor | a hazard that moves |
+| a medicine ball | a hazard on a thrown actor, removed by its `Hit` script or when it stops | a projectile, `Hit` |
+
+The program counts the hits the boxer lands and takes from `contacts()`, draws each puncher's glove on
+its strike's box while the punch is out and drops a flickering fighter's sprite, both through the scene's
+`dress` function, and raises its own trigger on the boxer to throw a ball the way it faces.
+
+| Do this in the gym | What you see |
+|---|---|
+| Z, then X in the jab's last ticks | the hook starts over the jab |
+| X with the partner ahead | both freeze for a moment; the partner is knocked back, leans away, flickers, and scores 3 |
+| punch the bag | it swings in place and scores; punches pass it while it swings |
+| stand near the partner | it closes in and jabs; the boxer is knocked back and flickers |
+| walk into the sandbag | it knocks the boxer back |
+| C facing a way | a ball rolls that way, gone on a hit or at the ropes |
 
 A tick of combat, in order: stops counted down; moves advanced and started; invincibility counted down;
 every body and strike placed at the actor's position for the way it faces; contacts read area by area;
@@ -76,9 +106,5 @@ the reactions applied for each contact; the pushes for the next walk handed to A
 
 ## Open questions / future work
 
-- **The scene runs it.** `WorldKit::Scene` gains a `Fighters` set, calls `CombatKit::tick` after ActorKit's,
-  and freezes the stopped by its awake rule.
-- **An example program,** a boxing gym over art of its own: moves with a cancel window, hitstop, stun, a
-  moving hazard, a thrown ball, and the contacts read by the program.
 - **The game's combat:** the hero's sword, the enemies in the lake, the hearts lost, and the restart.
 - **An input module** for a press kept through a move and for motion inputs.
