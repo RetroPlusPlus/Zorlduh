@@ -40,12 +40,14 @@ enable_testing()
 add_subdirectory(engine)
 
 # Modules: systems that include nothing from this project, each with its own
-# CMakeLists.txt. ScriptKit, LayerKit, TopDownMovement, TextKit and CameraKit depend
+# CMakeLists.txt. ScriptKit, LayerKit, TopDownMovement, TextKit, and CameraKit depend
 # on the engine alone; WorldKit composes LayerKit and CameraKit, its actors, ActorKit,
 # add ScriptKit, and its combat, CombatKit, is built on ActorKit; WindowKit composes
-# LayerKit and TextKit, and MenuKit composes LayerKit, TextKit and WindowKit. ScriptKit and TopDownMovement are added before
-# WorldKit, which builds its actors and its farm example on them. Their example programs
-# are built so the examples their guides walk through always compile.
+# LayerKit and TextKit, and MenuKit composes LayerKit, TextKit, and WindowKit. ScriptKit,
+# TopDownMovement, and TextKit are added before WorldKit, which builds its actors on
+# ScriptKit, its farm example on TopDownMovement, and its gym example on TopDownMovement
+# and TextKit. Their example programs are built so the examples their guides walk
+# through always compile.
 set(SCRIPTKIT_BUILD_EXAMPLES ON CACHE BOOL "" FORCE)
 add_subdirectory(modules/ScriptKit)  # ScriptKit::ScriptKit — Value, Expr, Script, ScriptProcessor, Bindings, Handlers
 set(LAYERKIT_BUILD_EXAMPLES ON CACHE BOOL "" FORCE)
@@ -180,6 +182,7 @@ zorlduh_add_test(ActorKit_freezing)
 zorlduh_add_test(ActorKit_solid_to_player)
 zorlduh_add_test(ActorKit_parts_push_raise)
 zorlduh_add_test(CombatKit)
+zorlduh_add_test(CombatKit_scene)
 # The asset tests decode the sheets from the source tree; the maps come from the bytes baked into
 # the test binary.
 target_compile_definitions(zorlduh-test-assets PRIVATE

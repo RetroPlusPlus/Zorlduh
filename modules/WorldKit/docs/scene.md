@@ -9,8 +9,9 @@ tick, how its actors go through openings, when they are awake, how it draws, and
 #include "WorldKit/scene.h"   // Scene, SceneActor, SceneLayerKey
 ```
 
-`scene.h` includes ActorKit's headers, so a game that includes it links `ActorKit::ActorKit`. A game with
-a system of its own for what lives in its world includes the other WorldKit headers alone.
+`scene.h` includes ActorKit's and CombatKit's headers, so a game that includes it links
+`CombatKit::CombatKit`, which links `ActorKit::ActorKit`. A game with a system of its own for what lives in
+its world includes the other WorldKit headers alone.
 
 ## Contents
 
@@ -92,12 +93,12 @@ loop.renderLoop([&] {
 2. **The scene spawns them** into one `ActorKit::Actors` set when it is built, in the order the world is
    written.
 3. **`follow`** names the actor the camera follows. The camera carries it through the openings.
-4. **`tick`** runs every actor and the camera, once a tick.
+4. **`tick`** runs every actor, every fighter among them, and the camera, once a tick.
 5. **`layers` and `fade`** are the frame.
 
 The scene is a value in your game state, like any other. Everything below it stays in reach:
-`state.scene.camera()` is the camera, and `state.scene.actors()` is the ActorKit set
-([The level beneath](#the-level-beneath)).
+`state.scene.camera()` is the camera, `state.scene.actors()` is the ActorKit set, and
+`state.scene.fighters()` is CombatKit's set of its fighters ([The level beneath](#the-level-beneath)).
 
 ## What the scene does in a tick
 
@@ -110,9 +111,9 @@ in order:
 | 1. New actors | Every live actor new to the scene — one a script spawned, or one you spawned through `actors()` — takes `Reach::Area`, `AtEdge::Stop`, and `AwakeWhen::Always`. The settings of an actor removed are dropped. |
 | 2. Back from hiding | A hidden actor your game has put in a place of the world comes back, shown fresh. |
 | 3. The camera's place | When the followed actor is in another place than the camera, the camera goes there, on the actor's box, any transition dropped, and the actor is shown fresh. Checked again before step 7. |
-| 4. Awake or frozen | Each actor wakes or freezes by its rule, for the areas the camera shows as the tick begins ([Awake or frozen](#awake-or-frozen)). |
+| 4. Awake or frozen | Each actor wakes or freezes by its rule, for the areas the camera shows as the tick begins, and freezes while its fighter is in hitstop ([Awake or frozen](#awake-or-frozen)). |
 | 5. Boxes | Each awake actor's box is noted. |
-| 6. ActorKit | `ActorKit::tick` runs every awake actor, against the camera. While a scroll or a fade runs, this step and step 8 wait: the whole world holds still, and the followed actor alone is carried. |
+| 6. ActorKit and CombatKit | `ActorKit::tick` runs every awake actor, against the camera, and then `CombatKit::tick` every actor that carries a `CombatKit::Fighter` part ([combat-kit.md](combat-kit.md#tick)). While a scroll or a fade runs, this step and step 8 wait: the whole world holds still, and the followed actor alone is carried. |
 | 7. The followed actor | The camera follows its box, and the actor goes where the camera says. While `following()` is `kNoId`, a scroll or a fade the last followed actor started runs to its end, and otherwise the camera is left as it is. |
 | 8. Every other actor | Each awake actor that went through an opening this tick goes on by the opening's transition, or meets the edge of its reach ([below](#where-an-actor-goes-through-an-opening)). |
 
@@ -151,8 +152,9 @@ key.
 
 An opening outside its reach is [the edge of its reach](#the-edge-of-a-reach).
 
-- **The whole world holds still while a scroll or a fade runs.** Every actor's scripts, waits, triggers and
-  walking wait for the transition to end, so a script timed in ticks keeps every tick of its walk. The
+- **The whole world holds still while a scroll or a fade runs.** Every actor's scripts, waits, triggers,
+  walking, and moves wait for the transition to end, so a script timed in ticks keeps every tick of its
+  walk, and a knockback carries on where it stood. The
   followed actor is carried by the camera meanwhile. (ActorKit used by hand steps scripts and holds the
   walking alone: [actors.md](actors.md#tick).)
 - **The followed actor's reach and `atEdge` wait.** While the camera follows it, it goes through every
@@ -215,8 +217,15 @@ the start of each tick, for the areas on screen then.
 | `scene.actor(x).wake()` | The freeze by hand is lifted. It wakes at once if its rule holds for the areas on screen now and it is in the world; otherwise it stays frozen until its rule holds. |
 | `scene.actor(x).awakeWhen(…)` | The new rule decides from the next tick. |
 | `AtEdge::Hide` | Frozen while it is hidden, whatever its rule. |
+| a hit's hitstop | Frozen from the next tick for the stop's length, whatever its rule, while `scene.fighters().stopped(x)` holds; then back to its rule ([combat-kit.md](combat-kit.md#stopped-and-stunned)). |
 
-`frozen()` reports whether it is frozen for any of the three reasons, and `awake()` is its opposite.
+`frozen()` reports whether it is frozen for any of the four reasons, and `awake()` is its opposite.
+
+A hit with a `hitstop` of 4, landed on tick 10:
+
+| Tick | 10 | 11 | 12 | 13 | 14 | 15 |
+|---|---|---|---|---|---|---|
+| the striker and the struck | move, and meet | frozen | frozen | frozen | frozen | awake by their rules |
 
 ## Drawing
 
@@ -274,6 +283,7 @@ The scene is built from calls your game can make by hand, and every one of them 
 |---|---|
 | `scene.camera()` | every `Camera` call: `place`, `position`, `scroll`, `shown`, `fade`, and `follow(world, box)` for a camera you drive by hand ([camera.md](camera.md)) |
 | `scene.actors()` | every `ActorKit::Actors` call on the scene's actors, with the ids the scene hands out: `spawn`, `remove`, `moveTo`, `get`, `set`, `act`, `box`, `key`, `fresh` ([actors.md](actors.md#actors)) |
+| `scene.fighters()` | every `CombatKit::Fighters` call on the scene's fighters, by the same ids: `active`, `begin`, `cancel`, `stopped`, `stunned`, `invincible`, `contacts` ([combat-kit.md](combat-kit.md#fighters)) |
 | `scene.world()`, `scene.config()` | the world, and the config the scene hands ActorKit |
 
 Three things the scene keeps for you, through calls of its own:
@@ -282,7 +292,7 @@ Three things the scene keeps for you, through calls of its own:
 |---|---|---|
 | the actor the camera follows | `scene.follow` | `actors().player`, which it sets |
 | each actor's confinement, from its reach and `atEdge` | `scene.actor(x).reach`, `.atEdge` | `actors().confinement` |
-| each actor's freeze, from its rule and the freeze by hand | `scene.actor(x).awakeWhen`, `.freeze`, `.wake` | `actors().freeze` and `wake`, which the scene applies again at the start of each tick |
+| each actor's freeze, from its rule, the freeze by hand, and its fighter's hitstop | `scene.actor(x).awakeWhen`, `.freeze`, `.wake` | `actors().freeze` and `wake`, which the scene applies again at the start of each tick |
 
 Drive the camera by hand beside the scene and the scene carries on from where you put it:
 
@@ -318,6 +328,8 @@ public:
     const Camera& camera() const noexcept;
     ActorKit::Actors& actors() noexcept;
     const ActorKit::Actors& actors() const noexcept;
+    CombatKit::Fighters& fighters() noexcept;
+    const CombatKit::Fighters& fighters() const noexcept;
     const World& world() const noexcept;
     const ActorKit::Config& config() const noexcept;
 };
@@ -350,8 +362,9 @@ Every actor the world lists is spawned, in the order the world is written: for e
 | `LayoutActor`, in a layout's `actors` | area `in` of that layout | `Reach::Layout` |
 | `WorldActor`, in the world's `actors` | the place `in` | `Reach::World` |
 
-Each also takes its entry's `atEdge` and `awakeWhen`, and its `name`. The scripts' waits are timed by the
-engine's active config, `retropp::EngineConfig::active`, which `EngineConfig::setActive` sets.
+Each also takes its entry's `atEdge` and `awakeWhen`, and its `name`. The scripts' waits and the fighters'
+ticks are timed by the engine's active config, `retropp::EngineConfig::active`, which
+`EngineConfig::setActive` sets.
 
 - **Call `validate` first.** The scene reads the world as `validate` accepts it.
 - **Place the camera first**, with `camera.place(world, box)`, for a first frame that looks at the
@@ -458,10 +471,10 @@ if (step.entered) {
 
 `areaName` is a member of your state.
 
-- **A handler may call the scene** it runs in: `state.scene.actor(asker)`, `follow`, `spawn`, and every
-  `actors()` call work from one.
+- **A handler may call the scene** it runs in: `state.scene.actor(asker)`, `follow`, `spawn`, every
+  `actors()` call, and `fighters().begin` work from one.
 
-Throws what `ActorKit::tick` throws.
+Throws what `ActorKit::tick` and `CombatKit::tick` throw.
 
 ### `layers` and `fade`
 
@@ -502,6 +515,30 @@ state.scene.actors().set(hound, Hungry, true);
 ```
 
 `Hungry` is one of the hound's own values.
+
+### `fighters`
+
+```cpp
+CombatKit::Fighters& fighters() noexcept;
+const CombatKit::Fighters& fighters() const noexcept;
+```
+
+The scene's fighters: every actor that carries a `CombatKit::Fighter` part, by the ids `actors()` uses.
+Read it to draw a weapon while a move runs, flicker an actor while its body is out of play, or count the
+hits of a tick; call `begin` and `cancel` on it to start or end a move ([combat-kit.md](combat-kit.md#fighters)).
+
+```cpp
+const CombatKit::Fighters& fighters = state.scene.fighters();
+for (const CombatKit::Contact& contact : fighters.contacts()) {
+    if (contact.striker == hero) {
+        ++state.hits;   // a strike of the hero's met a body last tick
+    }
+}
+```
+
+`hero` is an `ActorKit::Id` and `hits` an `int` member of your state. A fighter has its row from the first
+tick after it is spawned; until then `fighters().has(id)` is false, and every other call with its id throws
+`std::out_of_range`.
 
 ## `SceneActor`
 
@@ -665,7 +702,7 @@ const std::string key = WorldKit::SceneLayerKey("actors");   // "scene:actors"
 | `spawn` | `std::invalid_argument`, `WorldKit::Scene: an actor is already named '…'` | A live actor has the entry's name. |
 | `spawn` | `std::logic_error`, `WorldKit::Scene: actor '…' is not an ActorKit::Actor` | The entry's `actor` holds another type. |
 | every `SceneActor` member but `id` | `std::out_of_range`, naming the id | The actor has been removed. |
-| `tick` | what `ActorKit::tick` throws | |
+| `tick` | what `ActorKit::tick` and `CombatKit::tick` throw | |
 | `layers` | what `WorldLayers` and `ActorKit::Sprites` throw | |
 
 ## Lifetimes and copying
@@ -674,7 +711,7 @@ const std::string key = WorldKit::SceneLayerKey("actors");   // "scene:actors"
 |---|---|
 | the world | outlives the scene; the scene keeps its address |
 | the bindings and handlers `config` names | outlive the scene |
-| the camera, the config, the actors | the scene's own, copied in |
+| the camera, the config, the actors, the fighters | the scene's own, copied in |
 | a `SceneActor` | valid while its scene is; it names the scene it came from |
-| a copy of a `Scene` | runs on by itself from where the original was: its own camera, actors, and settings, the same world |
+| a copy of a `Scene` | runs on by itself from where the original was: its own camera, actors, fighters, and settings, the same world |
 | a copy of your state | carries the whole scene |

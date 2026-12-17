@@ -1,8 +1,8 @@
 # How-to
 
 Recipes for the tasks a game meets once it has more than one area and things living in them: the world,
-layers and depth, movement by hand, the scene, switches, values, and scripts, and sets of actors. Each
-recipe is independent.
+layers and depth, movement by hand, the scene, switches, values, and scripts, sets of actors, and combat.
+Each recipe is independent.
 
 The snippets use these names from your game:
 
@@ -80,6 +80,19 @@ Switches, values, and scripts
 Sets
 
 - [Keep several sets and choose their layers](#keep-several-sets-and-choose-their-layers)
+
+Combat
+
+- [Swing a sword](#swing-a-sword)
+- [Make an enemy that hurts to touch](#make-an-enemy-that-hurts-to-touch)
+- [Lay spikes](#lay-spikes)
+- [Throw a projectile](#throw-a-projectile)
+- [Give a hit knockback and invincibility](#give-a-hit-knockback-and-invincibility)
+- [Freeze the stopped on ActorKit alone](#freeze-the-stopped-on-actorkit-alone)
+- [Draw a weapon during a move](#draw-a-weapon-during-a-move)
+- [Flicker an invincible actor](#flicker-an-invincible-actor)
+- [Read the hits of a tick](#read-the-hits-of-a-tick)
+- [Buffer a press by hand](#buffer-a-press-by-hand)
 
 ## Scroll between the screens of a side-scroller
 
@@ -292,18 +305,21 @@ they build, so the strip shows the layers below the world and whatever your game
 
 ## Draw a layer over the player
 
-A canopy the player walks under is a second map layer above the area's actor slot. Its map is the area's
-size; the cells under leaves hold one value and every other cell another, drawn through a slot whose
-pixels are all the sheet's transparent index:
+A canopy the player walks under is a second map layer above the area's actor slot. Its map is a map PNG
+of the area's size; the cells under leaves hold one value and every other cell another, drawn through a
+slot whose pixels are all the sheet's transparent index:
 
 ```cpp
 // The sheet: slot 0 is every pixel index 0, slot 1 is leaves with gaps of index 0.
 // Index 0 is the sheet's transparent index, so slot 0 and the gaps show what is below.
-const retropp::AtlasManifest overhead = renderer.uploadAtlas(pixels.data(), 16, 8, retropp::TransparentIndices::of({0}));
+const retropp::AtlasManifest overhead =
+    renderer.loadAtlas("assets/gfx/overhead.png", retropp::AssetDimensions{.width = 8, .height = 8},
+                       retropp::ContentKind::Tileset, retropp::ReadOrder::LeftRightThenDown, /*count=*/2,
+                       retropp::TransparentIndices::of({0}));
 
 const retropp::TileCatalog canopyArt{.entries = {
-    {.id = 0, .sheet = overhead.atlasId, .slot = 0, .palette = leaves},   // see-through
-    {.id = 1, .sheet = overhead.atlasId, .slot = 1, .palette = leaves},   // leaves
+    {.id = 0, .sheet = overhead.atlasId, .slot = 0, .palette = leaves},     // see-through
+    {.id = 255, .sheet = overhead.atlasId, .slot = 1, .palette = leaves},   // leaves
 }};
 
 const WorldKit::Area glade{
@@ -314,11 +330,13 @@ const WorldKit::Area glade{
     .collision = &maps.gladeCollision};
 ```
 
-`renderer` is your `retropp::Renderer`, `pixels` the sheet's indices, `leaves` a `retropp::PaletteId`, and
-`kGroundZ`, `kActorsZ`, and `kOverheadZ` depths from your depth table.
+`renderer` is your `retropp::Renderer`, `leaves` a `retropp::PaletteId`, `maps.gladeCanopy` the canopy's
+map loaded with `retropp::loadMapPng`, 0 for open sky and 255 under leaves, and `kGroundZ`, `kActorsZ`,
+and `kOverheadZ` depths from your depth table.
 
 The player, drawn at the `"actors"` slot, is over the ground and under the canopy; the ground shows
-through the canopy's gaps and everywhere the canopy's map holds 0.
+through the canopy's gaps and everywhere the canopy's map holds 0. The engine's
+`docs/guide/tilemaps.md` covers map PNGs.
 
 - **A path under the player's feet** is the same with its depth between the ground and the slot, and the
   inside of a cave mouth is a roof layer over it.
@@ -1312,3 +1330,344 @@ const ScriptKit::Script kindle{.name = "kindle", .on = ActorKit::Becomes(Night),
 - **A scene keeps one set,** so a game with several sets wires ActorKit by hand.
 
 [concepts.md](concepts.md#several-sets) has the rules.
+
+## Swing a sword
+
+Give the hero a `CombatKit::Fighter` with a body and a move whose strike reaches ahead of it, started by a
+member of your input:
+
+```cpp
+enum class Team : std::uint8_t { Hero, Enemy };
+
+constexpr retropp::IntRect kFrame{.x = 0, .y = 0, .width = 16, .height = 16};
+
+const CombatKit::Move slash{
+    .name = "slash",
+    .startup = 2,
+    .active = 6,
+    .recovery = 4,
+    .strikes = {{.box = CombatKit::Faced::turned({.x = 0, .y = 16, .width = 16, .height = 8}, kFrame),
+                 .hits = {Team::Enemy},
+                 .payload = 1}},
+    .holds = true,
+};
+
+const ActorKit::Actor swordsman{
+    .slot = "actors",
+    .solid = true,
+    .mover = ActorKit::movedBy<TopDownMovement::InputWalker>(heroWalk, &Input::move),
+    .parts = {CombatKit::Fighter{.bodies = {{.box = kFrame, .team = Team::Hero}},
+                                 .moves = {slash},
+                                 .starts = {{&Input::attack, "slash"}}}}};
+```
+
+`Input::attack` is a `bool` member of your input, true on the tick Attack is pressed, and `Input::move` its
+`TopDownMovement::DirectionalInput`. Write `swordsman` in the world, and the scene runs the slash.
+
+| Tick, from the press | The slash |
+|---|---|
+| 0 and 1 | startup: the blade is still sheathed |
+| 2 to 7 | active: its strike, the 16 × 8 box ahead of the hero, hits each enemy body it meets, once |
+| 8 to 11 | recovery |
+| 12 | the slash is over; a press on this tick starts another |
+| from 13 | the hero walks again |
+
+- **Set the member from the press alone,** as `justPressed` reads it. A member held true starts a slash
+  again on the first tick one may start.
+- **The strike turns with the hero.** `Faced::turned` makes the boxes above, at the left, and at the right
+  from the one below ([combat-kit.md](combat-kit.md#faced-faced)).
+- **`holds` stands the hero** through the slash, its facing kept. Leave it off for a move made walking.
+- **Draw the blade yourself** ([Draw a weapon during a move](#draw-a-weapon-during-a-move)).
+
+## Make an enemy that hurts to touch
+
+Give the enemy a body for the hero's strikes and a strike of its own, a hazard, out on every tick. Make it
+passable, so the hero walks into it and the two overlap:
+
+```cpp
+const ActorKit::Actor slime{
+    .slot = "actors",
+    .solidToPlayer = false,
+    .ownValues = {{Heading, retropp::Dir::None}},
+    .mover = ActorKit::movedBy<TopDownMovement::Walker>(slimeWalk, Heading),
+    .parts = {CombatKit::Fighter{
+        .bodies = {{.box = kFrame, .team = Team::Enemy}},
+        .strikes = {{.box = kFrame, .hits = {Team::Hero}, .payload = 1, .knockback = {.pixels = 8, .ticks = 8}}}}}};
+```
+
+`Heading` is a `ScriptKit::Value<retropp::Dir>` the slime's scripts steer it by, and `Team` and `kFrame`
+are the ones above.
+
+| What meets | Result |
+|---|---|
+| the slime's strike and the hero's body | one contact; the hero is pushed 8 pixels away from the slime over 8 ticks |
+| the hero's slash and the slime's body | one contact a slash |
+| the slime's strike and its own body | a strike passes over its own actor's bodies |
+
+- **Two solid actors stop side by side,** and boxes the size of their frames stay apart. Make the one
+  that hurts to touch passable, `solid` false and `solidToPlayer` false, as here.
+- **Give the hero's body `invincible`** for a time it is safe after a touch
+  ([Give a hit knockback and invincibility](#give-a-hit-knockback-and-invincibility)).
+
+## Lay spikes
+
+Spikes are a fighter that is a strike alone, on an object with a box and an empty mover:
+
+```cpp
+const ScriptKit::Value<bool> Armed;   // the game's: the spikes are out while it is true
+
+const ActorKit::Actor spikes{
+    .slot = "underfoot",
+    .box = kFrame,
+    .parts = {CombatKit::Fighter{.strikes = {{.box = kFrame, .hits = {Team::Hero}, .payload = 1, .on = Armed}}}}};
+```
+
+`Armed` is bound to a `bool` of your state. The strike is out while `Armed` holds, as a value drives any
+`on` ([combat-kit.md](combat-kit.md#strike)).
+
+- **A hazard hits a body it stays on once.** Give the strike an `again` of a few ticks to hurt again while
+  the hero stands on it, or give the hero's body `invincible` so the spikes hit again once it runs out.
+- **Draw the spikes under the hero** at an `"underfoot"` slot ([Draw things at more than one depth](#draw-things-at-more-than-one-depth)).
+
+## Throw a projectile
+
+A projectile is an actor of its own: spawned by a script, walked by its own heading, with a strike that
+hits, and scripts that remove it when it lands or stops. One actor value per way it flies:
+
+```cpp
+const ScriptKit::Value<int> WasX;   // a ball's own: where it was a tick ago
+const ScriptKit::Value<int> WasY;
+
+// Removed on the tick after its strike lands, and on a tick it stands where it stood the tick before.
+const ScriptKit::Script spent{.name = "spent", .on = CombatKit::Hit, .body = {ActorKit::remove()}};
+const ScriptKit::Script roll{
+    .name = "roll",
+    .on = ActorKit::Enter,
+    .body = {ScriptKit::loop({set(WasX, ActorKit::X), set(WasY, ActorKit::Y), ScriptKit::wait(1),
+                              when(ActorKit::X == WasX && ActorKit::Y == WasY, {ActorKit::remove()})})}};
+
+ActorKit::Actor Ball(retropp::Dir way) {
+    return {.slot = "actors",
+            .ownValues = {{Heading, way}, {WasX, 0}, {WasY, 0}},
+            .scripts = {&roll, &spent},
+            .mover = ActorKit::movedBy<TopDownMovement::Walker>(ballWalk, Heading),
+            .parts = {CombatKit::Fighter{.strikes = {{.box = retropp::IntRect{.x = 0, .y = 0, .width = 8, .height = 8},
+                                                      .hits = {Team::Enemy}, .payload = 2}}}}};
+}
+```
+
+`ballWalk` is a `TopDownMovement::WalkerConfig` with a `speed` of 2, a small collision box, and the ball's
+frames. The thrower spawns the one for the way it faces, from a script on a trigger your game raises with
+that side:
+
+```cpp
+enum class Cue : std::uint8_t { Throw };
+constexpr ScriptKit::Trigger Throw{Cue::Throw};
+
+ScriptKit::Script ThrowTo(std::string_view name, ActorKit::Side side, retropp::Dir way, retropp::Vec2i offset) {
+    return {.name = name, .on = Throw, .from = side, .body = {ActorKit::spawn(Ball(way), offset)}};
+}
+```
+
+```cpp
+// The thrower's scripts:
+.scripts = {ThrowTo("throw left", ActorKit::Left, retropp::Dir::Left, {.x = -8, .y = 4}),
+            ThrowTo("throw right", ActorKit::Right, retropp::Dir::Right, {.x = 16, .y = 4}),
+            ThrowTo("throw up", ActorKit::Above, retropp::Dir::Up, {.x = 4, .y = -8}),
+            ThrowTo("throw down", ActorKit::Below, retropp::Dir::Down, {.x = 4, .y = 16})},
+```
+
+```cpp
+// Each tick, on the press, before scene.tick: the side the hero faces.
+if (input.toss) {
+    state.scene.actors().raise(hero, Throw, sideFacing(state.scene.actors().facing(hero)));
+}
+```
+
+`input.toss` is a `bool` of your input, true on the press, and `sideFacing` your function from a
+`retropp::Dir` to an `ActorKit::Side`: `Dir::Left` to `ActorKit::Left`, `Dir::Up` to `ActorKit::Above`,
+and so on. The gym throws its medicine ball this way ([gym.md](gym.md#5-the-scripts)).
+
+- **A raised trigger starts the scripts whose `from` is its side,** so the four throws differ by `from`
+  alone ([actors.md](actors.md#raise)).
+- **The ball takes part from the tick after its spawn,** and its `Enter` script starts on that tick.
+- **Spawn it clear of the thrower's feet** if the thrower is solid; a ball spawned on solid ground stands,
+  and `roll` removes it.
+
+## Give a hit knockback and invincibility
+
+Knockback is the strike's to declare, and invincibility the body's to withstand:
+
+```cpp
+const CombatKit::Strike touch{.box = kFrame,
+                              .hits = {Team::Hero},
+                              .payload = 1,
+                              .knockback = {.pixels = 8, .ticks = 8}};   // 8 px away from the striker, a pixel a tick
+const CombatKit::Body heroBody{.box = kFrame, .team = Team::Hero, .invincible = 48};   // 48 ticks out of play
+```
+
+| After the hit | The hero |
+|---|---|
+| the next 8 walks | is pushed a pixel each away from the slime, against walls, facing as it faced |
+| the next 48 ticks | its body is out of play: every strike passes over it |
+| tick 49, still on the slime | its body is back in play, and the slime's strike hits it again |
+
+`stun` stands the struck too, its moves waiting, and `hitstop` stops both actors; each is off at its
+default ([combat-kit.md](combat-kit.md#strike)).
+
+- **Knockback pushes,** so the struck actor's mover has a `push`: TopDownMovement's walkers have one
+  ([movers.md](movers.md#a-mover-of-your-own)). An actor with an empty mover is pushed outright, through
+  walls.
+- **Show the invincibility** with a flicker ([Flicker an invincible actor](#flicker-an-invincible-actor)).
+
+## Freeze the stopped on ActorKit alone
+
+On the scene, the scene freezes an actor in hitstop. A game on ActorKit alone freezes each stopped fighter
+itself, before each tick:
+
+```cpp
+for (const ActorKit::Id id : state.actors.ids()) {
+    if (state.fighters.has(id)) {
+        if (state.fighters.stopped(id)) {
+            state.actors.freeze(id);
+        } else {
+            state.actors.wake(id);
+        }
+    }
+}
+ActorKit::tick(state.actors, config, state.camera, input, state);
+CombatKit::tick(state.fighters, state.actors, config, input, state);
+```
+
+`state.fighters` is the `CombatKit::Fighters` beside `state.actors`.
+
+- **This loop wakes every fighter out of hitstop,** a fighter you froze for another reason included. Keep
+  your own record of those, and leave them frozen.
+- **A frozen fighter's hitstop counts down,** so the stop ends ([combat-kit.md](combat-kit.md#stopped-and-stunned)).
+
+## Draw a weapon during a move
+
+Read the fighter's move as the frame is built, and add the weapon's sprite at the actor's slot through the
+scene's `dress` function:
+
+```cpp
+frame.layers = state.scene.layers(state, [&](WorldKit::Place, std::string_view slot, LayerKit::Sprites sprites) {
+    const std::optional<CombatKit::Playing> move =
+        state.scene.fighters().has(hero) ? state.scene.fighters().active(hero) : std::nullopt;
+    if (slot == "actors" && move && move->phase == CombatKit::Phase::Active) {
+        const retropp::Vec2i at = state.scene.actors().position(hero);
+        const retropp::IntRect reach = CombatKit::faced(bladeReach, state.scene.actors().facing(hero));
+        sprites.push_back(retropp::Sprite{.key = "sword",
+                                          .x = at.x + reach.x,
+                                          .y = at.y + reach.y,
+                                          .z = at.y + 16,   // in front of the hero's feet
+                                          .size = {.width = reach.width, .height = reach.height},
+                                          .atlas = swordSheet.atlasId,
+                                          .tile = swordSheet[0].tile,
+                                          .palette = swordPalette});
+    }
+    return sprites;
+});
+```
+
+`bladeReach` is the strike's `CombatKit::Faced`, `swordSheet` a `retropp::AtlasManifest` holding the
+blade, and `swordPalette` its `retropp::PaletteId`. A sprite of the slot sorts by its `z` among the actors'.
+
+- **`has` first.** A frame drawn before the hero's first tick finds its row still to be made, and
+  `active` throws for an actor whose row is still to be made.
+- **`dress` is called for each area on screen** and each of its slots; check the place too in a world with
+  more than one area on screen at once.
+- **Turn the art for each facing** with the sprite's `rotation`, or pick a slot per facing.
+
+## Flicker an invincible actor
+
+Drop the actor's sprite on every other few ticks of its invincibility, in the scene's `dress` function:
+
+```cpp
+frame.layers = state.scene.layers(state, [&](WorldKit::Place, std::string_view, LayerKit::Sprites sprites) {
+    const CombatKit::Fighters& fighters = state.scene.fighters();
+    if (fighters.has(hero)) {
+        const std::optional<CombatKit::Elapsed> out = fighters.invincible(hero);
+        if (out && (out->elapsed / 4) % 2 == 1) {
+            const std::string key = state.scene.actors().key(hero);
+            std::erase_if(sprites, [&](const retropp::Sprite& sprite) { return sprite.key.value == key; });
+        }
+    }
+    return sprites;
+});
+```
+
+| Ticks of the invincibility | The hero |
+|---|---|
+| 0 to 3 | drawn |
+| 4 to 7 | gone |
+| 8 to 11 | drawn |
+| … and so on, to the end | drawn once it is over |
+
+- **The actor's key finds its sprite** among the slot's ([drawing.md](drawing.md#keys)).
+- **Change the 4** for a faster or slower flicker.
+
+## Read the hits of a tick
+
+After each `scene.tick`, read the contacts the fighters report: one per strike meeting a body, on the tick
+they first meet:
+
+```cpp
+(void)state.scene.tick(input, state);
+for (const CombatKit::Contact& contact : state.scene.fighters().contacts()) {
+    if (contact.striker == hero) {
+        ++state.hits;   // the hero landed one
+    }
+    if (contact.struck == hero) {
+        ++state.hurts;   // the hero took one
+    }
+}
+```
+
+`hits` and `hurts` are `int` members of your state.
+
+| A `Contact`'s field | Holds |
+|---|---|
+| `striker`, `struck` | the actors' ids |
+| `strike`, `body` | which of the striker's strikes and the struck's bodies |
+| `from` | the way from the struck toward the striker |
+| `payload` | the strike's payload |
+
+- **Read them after the tick and before the next.** `contacts()` holds the last tick's alone.
+- **Play a hit sound, shake the screen, or count a combo** from them; anything slower belongs in the
+  actors' `Hurt` and `Hit` scripts ([combat-kit.md](combat-kit.md#hit-hurt-on)).
+
+## Buffer a press by hand
+
+A press during a move outside its cancel window is passed over. Keep it in your state for a few ticks, and
+hand it on until a move starts:
+
+```cpp
+// In your state:  int attackKept = 0;   the ticks a press of Attack is kept
+
+Input input = readInput(in);
+if (input.attack) {
+    state.attackKept = 8;   // keep a press for 8 ticks
+}
+input.attack = state.attackKept > 0;
+(void)state.scene.tick(input, state);
+
+const std::optional<CombatKit::Playing> move = state.scene.fighters().active(hero);
+if (move && move->tick == 0) {
+    state.attackKept = 0;   // the press started a move
+} else if (state.attackKept > 0) {
+    --state.attackKept;
+}
+```
+
+`readInput` is your function from the engine's input to your `Input`, and `in` the tick's
+`retropp::InputState`.
+
+| Press | Result |
+|---|---|
+| between moves | the move starts that tick |
+| 5 ticks before the move playing ends | the next move starts the tick after it ends |
+| 10 ticks before the move playing ends | the press runs out first; the next press starts the move |
+
+- **Motion inputs** — a quarter circle and the like — are the same in your input code: read the pad's
+  last few ticks, and set a start's member on the tick the motion completes.

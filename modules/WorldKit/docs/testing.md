@@ -587,6 +587,9 @@ assert(fight.fighters.active(cutter)->tick == 2);
   from the next tick; a `Hurt` script's request is written two ticks after the hit
   ([combat-kit.md](combat-kit.md#tick)).
 - **A copied `Fighters`, with its `Actors`, fights on by itself,** so a test can run a copy ahead.
+- **On the scene, `scene.tick` is the helper.** Write the two actors in the world, tick the scene, and read
+  `scene.fighters()`; the scene freezes the stopped for you, so assert `scene.actor(cutter).frozen()`
+  through the stop in place of freezing it by hand ([Test a scene](#test-a-scene)).
 
 ## Test contact on a stage of your own
 

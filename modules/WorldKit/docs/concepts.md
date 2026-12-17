@@ -628,7 +628,8 @@ const ScriptKit::Script hurt{.name = "hurt", .on = CombatKit::Hurt,
 ```
 
 `Health` and `Damage` are `ScriptKit::Value<int>`s the slime owns; `Damage` is its fighter's `payload`
-value. One tick of combat comes right after ActorKit's:
+value. One tick of combat comes right after ActorKit's. The scene runs it in its own `tick`, and its
+fighters are `scene.fighters()`; a game on ActorKit alone makes the two calls itself:
 
 ```cpp
 ActorKit::tick(state.actors, config, state.camera, input, state);
@@ -648,8 +649,9 @@ stop, its stun, and its bodies' invincibility, and the tick's contacts.
 | what that script asks for is written | the tick after that |
 
 CombatKit reads ActorKit and writes through three calls ActorKit gives it: `push` for knockback and for
-standing still, `raise` for `Hurt` and `Hit`, and `set` of the payload value. Freezing is your game's: a
-hit's hitstop is reported by `fighters.stopped(id)`, and your game freezes the actor.
+standing still, `raise` for `Hurt` and `Hit`, and `set` of the payload value. Freezing is the scene's: a
+hit's hitstop is reported by `fighters.stopped(id)`, and the scene freezes the actor for the stop's
+length. On ActorKit alone, your game freezes it.
 
 Beneath the actors, `faced.h`, `move.h`, and `latches.h` stand alone on the engine and ScriptKit: a game
 with a stage of its own places its own boxes each tick and reads the contacts.
@@ -671,10 +673,10 @@ with a stage of its own places its own boxes each tick and reads the contacts.
 | `ActorKit::tick`, then `camera.follow(world, box)`, and `moveTo` | every tick | the tick |
 | `WorldLayers`, a layer per area over `Sprites`, `Fade` | every frame | the components that draw the world |
 | **Combat:** `Fighter` values | once, as parts of `Actor` values | with your loaded data |
-| `Fighters` | at startup, beside its `Actors` | the game state |
+| **By hand:** `Fighters` | at startup, beside its `Actors` | the game state |
 | `CombatKit::tick`, and the freeze of each stopped fighter | every tick, after `ActorKit::tick` | the tick |
-| **The scene:** `Scene` | once, from the world, the camera, and the game's `ActorKit::Config` | the game state, in place of the `Camera` and the `Actors` |
-| `scene.tick(input, state)` | every tick | the tick, in place of `tick`, `follow`, and the moving lines |
+| **The scene:** `Scene` | once, from the world, the camera, and the game's `ActorKit::Config` | the game state, in place of the `Camera`, the `Actors`, and the `Fighters` |
+| `scene.tick(input, state)` | every tick | the tick, in place of `tick`, `follow`, the moving lines, `CombatKit::tick`, and the freeze of the stopped |
 | `scene.layers(state)`, `scene.fade()` | every frame | the frame, in place of `WorldLayers`, the layers per area, and `Fade` |
 
 `world_layers.h`, `scene.h`, and `ActorKit/sprites.h` are the headers that build draw types. Simulation
@@ -689,7 +691,7 @@ What the module keeps a pointer to, and what it copies.
 | the maps | yours; the world keeps their addresses, so they outlive the world |
 | the `World` | outlives the camera, the solid query, a scene, and the layers, all of which read it on each call; the camera and the layers take it as an argument, the scene keeps its address |
 | a `Camera` | a plain value in your state; it copies |
-| a `Scene` | a plain value in your state: its camera, config, and actors are its own, copied in; a copy runs on by itself from where the original was |
+| a `Scene` | a plain value in your state: its camera, config, actors, and fighters are its own, copied in; a copy runs on by itself from where the original was |
 | a `SceneActor` | valid while its scene is; it names the scene it came from |
 | an `Actor` value | copied by `spawn` and by the scene; a temporary works |
 | a script listed by address (`&release`) | outlives every `Actors` value with an actor that lists it: declare it at namespace scope |
@@ -701,7 +703,7 @@ What the module keeps a pointer to, and what it copies.
 | the mover's config in `movedBy` | copied, and shared by every actor spawned from the value |
 | the `retropp::EngineConfig` an `Actors` is given | copied; a scene reads `EngineConfig::active` |
 | a `Fighter` part | copied into the actor value, and shared by every actor spawned from it |
-| a `Fighters` | a plain value in your state beside its `Actors`; it keeps the `EngineConfig`'s timing, and a copy fights on by itself |
+| a `Fighters` | the scene's own, or by hand a plain value in your state beside its `Actors`; it keeps the `EngineConfig`'s timing, and a copy fights on by itself |
 | a copy of your state | carries the whole scene, or the camera and every actor: saving and loading is copying your state |
 | the result of `WorldLayers`, `Sprites`, `layers` | vectors you own; the sprite and tile spans behind the layers are kept under each layer's key until the next frame |
 

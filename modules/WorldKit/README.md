@@ -85,7 +85,7 @@ Every ActorKit call stays yours on the scene's actors. Three ways to work, in th
 |---|---|
 | a world with your own system for what lives in it | WorldKit's world, camera, solids, and layers; every ActorKit header stays out |
 | ActorKit, wired your own way | ActorKit's set, `tick`, and `Sprites` by hand beside the camera ([docs/how-to.md](docs/how-to.md#follow-the-player-with-the-camera), [docs/drawing.md](docs/drawing.md#three-ways-to-draw-actors)) |
-| the whole world run for you | `WorldKit::Scene`, as the castle and the farm do ([docs/getting-started.md](docs/getting-started.md), [docs/farm.md](docs/farm.md)) |
+| the whole world run for you | `WorldKit::Scene`, as the castle, the farm, and the gym do ([docs/getting-started.md](docs/getting-started.md), [docs/farm.md](docs/farm.md), [docs/gym.md](docs/gym.md)) |
 
 The movers are yours: `movedBy` takes any mover type with the members it lists, and `TopDownMovement`'s
 walkers are two.
@@ -135,6 +135,11 @@ CombatKit::tick(state.fighters, state.actors, config, input, state);
 `ScriptKit::Value<int>`, `heroWalk` a `TopDownMovement::WalkerConfig`, and `state.fighters` a
 `CombatKit::Fighters` beside the actors.
 
+On the scene those two calls are the scene's: `scene.tick` runs ActorKit's tick and CombatKit's, freezes
+each actor in hitstop for the stop's length, and keeps the fighters as `scene.fighters()`
+([docs/combat-kit.md](docs/combat-kit.md#on-the-scene)). The gym, [docs/gym.md](docs/gym.md), is a fight
+on the scene.
+
 CombatKit has its own headers, `"CombatKit/…"`, its own namespace, `CombatKit`, and its own target,
 `CombatKit::CombatKit`. It reads ActorKit and writes through three of its calls: `push`, `raise`, and `set`
 of the payload value. Its pure level — `faced.h`, `move.h`, and `latches.h` — stands on the engine and
@@ -172,14 +177,14 @@ The directory's `CMakeLists.txt` defines three INTERFACE targets on one include 
 | Target | Headers | Expects |
 |---|---|---|
 | `WorldKit::WorldKit` | `"WorldKit/…"` but `scene.h` | the engine as `retropp::engine`, the layer kit as `LayerKit::LayerKit`, and the camera as `CameraKit::CameraKit` |
-| `ActorKit::ActorKit` | `"ActorKit/…"` and `"WorldKit/scene.h"` | `WorldKit::WorldKit` and ScriptKit as `ScriptKit::ScriptKit`; defined when `ScriptKit::ScriptKit` exists as the directory is added |
-| `CombatKit::CombatKit` | `"CombatKit/…"` | `ActorKit::ActorKit`; defined when it is |
+| `ActorKit::ActorKit` | `"ActorKit/…"` | `WorldKit::WorldKit` and ScriptKit as `ScriptKit::ScriptKit`; defined when `ScriptKit::ScriptKit` exists as the directory is added |
+| `CombatKit::CombatKit` | `"CombatKit/…"` and `"WorldKit/scene.h"` | `ActorKit::ActorKit`; defined when it is |
 
-A game that includes `WorldKit/scene.h` links `ActorKit::ActorKit`.
+A game that includes `WorldKit/scene.h` links `CombatKit::CombatKit`, which links `ActorKit::ActorKit`.
 
 | CMake option | Default | Effect |
 |---|---|---|
-| `WORLDKIT_BUILD_EXAMPLES` | `ON` when this directory is the top-level project, otherwise `OFF` | Builds `WorldKit-example-getting-started`, the castle [docs/getting-started.md](docs/getting-started.md) walks through, and `WorldKit-example-farm`, the farmyard [docs/farm.md](docs/farm.md) walks through. The castle is built when `ActorKit::ActorKit` exists: it runs on the scene, with a mover of its own. The farm is built when `ActorKit::ActorKit` and `TopDownMovement::TopDownMovement` exist: it runs on the scene, with TopDownMovement's walkers. |
+| `WORLDKIT_BUILD_EXAMPLES` | `ON` when this directory is the top-level project, otherwise `OFF` | Builds `WorldKit-example-getting-started`, the castle [docs/getting-started.md](docs/getting-started.md) walks through; `WorldKit-example-farm`, the farmyard [docs/farm.md](docs/farm.md) walks through; and `WorldKit-example-gym`, the boxing gym [docs/gym.md](docs/gym.md) walks through. The castle is built when `CombatKit::CombatKit` exists: it runs on the scene, with a mover of its own. The farm is built when `CombatKit::CombatKit` and `TopDownMovement::TopDownMovement` exist: it runs on the scene, with TopDownMovement's walkers. The gym is built when those two and `TextKit::TextKit` exist: it runs on the scene, its fighters walk with TopDownMovement's walkers, and its count is TextKit's text. Each reads its maps, sheets, and palettes from its own `assets/` directory. |
 
 ## Documentation
 
@@ -191,7 +196,8 @@ the three header sets, and what the module provides and what it leaves to your g
 |---|---|
 | [docs/getting-started.md](docs/getting-started.md) | the castle, run by the scene, part by part |
 | [docs/farm.md](docs/farm.md) | the farm, run by the scene with TopDownMovement's walkers: two slots, the game's values and commands, a custom shader, and actors hidden and brought back |
-| [docs/concepts.md](docs/concepts.md) | the model: areas, openings, solids, the camera, drawing, actors, the scene, lifetimes |
+| [docs/gym.md](docs/gym.md) | the gym, a fight run by the scene: punches with a cancel window, hitstop, knockback, stun, invincibility, a moving hazard, a thrown ball, and the hits counted and drawn by the program |
+| [docs/concepts.md](docs/concepts.md) | the model: areas, openings, solids, the camera, drawing, actors, the scene, combat, lifetimes |
 | [docs/how-to.md](docs/how-to.md) | recipes |
 | [docs/scene.md](docs/scene.md) | the scene, and its reference |
 | [docs/areas.md](docs/areas.md), [docs/camera.md](docs/camera.md), [docs/drawing.md](docs/drawing.md) | the world's reference: `area.h`, `camera.h` with `solids.h`, `world_layers.h` with `look.h` and `sprites.h` |
@@ -214,7 +220,7 @@ modules/WorldKit/
     solids.h                        AreaSolids
     camera.h                        Step, Shown, ActorZ and LayerZ by Shown, and Camera
     world_layers.h                  AreaLayerKey, ActorsKey, TopZ, ViewStencil, WorldLayers, Actors, Fade
-    scene.h                         SceneLayerKey, SceneActor, Scene (with ActorKit::ActorKit)
+    scene.h                         SceneLayerKey, SceneActor, Scene (with CombatKit::CombatKit)
   include/ActorKit/
     actor.h                         Actor, Id, Side, ScriptRef, Scripts, ActionRow, Actions, AnyPart, Parts
     actors.h                        Confinement, Actors
@@ -235,14 +241,20 @@ modules/WorldKit/
     fighters.h                      Elapsed, Fighters
     tick.h                          tick
   examples/getting_started.cpp      the getting-started program: the castle and its grounds, run by the scene
+  examples/assets/                  the castle's sheets, palette images, and maps
   examples/farm/
     farm.cpp                        the second program: a farmyard, run by the scene
     farm.h                          its places, values, and commands
     scripts/                        its scripts, a file each: answer, bolt, lay, pick_up, press_while, ring,
                                     scatter, splash, toggle, wake, wander
     shaders/                        the pond's ripple shader
-    assets/                         its sheets and palette images
-  docs/                             the guide: one index, fifteen pages
+    assets/                         its sheets, palette images, and maps
+  examples/gym/
+    gym.cpp                         the third program: a boxing gym, run by the scene
+    gym.h                           its teams, sizes, values, trigger, and command
+    scripts/                        its scripts, a file each: flinch, roll, score, spar, sway, swing, toss
+    assets/                         its sheets, palette images, font, and maps
+  docs/                             the guide: one index, sixteen pages
 ```
 
 `world_layers.h` and `scene.h` are the headers under `include/WorldKit/` that build draw types, and

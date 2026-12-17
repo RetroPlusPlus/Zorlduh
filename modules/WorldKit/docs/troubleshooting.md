@@ -180,6 +180,8 @@ does, and its reach and `atEdge` wait.
 | It was frozen by hand. | Call `scene.actor(id).wake()`. |
 | It is hidden. | Put it back with `actors().moveTo` ([A hidden actor stays away](#a-hidden-actor-stays-away)). |
 | A scroll or a fade is running. | The whole world holds still while one runs, and carries on after it. |
+| Its fighter is in hitstop. | The scene freezes it for the stop's length, and it wakes after ([scene.md](scene.md#awake-or-frozen)). |
+| Its fighter is stunned, or its move `holds`. | It stands until the stun or the move runs out ([combat-kit.md](combat-kit.md#stopped-and-stunned)). |
 | `scene.tick` is left out of the tick. | Call it once a tick. |
 | It is held by its drive, a wall, or a solid actor. | See [An actor stands still](#an-actor-stands-still). |
 
@@ -400,7 +402,7 @@ Touch, near, Interact, and solidity work within one `Actors` value.
 | The strike is a move's, and the move is past its active ticks, or its `active` is 0. | Give the move `active` ticks; the strike is out through them alone. |
 | The strike's box faces the wrong way. | A `Faced` made from one box is that box every way; use `Faced::turned` or four boxes for a reach ahead. |
 | The two actors are in different areas. | Contact is read area by area. |
-| `CombatKit::tick` is left out of the tick, or called before `ActorKit::tick`. | Call it each tick, right after `ActorKit::tick`. |
+| On ActorKit alone, `CombatKit::tick` is left out of the tick, or called before `ActorKit::tick`. | Call it each tick, right after `ActorKit::tick`. The scene calls it for you. |
 | The actor was spawned this tick. | A fighter takes part from the tick after its spawn: `fighters.has(id)` turns true then. |
 
 ## A strike lands more than once
@@ -445,8 +447,9 @@ lowered. Test the new value: `when(Health <= 0, …)` ([combat-kit.md](combat-ki
 ## A stopped actor keeps moving
 
 CombatKit reports hitstop and holds the fighter's own move, stun, knockback, and invincibility; the
-actor's walk and scripts are ActorKit's. Freeze each fighter `fighters.stopped(id)` reports, and wake it
-when the stop runs out ([combat-kit.md](combat-kit.md#stopped-and-stunned)).
+actor's walk and scripts are ActorKit's. The scene freezes each fighter `fighters().stopped(id)` reports.
+On ActorKit alone, freeze each one yourself, and wake it when the stop runs out
+([combat-kit.md](combat-kit.md#stopped-and-stunned)).
 
 ## A knocked-back actor goes through a wall
 
@@ -507,7 +510,7 @@ Check `fighters.has(id)` first.
 | `Scene::spawn` | `std::invalid_argument`, `WorldKit::Scene: an actor is already named '…'` | a live actor has the entry's name |
 | `Scene::spawn` | `std::logic_error`, as the constructors | the entry's `actor` holds another type |
 | every `SceneActor` member but `id` | `std::out_of_range`, naming the id | the actor has been removed |
-| `Scene::tick` | what `ActorKit::tick` throws | |
+| `Scene::tick` | what `ActorKit::tick` and `CombatKit::tick` throw | |
 | `Scene::layers` | what `WorldLayers` and `ActorKit::Sprites` throw | |
 | `ActorKit::Actors::spawn` | `std::invalid_argument`, `ActorKit::Actors::spawn: an actor with a mover takes its box from the mover` | the actor has both a mover and a `box` with a size |
 | `ActorKit::Actors::spawn` | `std::invalid_argument`, `…the value with id N is listed twice in ownValues` | a value is listed twice in `ownValues` |

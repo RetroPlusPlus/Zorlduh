@@ -12,14 +12,19 @@
 //     then on goes anywhere; a bat in the cellar flies onto the stairs and is gone.
 //
 // Every inhabitant moves with a few lines of the program's own, a Rover; its scripts steer it. The scene
-// spawns them, runs them, takes each through the openings its reach allows, and draws the world.
+// spawns them, runs them, takes each through the openings its reach allows, and draws the world. Its art is
+// two sheets and three palette images under examples/assets/, and each area's maps are map PNGs under
+// examples/assets/maps/: a tile map and a collision map, and for the garden and the orchard a canopy map.
 //
 // docs/getting-started.md walks through it part by part.
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <fstream>
+#include <iterator>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -78,11 +83,18 @@ constexpr int kCell = 8;
 // The whole screen is the view: the world fills it.
 constexpr CameraKit::View kView{.size = {.width = 160, .height = 144}};
 
-// The values in a map, drawn as the tiles of the same name.
-enum class Cell : std::uint16_t { Floor = 0, Wall = 1, Stairs = 2 };
+// The value of a cell in an area's tile map, assets/maps/<layout>/<area>/tiles.png, drawn as the tile of
+// the same name. The values are spread across the 8-bit grayscale range so a map reads by eye: stairs near
+// black, walls dark, floor white.
+enum class Cell : std::uint16_t { Stairs = 32, Wall = 64, Floor = 255 };
 
-// The values in a canopy map: open sky, or the trees' leaves.
-enum class Overhead : std::uint16_t { Nothing = 0, Canopy = 1 };
+// The value of a cell in an area's collision map, assets/maps/<layout>/<area>/collision.png: walls solid
+// black, floor and stairs open white, so the stairs are walked on.
+enum class Collision : std::uint16_t { Solid = 0, Open = 255 };
+
+// The value of a cell in a canopy map, assets/maps/grounds/<area>/canopy.png: open sky black, the trees'
+// leaves white.
+enum class Overhead : std::uint16_t { Nothing = 0, Canopy = 255 };
 
 // Every area's depths: the ground, the inhabitants over it, the garden's falling leaves over them, and
 // the canopy over the leaves.
@@ -91,192 +103,107 @@ constexpr std::int32_t kActorsZ = 5;
 constexpr std::int32_t kLeavesZ = 7;
 constexpr std::int32_t kCanopyZ = 10;
 
-// The cells of one wall from `first` to `last` along it: a doorway list for Room.
-std::vector<retropp::Vec2i> Across(int y, int first, int last) {
-    std::vector<retropp::Vec2i> cells;
-    for (int x = first; x <= last; ++x) {
-        cells.push_back({.x = x, .y = y});
+// The bytes of a file under this example's assets/ directory.
+std::vector<std::uint8_t> ReadAsset(const std::string& name) {
+    std::ifstream in(std::string(WORLDKIT_EXAMPLE_ASSETS) + "/" + name, std::ios::binary);
+    if (!in) {
+        throw std::runtime_error("cannot open assets/" + name);
     }
-    return cells;
+    return {std::istreambuf_iterator<char>(in), {}};
 }
 
-std::vector<retropp::Vec2i> Down(int x, int first, int last) {
-    std::vector<retropp::Vec2i> cells;
-    for (int y = first; y <= last; ++y) {
-        cells.push_back({.x = x, .y = y});
-    }
-    return cells;
+// The map PNG `name` under assets/maps/.
+retropp::IndexGrid LoadMap(const std::string& name) { return retropp::loadMapPngFromMemory(ReadAsset("maps/" + name)); }
+
+// One area's two maps, the same size: what each cell shows, and what is solid.
+struct AreaMaps {
+    retropp::IndexGrid tiles;
+    retropp::IndexGrid collision;
+};
+
+AreaMaps LoadArea(const std::string& area) {
+    return AreaMaps{.tiles = LoadMap(area + "/tiles.png"), .collision = LoadMap(area + "/collision.png")};
 }
 
-std::vector<retropp::Vec2i> Both(std::vector<retropp::Vec2i> a, const std::vector<retropp::Vec2i>& b) {
-    a.insert(a.end(), b.begin(), b.end());
-    return a;
-}
-
-// A map ringed by wall, floor inside, with doorways opened in the ring and stairs placed inside.
-retropp::IndexGrid Room(int width, int height, const std::vector<retropp::Vec2i>& doorways,
-                        const std::vector<retropp::Vec2i>& stairs) {
-    retropp::IndexGrid map{.width = width, .height = height};
-    map.values.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
-    const auto set = [&](retropp::Vec2i cell, Cell value) {
-        map.values[static_cast<std::size_t>(cell.y) * static_cast<std::size_t>(width) +
-                   static_cast<std::size_t>(cell.x)] = static_cast<std::uint16_t>(value);
-    };
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
-            const bool edge = x == 0 || y == 0 || x == width - 1 || y == height - 1;
-            set({.x = x, .y = y}, edge ? Cell::Wall : Cell::Floor);
-        }
-    }
-    for (const retropp::Vec2i door : doorways) {
-        set(door, Cell::Floor);
-    }
-    for (const retropp::Vec2i step : stairs) {
-        set(step, Cell::Stairs);
-    }
-    return map;
-}
-
-// The collision map of a room: its walls as they are, every other cell floor, so its stairs are walked on.
-retropp::IndexGrid Walkable(retropp::IndexGrid map) {
-    for (std::uint16_t& value : map.values) {
-        if (value == static_cast<std::uint16_t>(Cell::Stairs)) {
-            value = static_cast<std::uint16_t>(Cell::Floor);
-        }
-    }
-    return map;
-}
-
-// A map of `width` × `height` cells holding Nothing but for Canopy in each rectangle of `trees`.
-retropp::IndexGrid Canopy(int width, int height, const std::vector<retropp::IntRect>& trees) {
-    retropp::IndexGrid map{.width = width, .height = height};
-    map.values.assign(static_cast<std::size_t>(width) * static_cast<std::size_t>(height),
-                      static_cast<std::uint16_t>(Overhead::Nothing));
-    for (const retropp::IntRect tree : trees) {
-        for (int y = tree.y; y < tree.y + tree.height; ++y) {
-            for (int x = tree.x; x < tree.x + tree.width; ++x) {
-                map.values[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)] =
-                    static_cast<std::uint16_t>(Overhead::Canopy);
-            }
-        }
-    }
-    return map;
-}
-
-// The maps. Every area's map is its own pixel space; the openings below say how they join. The wide
-// hall's north wall and the garden's south wall are open along their whole length but the corners, so
-// the two meet along the full width. The garden's east wall and the orchard's west wall each have a door
-// at rows 4 to 7. The two rooms with stairs have a collision map of their own, the stairs as floor; the
-// other rooms are drawn from their collision maps. The garden's canopy has two stands of trees along its
-// north side, the orchard's three.
+// The maps. Every area's map is its own pixel space; the openings below say how they join. The hall's east
+// wall has a door at rows 7 to 10, and the wide hall's west wall one to match. The wide hall's north wall
+// and the garden's south wall are open along their whole length but the corners, so the two meet along the
+// full width. The garden's east wall and the orchard's west wall each have a door at rows 4 to 7. The wide
+// hall's stairs are at cells (20, 5) and (21, 5), the cellar's at (5, 4) and (6, 4). The garden's canopy has
+// two stands of trees along its north side, the orchard's three.
 struct Maps {
-    retropp::IndexGrid hall = Room(20, 18, Down(19, 7, 10), {});
-    retropp::IndexGrid wideHall = Room(30, 18, Both(Down(0, 7, 10), Across(0, 1, 28)), {{20, 5}, {21, 5}});
-    retropp::IndexGrid wideHallFloor = Walkable(wideHall);
-    retropp::IndexGrid cellar = Room(12, 10, {}, {{5, 4}, {6, 4}});
-    retropp::IndexGrid cellarFloor = Walkable(cellar);
-    retropp::IndexGrid garden = Room(30, 12, Both(Across(11, 1, 28), Down(29, 4, 7)), {});
-    retropp::IndexGrid gardenCanopy = Canopy(30, 12, {{.x = 4, .y = 1, .width = 6, .height = 3},
-                                                      {.x = 18, .y = 1, .width = 7, .height = 3}});
-    retropp::IndexGrid orchard = Room(20, 12, Down(0, 4, 7), {});
-    retropp::IndexGrid orchardCanopy = Canopy(20, 12, {{.x = 3, .y = 1, .width = 4, .height = 3},
-                                                       {.x = 10, .y = 8, .width = 4, .height = 3},
-                                                       {.x = 15, .y = 2, .width = 3, .height = 4}});
+    AreaMaps hall = LoadArea("castle/hall");
+    AreaMaps wideHall = LoadArea("castle/wide-hall");
+    AreaMaps cellar = LoadArea("castle/cellar");
+    AreaMaps garden = LoadArea("grounds/garden");
+    retropp::IndexGrid gardenCanopy = LoadMap("grounds/garden/canopy.png");
+    AreaMaps orchard = LoadArea("grounds/orchard");
+    retropp::IndexGrid orchardCanopy = LoadMap("grounds/orchard/canopy.png");
 };
 
 // ── The art ──────────────────────────────────────────────────────────────────────────────────────
 
-// The tiles of the main sheet, 8×8 each: the three map tiles, then one for each inhabitant.
-enum Tile : std::uint16_t { kFloor, kWall, kStairs, kMarker, kGuard, kGardener, kHound, kBat };
+// The slots of the main sheet, assets/tiles.png, 8×8 each: the three map tiles, then one for each
+// inhabitant — the marker a ring; the guard a helmet over a body; the gardener a wide hat over a body; the
+// hound long and low, with a head at the front; the bat two wings beside a body.
+enum Tile : std::size_t { kFloor, kWall, kStairs, kMarker, kGuard, kGardener, kHound, kBat };
 
-// The art: a sheet of eight 8×8 tiles; a sheet of three for what hangs over the grounds (a clear slot,
-// the canopy, and a falling leaf), whose index 0 is transparent so the ground shows through; and three
-// palettes, one for the halls, one for the cellar, and one for the grounds.
+// The slots of the overhead sheet, assets/overhead.png, 8×8 each: a clear slot, the canopy's leaves with
+// gaps between them, and one falling leaf, a small diamond.
+enum OverheadTile : std::size_t { kClear, kLeaves, kLeaf };
+
+// The art: the main sheet, every index drawn through its palette entry; the overhead sheet, whose index 0
+// is its transparent index so the ground shows through; and three palettes, one for the halls, one for the
+// cellar, and one for the grounds.
 struct Art {
-    retropp::AtlasId tiles{};
-    retropp::AtlasId overhead{};
+    retropp::AtlasManifest tiles;
+    retropp::AtlasManifest overhead;
     retropp::PaletteId hall{};
     retropp::PaletteId cellar{};
     retropp::PaletteId garden{};
 };
 
-// The palette index of pixel (x, y) of each inhabitant's tile: the marker a ring; the guard a helmet over
-// a body; the gardener a wide hat over a body; the hound long and low, with a head at the front; the bat
-// two wings beside a body. Index 0 is the sheet's transparent index, so each shows the ground around it.
-std::uint8_t InhabitantPixel(Tile tile, int x, int y) {
-    const bool rim = x == 0 || y == 0 || x == kCell - 1 || y == kCell - 1;
-    switch (tile) {
-        case kMarker: return rim ? 3 : 0;
-        case kGuard: return y <= 1 ? 3 : (x >= 2 && x <= 5 ? 2 : 0);
-        case kGardener: return y == 2 ? 3 : (y > 2 && x >= 2 && x <= 5 ? 1 : 0);
-        case kHound: return y >= 4 && y <= 6 ? 2 : (y >= 2 && y <= 3 && x >= 5 ? 3 : 0);
-        case kBat: return (y >= 2 && y <= 4 && (x <= 2 || x >= 5)) ? 2 : (x >= 3 && x <= 4 && y >= 1 && y <= 5 ? 3 : 0);
-        case kFloor:
-        case kWall:
-        case kStairs:
-        default: return 0;
-    }
+// The palette image `name` under assets/, uploaded.
+retropp::PaletteId LoadPalette(retropp::Renderer& renderer, const std::string& name) {
+    const std::vector<retropp::Rgba16> colors = retropp::slicePaletteImage(retropp::loadPngFromMemory(ReadAsset(name)));
+    return renderer.uploadPalette(std::span<const retropp::Rgba16>(colors));
 }
 
-Art uploadArt(retropp::Renderer& renderer) {
-    constexpr int kWidth = 8 * kCell;
-    std::array<std::uint8_t, kWidth * kCell> sheet{};
-    for (int y = 0; y < kCell; ++y) {
-        for (int x = 0; x < kCell; ++x) {
-            const bool rim = x == 0 || y == 0 || x == kCell - 1 || y == kCell - 1;
-            const auto at = [&](Tile tile) -> std::uint8_t& {
-                return sheet[static_cast<std::size_t>(y) * kWidth + static_cast<std::size_t>(tile) * kCell + x];
-            };
-            at(kFloor) = (x + y) % 4 == 0 ? 2 : 1;
-            at(kWall) = rim ? 3 : 2;
-            at(kStairs) = y % 2 == 0 ? 3 : 0;
-            for (const Tile inhabitant : {kMarker, kGuard, kGardener, kHound, kBat}) {
-                at(inhabitant) = InhabitantPixel(inhabitant, x, y);
-            }
-        }
-    }
-    // Slot 0 is every pixel index 0, so it is clear throughout; slot 1 is leaves with gaps between them;
-    // slot 2 is one leaf, a small diamond.
-
-    std::array<std::uint8_t, 24 * 8> overhead{};
-    for (int y = 0; y < kCell; ++y) {
-        for (int x = 0; x < kCell; ++x) {
-            overhead[static_cast<std::size_t>(y) * 24 + kCell + x] = (x * 3 + y * 5) % 7 == 0 ? 0 : 1 + (x + y) % 2;
-            const int fromMiddle = (x > 3 ? x - 3 : 3 - x) + (y > 3 ? y - 3 : 3 - y);
-            overhead[static_cast<std::size_t>(y) * 24 + 2 * kCell + x] = fromMiddle <= 2 ? 2 + (x + y) % 2 : 0;
-        }
-    }
-    const std::array<retropp::Rgba8, 4> hall{{{20, 24, 40}, {60, 90, 70}, {110, 140, 120}, {240, 230, 200}}};
-    const std::array<retropp::Rgba8, 4> cellar{{{10, 10, 20}, {60, 50, 70}, {120, 100, 130}, {230, 210, 240}}};
-    const std::array<retropp::Rgba8, 4> garden{{{10, 30, 10}, {40, 110, 50}, {90, 170, 80}, {220, 240, 180}}};
-    return Art{.tiles = renderer.uploadAtlas(sheet.data(), kWidth, kCell).atlasId,
-               .overhead = renderer.uploadAtlas(overhead.data(), 24, 8, retropp::TransparentIndices::of({0})).atlasId,
-               .hall = renderer.uploadPalette(std::span<const retropp::Rgba8>(hall)),
-               .cellar = renderer.uploadPalette(std::span<const retropp::Rgba8>(cellar)),
-               .garden = renderer.uploadPalette(std::span<const retropp::Rgba8>(garden))};
+Art LoadArt(retropp::Renderer& renderer) {
+    const retropp::AssetDimensions cell{.width = kCell, .height = kCell};
+    return Art{.tiles = renderer.loadAtlasFromMemory(ReadAsset("tiles.png"), cell, retropp::ContentKind::Tileset,
+                                                     retropp::ReadOrder::LeftRightThenDown, /*count=*/8),
+               .overhead = renderer.loadAtlasFromMemory(ReadAsset("overhead.png"), cell, retropp::ContentKind::Tileset,
+                                                        retropp::ReadOrder::LeftRightThenDown, /*count=*/3,
+                                                        retropp::TransparentIndices::of({0})),
+               .hall = LoadPalette(renderer, "palettes/hall.png"),
+               .cellar = LoadPalette(renderer, "palettes/cellar.png"),
+               .garden = LoadPalette(renderer, "palettes/garden.png")};
 }
 
 // How an area's map values are drawn: each value's tile, through one palette.
 retropp::TileCatalog CatalogThrough(const Art& art, retropp::PaletteId palette) {
     return retropp::TileCatalog{.entries = {
-        {.id = 0, .sheet = art.tiles, .slot = kFloor, .palette = palette},
-        {.id = 1, .sheet = art.tiles, .slot = kWall, .palette = palette},
-        {.id = 2, .sheet = art.tiles, .slot = kStairs, .palette = palette},
+        {.id = static_cast<std::uint16_t>(Cell::Floor), .sheet = art.tiles.atlasId, .slot = kFloor, .palette = palette},
+        {.id = static_cast<std::uint16_t>(Cell::Wall), .sheet = art.tiles.atlasId, .slot = kWall, .palette = palette},
+        {.id = static_cast<std::uint16_t>(Cell::Stairs), .sheet = art.tiles.atlasId, .slot = kStairs, .palette = palette},
     }};
 }
 
-// How a canopy map's values are drawn: open sky through the transparent slot, leaves through the grounds'
+// How a canopy map's values are drawn: open sky through the clear slot, leaves through the grounds'
 // palette.
 retropp::TileCatalog OverheadArt(const Art& art) {
     return retropp::TileCatalog{.entries = {
-        {.id = static_cast<std::uint16_t>(Overhead::Nothing), .sheet = art.overhead, .slot = 0, .palette = art.garden},
-        {.id = static_cast<std::uint16_t>(Overhead::Canopy), .sheet = art.overhead, .slot = 1, .palette = art.garden},
+        {.id = static_cast<std::uint16_t>(Overhead::Nothing), .sheet = art.overhead.atlasId, .slot = kClear,
+         .palette = art.garden},
+        {.id = static_cast<std::uint16_t>(Overhead::Canopy), .sheet = art.overhead.atlasId, .slot = kLeaves,
+         .palette = art.garden},
     }};
 }
 
 // The look of one inhabitant: its tile of the main sheet through `palette`.
 ActorKit::Look LookOf(const Art& art, Tile tile, retropp::PaletteId palette) {
-    return ActorKit::Look{.size = {.width = kCell, .height = kCell}, .atlas = art.tiles, .tile = tile, .palette = palette};
+    return ActorKit::lookOf(art.tiles, tile, palette);
 }
 
 // The garden's falling leaves on tick `ticks`: eight, each drifting down the garden a pixel every three
@@ -293,9 +220,9 @@ LayerKit::Sprites Leaves(std::uint32_t ticks, const retropp::IndexGrid& garden, 
         leaves.push_back(retropp::Sprite{.key = "leaf:" + std::to_string(n) + ":" + std::to_string(fallen / fall),
                                          .x = 12 + n * 28 + sway,
                                          .y = fallen % fall,
-                                         .size = {.width = kCell, .height = kCell},
-                                         .atlas = art.overhead,
-                                         .tile = 2,
+                                         .size = art.overhead[kLeaf].dimensions,
+                                         .atlas = art.overhead.atlasId,
+                                         .tile = art.overhead[kLeaf].tile,
                                          .palette = art.garden});
     }
     return leaves;
@@ -515,15 +442,15 @@ WorldKit::World CastleWorld(const Maps& maps, const Art& art) {
             WorldKit::Layout{
                 .name = "castle",
                 .areas = {
-                    WorldKit::Area{.name = "hall", .layers = {Ground(maps.hall, art, art.hall)}, .actorSlots = kActorSlots,
-                                   .collision = &maps.hall,
+                    WorldKit::Area{.name = "hall", .layers = {Ground(maps.hall.tiles, art, art.hall)}, .actorSlots = kActorSlots,
+                                   .collision = &maps.hall.collision,
                                    .openings = {{.name = "east door", .side = Side::East, .span = {7, 10},
                                                  .transition = Transition::Scroll,
                                                  .leadsTo = {.area = CastleArea::WideHall, .opening = "west door"}}},
                                    .actors = {{.actor = Guard(art), .at = {40, 64}}}},
-                    WorldKit::Area{.name = "wide hall", .layers = {Ground(maps.wideHall, art, art.hall)},
+                    WorldKit::Area{.name = "wide hall", .layers = {Ground(maps.wideHall.tiles, art, art.hall)},
                                    .actorSlots = kActorSlots,
-                                   .collision = &maps.wideHallFloor,
+                                   .collision = &maps.wideHall.collision,
                                    .openings = {{.name = "west door", .side = Side::West, .span = {7, 10},
                                                  .transition = Transition::Scroll,
                                                  .leadsTo = {.area = CastleArea::Hall, .opening = "east door"}},
@@ -534,9 +461,9 @@ WorldKit::World CastleWorld(const Maps& maps, const Art& art) {
                                                  .transition = Transition::Seamless,
                                                  .leadsTo = {.layout = Layout::Grounds, .area = GroundsArea::Garden,
                                                              .opening = "south edge"}}}},
-                    WorldKit::Area{.name = "cellar", .layers = {Ground(maps.cellar, art, art.cellar)},
+                    WorldKit::Area{.name = "cellar", .layers = {Ground(maps.cellar.tiles, art, art.cellar)},
                                    .actorSlots = kActorSlots,
-                                   .collision = &maps.cellarFloor,
+                                   .collision = &maps.cellar.collision,
                                    .openings = {{.name = "stairs up", .at = {.x = 5, .y = 4, .width = 2, .height = 1},
                                                  .transition = Transition::Fade,
                                                  .leadsTo = {.area = CastleArea::WideHall, .opening = "stairs down"}}},
@@ -545,7 +472,7 @@ WorldKit::World CastleWorld(const Maps& maps, const Art& art) {
                 },
                 .actors = {{.actor = Hound(art), .in = CastleArea::WideHall, .at = {120, 80}}},
                 .cellSize = kCell,
-                .open = Cell::Floor,   // the one walkable value: a wall is solid
+                .open = Collision::Open,   // the one walkable value in a collision map: a wall is solid
                 .view = kView,
             },
             WorldKit::Layout{
@@ -554,12 +481,12 @@ WorldKit::World CastleWorld(const Maps& maps, const Art& art) {
                     // The canopy is above the actor slot, so the inhabitants walk under the trees; the garden
                     // reserves a depth between them for the falling leaves the program draws itself.
                     WorldKit::Area{.name = "garden",
-                                   .layers = {Ground(maps.garden, art, art.garden),
+                                   .layers = {Ground(maps.garden.tiles, art, art.garden),
                                               WorldKit::ReservedLayer{.name = "leaves", .z = kLeavesZ},
                                               {.name = "canopy", .tiles = &maps.gardenCanopy, .art = OverheadArt(art),
                                                .z = kCanopyZ}},
                                    .actorSlots = kActorSlots,
-                                   .collision = &maps.garden,
+                                   .collision = &maps.garden.collision,
                                    .openings = {{.name = "south edge", .side = Side::South, .span = {1, 28},
                                                  .transition = Transition::Seamless,
                                                  .leadsTo = {.layout = Layout::Castle, .area = CastleArea::WideHall,
@@ -568,11 +495,11 @@ WorldKit::World CastleWorld(const Maps& maps, const Art& art) {
                                                  .transition = Transition::Scroll,
                                                  .leadsTo = {.area = GroundsArea::Orchard, .opening = "west door"}}}},
                     WorldKit::Area{.name = "orchard",
-                                   .layers = {Ground(maps.orchard, art, art.garden),
+                                   .layers = {Ground(maps.orchard.tiles, art, art.garden),
                                               {.name = "canopy", .tiles = &maps.orchardCanopy, .art = OverheadArt(art),
                                                .z = kCanopyZ}},
                                    .actorSlots = kActorSlots,
-                                   .collision = &maps.orchard,
+                                   .collision = &maps.orchard.collision,
                                    .openings = {{.name = "west door", .side = Side::West, .span = {4, 7},
                                                  .transition = Transition::Scroll,
                                                  .leadsTo = {.area = GroundsArea::Garden, .opening = "east door"}}}},
@@ -580,7 +507,7 @@ WorldKit::World CastleWorld(const Maps& maps, const Art& art) {
                 .actors = {{.actor = Gardener(art), .in = GroundsArea::Garden, .at = {96, 40},
                             .awakeWhen = WorldKit::AwakeWhen::InLayout}},
                 .cellSize = kCell,
-                .open = Cell::Floor,
+                .open = Collision::Open,
                 .view = kView,
             },
         },
@@ -604,7 +531,7 @@ int main() {
     retropp::RunLoop loop{clock};
     platform.actions(retropp::presets::directional(Action::Up, Action::Down, Action::Left, Action::Right));
 
-    const Art art = uploadArt(renderer);
+    const Art art = LoadArt(renderer);
     const Maps maps;
     const WorldKit::World world = CastleWorld(maps, art);
     WorldKit::validate(world);
@@ -630,7 +557,7 @@ int main() {
         for (const WorldKit::Shown& shown : state.scene.camera().shown(world)) {
             if (shown.layout == Layout::Grounds && shown.area == GroundsArea::Garden) {
                 frame.layers.push_back(LayerKit::SpriteLayer("garden:leaves", WorldKit::LayerZ(world, shown, "leaves"),
-                                                             {Leaves(state.ticks, maps.garden, art)},
+                                                             {Leaves(state.ticks, maps.garden.tiles, art)},
                                                              {.scroll = shown.scroll, .regions = WorldKit::ViewStencil(kView)}));
             }
         }

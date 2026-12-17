@@ -4,13 +4,14 @@
 #                         targets retropp::engine, LayerKit::LayerKit, and CameraKit::CameraKit.
 #   ActorKit::ActorKit    the actors of a WorldKit world (headers "ActorKit/…"), on WorldKit::WorldKit and
 #                         the targets LayerKit::LayerKit and ScriptKit::ScriptKit. Defined when the project
-#                         has the target ScriptKit::ScriptKit as this directory is added. "WorldKit/scene.h",
-#                         the scene, includes ActorKit's headers: a game that includes it links
-#                         ActorKit::ActorKit.
+#                         has the target ScriptKit::ScriptKit as this directory is added.
 #   CombatKit::CombatKit  bodies, strikes, moves, and the contact between them (headers "CombatKit/…"), on
 #                         ActorKit::ActorKit. Defined when ActorKit::ActorKit is. Its headers faced.h,
 #                         move.h, and latches.h include the engine and ScriptKit alone, for a game that
 #                         places its own boxes.
+#
+# "WorldKit/scene.h", the scene, includes ActorKit's and CombatKit's headers: a game that includes it links
+# CombatKit::CombatKit, which links ActorKit::ActorKit.
 #
 # A project adds this directory and links the target for the level it uses.
 add_library(WorldKit INTERFACE)
@@ -60,23 +61,30 @@ endfunction()
 # it turns them on with WORLDKIT_BUILD_EXAMPLES.
 #
 #   WorldKit-example-getting-started  the castle, from docs/getting-started.md. Built when the target
-#                                     ActorKit::ActorKit exists: the castle is run by the scene, and its
+#                                     CombatKit::CombatKit exists: the castle is run by the scene, and its
 #                                     inhabitants move with a mover of its own.
 #   WorldKit-example-farm             the farmyard, from docs/farm.md. Built when the targets
-#                                     ActorKit::ActorKit and TopDownMovement::TopDownMovement exist: the
+#                                     CombatKit::CombatKit and TopDownMovement::TopDownMovement exist: the
 #                                     farmyard is run by the scene, and its actors walk with
 #                                     TopDownMovement's walkers.
+#   WorldKit-example-gym              the boxing gym, from docs/gym.md. Built when the targets
+#                                     CombatKit::CombatKit, TopDownMovement::TopDownMovement, and
+#                                     TextKit::TextKit exist: the gym is run by the scene, its fighters
+#                                     walk with TopDownMovement's walkers, and its count is TextKit's text.
 option(WORLDKIT_BUILD_EXAMPLES "Build the WorldKit module's example programs" ${PROJECT_IS_TOP_LEVEL})
 if(WORLDKIT_BUILD_EXAMPLES)
-    if(TARGET ActorKit::ActorKit)
+    if(TARGET CombatKit::CombatKit)
         add_executable(WorldKit-example-getting-started examples/getting_started.cpp)
-        target_link_libraries(WorldKit-example-getting-started PRIVATE ActorKit::ActorKit)
+        target_link_libraries(WorldKit-example-getting-started PRIVATE CombatKit::CombatKit)
+        # The castle reads its maps, sheets, and palettes from examples/assets/ in this directory.
+        target_compile_definitions(WorldKit-example-getting-started PRIVATE
+            WORLDKIT_EXAMPLE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/examples/assets")
         worldkit_example(WorldKit-example-getting-started)
     endif()
 
-    if(TARGET ActorKit::ActorKit AND TARGET TopDownMovement::TopDownMovement)
+    if(TARGET CombatKit::CombatKit AND TARGET TopDownMovement::TopDownMovement)
         add_executable(WorldKit-example-farm examples/farm/farm.cpp)
-        target_link_libraries(WorldKit-example-farm PRIVATE ActorKit::ActorKit TopDownMovement::TopDownMovement)
+        target_link_libraries(WorldKit-example-farm PRIVATE CombatKit::CombatKit TopDownMovement::TopDownMovement)
         # The farm reads its sheets and palettes from examples/farm/assets/ in this directory.
         target_compile_definitions(WorldKit-example-farm PRIVATE
             WORLDKIT_FARM_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/examples/farm/assets")
@@ -84,5 +92,15 @@ if(WORLDKIT_BUILD_EXAMPLES)
         # examples/farm/shaders/ripple_ring.frag.hlsl); the paths resolve against this directory.
         retropp_autocompile_shaders(WorldKit-example-farm)
         worldkit_example(WorldKit-example-farm)
+    endif()
+
+    if(TARGET CombatKit::CombatKit AND TARGET TopDownMovement::TopDownMovement AND TARGET TextKit::TextKit)
+        add_executable(WorldKit-example-gym examples/gym/gym.cpp)
+        target_link_libraries(WorldKit-example-gym PRIVATE CombatKit::CombatKit TopDownMovement::TopDownMovement
+                                                           TextKit::TextKit)
+        # The gym reads its sheets, palettes, and font from examples/gym/assets/ in this directory.
+        target_compile_definitions(WorldKit-example-gym PRIVATE
+            WORLDKIT_GYM_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/examples/gym/assets")
+        worldkit_example(WorldKit-example-gym)
     endif()
 endif()

@@ -19,9 +19,14 @@ facing, moves on a timeline, and the latches that report which strikes meet whic
 `latches.h` are the pure level, on the engine and ScriptKit alone, for a game that places its own boxes
 ([The pure level](#the-pure-level)). Link `CombatKit::CombatKit`.
 
+A game on WorldKit's [scene](scene.md) writes fighters and reads them: the scene runs `tick` after
+ActorKit's and freezes each actor in hitstop, and its fighters are `scene.fighters()`
+([On the scene](#on-the-scene)). A game on ActorKit alone calls `tick` itself, as the overview does.
+
 ## Contents
 
 - [Overview](#overview)
+- [On the scene](#on-the-scene)
 - [`tick`](#tick)
 - [`Fighter`](#fighter)
 - [`Body`](#body)
@@ -149,6 +154,38 @@ The hero stands above the slime, facing down. What happens:
 | the second hit | three ticks after it, the slime is removed |
 | the slime's touch strike meets the hero's body | the hero is pushed 8 px away from the slime over eight walks, and its body is out of play for 48 ticks |
 
+## On the scene
+
+On WorldKit's scene the same two actors fight from their entries in the world alone. The
+scene runs `tick` right after ActorKit's, in its own `tick`, and freezes each actor its fighters report
+[stopped](#stopped-and-stunned) for as long as the stop lasts. Read the fighters through
+`scene.fighters()`:
+
+```cpp
+struct SceneState {
+    WorldKit::Scene scene;
+};
+
+// In the area the two start in:  .actors = {{.name = "hero", .actor = Hero(), .at = {40, 40}},
+//                                           {.name = "slime", .actor = Slime(), .at = {40, 60}}}
+SceneState play{.scene = WorldKit::Scene{world, WorldKit::Camera{0, 0}, config}};
+play.scene.follow("hero");
+
+play.scene.tick(Input{}, play);                         // ActorKit's tick, then CombatKit's
+const CombatKit::Fighters& fighters = play.scene.fighters();
+const bool swinging = fighters.active(play.scene.actor("hero").id()).has_value();
+```
+
+`world` is your validated `WorldKit::World` with the two entries written in its area 0 of layout 0, and
+`config` your `ActorKit::Config`. The scene's fighters are built on `retropp::EngineConfig::active`, as its
+actors are.
+
+| What | On the scene | On ActorKit alone |
+|---|---|---|
+| `CombatKit::tick` | the scene calls it in `Scene::tick`, skipped with ActorKit's while a scroll or a fade runs | you call it right after `ActorKit::tick` |
+| the `Fighters` set | `scene.fighters()` | a value in your state |
+| an actor in hitstop | frozen by the scene from the next tick for the stop's length ([scene.md](scene.md#awake-or-frozen)) | frozen by your own loop ([`stopped`](#stopped-and-stunned)) |
+
 ## `tick`
 
 ```cpp
@@ -157,8 +194,9 @@ void tick(Fighters& fighters, ActorKit::Actors& actors, const ActorKit::Config& 
           State& state);
 ```
 
-One tick of every fighter. Call it each tick right after `ActorKit::tick`, with the same `actors`,
-`config`, `input`, and `state`.
+One tick of every fighter. WorldKit's scene calls it in its own `tick` ([On the scene](#on-the-scene)). A
+game on ActorKit alone calls it each tick right after `ActorKit::tick`, with the same `actors`, `config`,
+`input`, and `state`.
 
 ```cpp
 ActorKit::tick(state.actors, config, state.camera, input, state);
@@ -187,7 +225,7 @@ When each thing lands, counted from the tick it happens on:
 | a press of a `Start`'s member | the move starts on that tick, at its tick 0 |
 | a move with a startup of 0 | its strikes are out on the tick it starts |
 | a strike's box meeting a body's | a contact on that tick |
-| a hit with hitstop | both actors are reported stopped after the tick; a game that freezes them holds them from the next |
+| a hit with hitstop | both actors are reported stopped after the tick; the scene, or your own loop on ActorKit alone, freezes them from the next |
 | a hit with knockback | the struck moves from the next tick's walk |
 | a hit with stun | the struck stands from the next tick's walk |
 | a hit on a body with `invincible` | the body is out of play from the next tick |
@@ -200,8 +238,9 @@ Watch for:
 - **ActorKit's tick first.** CombatKit places every box where ActorKit's walk left it, and its pushes and
   raises take effect in ActorKit's next tick.
 - **A fighter spawned during ActorKit's tick** fights from the next tick.
-- **Hitstop is reported, and the freeze is yours.** `tick` holds a stopped fighter's own state; its actor
-  walks on until you freeze it ([`stopped`](#stopped-and-stunned)).
+- **Hitstop is reported; the scene freezes it.** `tick` holds a stopped fighter's own state, and the scene
+  freezes its actor. On ActorKit alone the actor walks on until you freeze it
+  ([`stopped`](#stopped-and-stunned)).
 - **Pushes need a mover with `push`.** A move that `holds`, a stun, and a knockback push the actor;
   TopDownMovement's walkers have a `push`, and a mover of your own needs one
   ([movers.md](movers.md#a-mover-of-your-own)).
@@ -613,10 +652,11 @@ public:
 };
 ```
 
-The fighters among one `ActorKit::Actors` set, and what each is doing. Keep one beside the set, in your
-state; [`tick`](#tick) makes a row for each live actor that carries a `Fighter` and drops the rows of
-actors that are gone. Your game reads the rows to draw a sword, flicker a hero, freeze the stopped, or
-count hits.
+The fighters among one `ActorKit::Actors` set, and what each is doing. The scene keeps one beside its
+actors, `scene.fighters()`; a game on ActorKit alone keeps one beside its set, in its state.
+[`tick`](#tick) makes a row for each live actor that carries a `Fighter` and drops the rows of actors that
+are gone. Your game reads the rows to draw a sword, flicker a hero, or count hits, and on ActorKit alone
+to freeze the stopped.
 
 Every member that takes an id but `has` throws `std::out_of_range`, `CombatKit::Fighters: actor N has no
 fighter`, for an actor whose row is missing: `has(id)` is false.
@@ -717,7 +757,9 @@ bool stunned(ActorKit::Id id) const;
 `stunned` is true while a hit's `stun` runs.
 
 `tick` holds a stopped fighter's move, stun, knockback, and invincibility; the actor's walk and scripts
-are ActorKit's, and you hold them by freezing it. Before each tick:
+are ActorKit's, and freezing the actor holds them. On the scene, the scene freezes it: an actor whose
+fighter is stopped is frozen whatever its rule says, and is handed back to its rule once the stop runs
+out ([scene.md](scene.md#awake-or-frozen)). On ActorKit alone, freeze it yourself, before each tick:
 
 ```cpp
 // Freeze every fighter in hitstop, and wake each whose stop has run out.
@@ -732,7 +774,7 @@ for (const ActorKit::Id id : state.actors.ids()) {
 }
 ```
 
-A hit with a `hitstop` of 4 on tick 10, with that loop:
+A hit with a `hitstop` of 4 on tick 10, on the scene or with that loop:
 
 | Tick | 10 | 11 | 12 | 13 | 14 | 15 |
 |---|---|---|---|---|---|---|
@@ -744,7 +786,8 @@ A frozen fighter's hitstop counts down, so the stop ends.
 Watch for:
 
 - **The loop wakes fighters you froze for other reasons.** A game that freezes fighters itself keeps
-  its own record of which and leaves those frozen.
+  its own record of which and leaves those frozen. The scene keeps that record for you: a freeze by
+  `SceneActor::freeze` or by the actor's rule stands after the stop.
 
 ### `invincible`
 

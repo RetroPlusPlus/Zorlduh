@@ -1,8 +1,8 @@
 # Drawing
 
 How the world and its actors reach the screen: the layers of the areas in view, the three ways to draw
-actors, how the layers stack, what an actor shows, sprite keys, and the reference for `world_layers.h`,
-`look.h`, and `sprites.h`.
+actors, how the layers stack, what an actor shows, sprite keys, strikes and flicker, and the reference for
+`world_layers.h`, `look.h`, and `sprites.h`.
 
 ```cpp
 #include "WorldKit/world_layers.h"   // AreaLayerKey, ActorsKey, TopZ, ViewStencil, WorldLayers, Actors, Fade
@@ -23,6 +23,7 @@ ActorKit header; a game's simulation includes the rest.
 - [Depth within a slot](#depth-within-a-slot)
 - [Keys](#keys)
 - [Fresh keys](#fresh-keys)
+- [Strikes and flicker](#strikes-and-flicker)
 - [`WorldLayers`](#worldlayers)
 - [`Actors`](#actors)
 - [`Fade`](#fade)
@@ -71,7 +72,8 @@ frame.regions = state.scene.fade();
 ```
 
 `state.scene` is your `WorldKit::Scene`. [getting-started.md](getting-started.md#9-drawing-it) has the
-castle's frame, and [farm.md](farm.md#11-drawing-it) the farm's, which changes a slot's sprites with `dress`.
+castle's frame, [farm.md](farm.md#11-drawing-it) the farm's, which changes a slot's sprites with `dress`,
+and [gym.md](gym.md#10-drawing-it) the gym's, which adds gloves and drops flickering fighters with it.
 
 ## Three ways to draw actors
 
@@ -296,6 +298,69 @@ Here the set's number is 3 and the actor's id is 1.
 - **For an actor that should always appear at once,** call `fresh` for it on every tick.
 - **The scene calls `fresh` for you** on the ticks an actor jumps: through a fade, back from hiding, and
   when the camera is put onto the followed actor ([scene.md](scene.md#drawing)).
+
+## Strikes and flicker
+
+A weapon out during a move and an actor flickering while it is invincible are your components, drawn
+from what CombatKit's fighters report ([combat-kit.md](combat-kit.md#fighters)). On the scene, one `dress`
+function does both, on the sprites of the slot the fighters stand at:
+
+```cpp
+LayerKit::Sprites Fought(const State& state, LayerKit::Sprites sprites) {
+    const CombatKit::Fighters& fighters = state.scene.fighters();
+    const ActorKit::Actors& actors = state.scene.actors();
+    if (!fighters.has(hero)) {
+        return sprites;   // a frame drawn before the hero's first tick
+    }
+    // The flicker: the hero's sprite dropped on ticks 4–7, 12–15, … of its invincibility.
+    if (const std::optional<CombatKit::Elapsed> out = fighters.invincible(hero); out && (out->elapsed / 4) % 2 == 1) {
+        const std::string key = actors.key(hero);
+        std::erase_if(sprites, [&](const retropp::Sprite& sprite) { return sprite.key.value == key; });
+    }
+    // The blade: on its strike's box while the move is in its active ticks.
+    if (const std::optional<CombatKit::Playing> move = fighters.active(hero);
+        move && move->phase == CombatKit::Phase::Active) {
+        const retropp::Vec2i at = actors.position(hero);
+        const retropp::IntRect reach = CombatKit::faced(bladeReach, actors.facing(hero));
+        sprites.push_back(retropp::Sprite{.key = "blade",
+                                          .x = at.x + reach.x,
+                                          .y = at.y + reach.y,
+                                          .z = at.y + 16,
+                                          .size = {.width = reach.width, .height = reach.height},
+                                          .atlas = bladeSheet.atlasId,
+                                          .tile = bladeSheet[0].tile,
+                                          .palette = bladePalette});
+    }
+    return sprites;
+}
+```
+
+```cpp
+frame.layers = state.scene.layers(state, [&](WorldKit::Place, std::string_view slot, LayerKit::Sprites sprites) {
+    return slot == "actors" ? Fought(state, std::move(sprites)) : sprites;
+});
+```
+
+| Name | What it is in your program |
+|---|---|
+| `hero` | the hero's `ActorKit::Id` |
+| `bladeReach` | the strike's `CombatKit::Faced` |
+| `bladeSheet`, `bladePalette` | a `retropp::AtlasManifest` holding the blade, and its `retropp::PaletteId` |
+
+| What you draw | Read | When |
+|---|---|---|
+| a weapon | `fighters.active(id)`, its `phase` | while it is `Phase::Active`, or through the whole move for a wind-up and a follow-through |
+| a flicker | `fighters.invincible(id)`, its `elapsed` | while it holds; drop the sprite on every other few ticks |
+| a hit effect | `fighters.contacts()` | on the tick of the contact, at the struck's box |
+| a stunned look | `fighters.stunned(id)` | while it holds |
+
+- **The sprite you add sorts by its `z`** among the slot's: the hero's sprite's `z` is the bottom of its
+  collision box, so a `z` past it draws in front, and one before it behind.
+- **Key each sprite you add by what it is,** `"blade"`, so it keeps its key from frame to frame
+  ([Keys](#keys)).
+- **`has` before the other calls.** An actor's row is made on its first tick, and `active` and
+  `invincible` throw for an actor whose row is still to be made, as in a frame drawn before that tick.
+- [gym.md](gym.md#10-drawing-it) draws two fighters' gloves and flicker this way.
 
 ## `WorldLayers`
 
