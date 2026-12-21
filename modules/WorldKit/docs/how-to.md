@@ -1377,6 +1377,9 @@ const ActorKit::Actor swordsman{
 - **The strike turns with the hero.** `Faced::turned` makes the boxes above, at the left, and at the right
   from the one below ([combat-kit.md](combat-kit.md#faced-faced)).
 - **`holds` stands the hero** through the slash, its facing kept. Leave it off for a move made walking.
+- **A blade that sweeps through an arc** is a strike for each position it passes, each out through its
+  own ticks, its `during`; the move hits each enemy once a swing whichever position meets it first
+  ([combat-kit.md](combat-kit.md#move)).
 - **Draw the blade yourself** ([Draw a weapon during a move](#draw-a-weapon-during-a-move)).
 
 ## Make an enemy that hurts to touch

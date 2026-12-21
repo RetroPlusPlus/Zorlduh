@@ -59,7 +59,8 @@ inline void addGameReads(std::vector<ScriptKit::ValueId>& ids, bool& readsAny, c
 }
 
 // The row of a fighter seen for the first time. Throws std::out_of_range naming the actor for a start of
-// a move the fighter lacks, a payload value outside the actor's own, and a cancel window past its move.
+// a move the fighter lacks, a payload value outside the actor's own, and a cancel window or a strike's
+// window past its move.
 inline Row rowFor(ActorKit::Id id, const Fighter& fighter, const ActorKit::detail::Live& live,
                   const retropp::TimingProfile& timing) {
     const std::string actor = "CombatKit: actor " + std::to_string(id);
@@ -92,10 +93,21 @@ inline Row rowFor(ActorKit::Id id, const Fighter& fighter, const ActorKit::detai
     for (const Strike& strike : fighter.strikes) {
         addStrike(strike);
     }
-    for (const Move& move : fighter.moves) {
+    for (std::size_t m = 0; m < fighter.moves.size(); ++m) {
+        const Move& move = fighter.moves[m];
         row.firstStrike.push_back(static_cast<std::uint32_t>(row.strikes.size()));
+        const int activeFrom = row.timeline.activeFrom(m);
+        const int activeTo = activeFrom + move.active.resolve(timing);
+        const int length = row.timeline.length(m);
         for (const Strike& strike : move.strikes) {
             addStrike(strike);
+            const int to = strike.during.to.resolve(timing);
+            if (to > length) {
+                throw std::out_of_range(actor + ": move '" + move.name + "' has a strike out until tick " +
+                                        std::to_string(to) + ", past its " + std::to_string(length) + " ticks");
+            }
+            row.strikes.back().from = to == 0 ? activeFrom : strike.during.from.resolve(timing);
+            row.strikes.back().to = to == 0 ? activeTo : to;
         }
     }
     for (const Body& body : fighter.bodies) {
@@ -183,14 +195,18 @@ struct AreaPlacement {
 //   2. Moves. Each free fighter: its move advances a tick, ending after its last; its stun counts down
 //      a tick; then, once the stun has run out, the move begun for it (Fighters::begin) starts, or else
 //      the first of its `starts` whose member of `input` is true and whose move may start. A move may
-//      start between moves or while the playing one is in its cancel window. A move entering its
-//      active ticks ends its strikes' earlier meetings, so each activation hits each body once.
+//      start between moves or while the playing one is in its cancel window. A strike of the move whose
+//      window begins this tick has its earlier meetings ended, so each time the move plays it meets each
+//      body anew.
 //   3. Invincibility. Each body out of play counts a tick, coming back into play after its length.
 //   4. Placing. Each fighter's bodies in play whose `on` holds, its hazards whose `on` holds, and the
-//      strikes of a move in its active ticks whose `on` holds, at the actor's position plus the box for
-//      the way it faces, in its area's pixels. Held fighters are placed too, so their meetings carry on.
+//      strikes of its move whose window holds this tick and whose `on` holds, at the actor's position plus
+//      the box for the way it faces, in its area's pixels. Held fighters are placed too, so their meetings
+//      carry on.
 //   5. Contact. The strikes and bodies of each area are read through that area's Latches; a strike meets
-//      a body of a team it hits whose owner is another actor.
+//      a body of a team it hits whose owner is another actor. A move hits each body once each time it
+//      plays: a contact of one of its strikes whose `again` is 0 with a body the move has hit already is
+//      passed over.
 //   6. Reactions, for each contact in turn: hitstop on both, the longer of what each has and the
 //      strike's; the strike's knockback and stun on the struck, in place of any it has; the struck body
 //      out of play for its `invincible`; the strike's payload written to the struck fighter's `payload`
@@ -205,7 +221,8 @@ struct AreaPlacement {
 // Hurt or Hit starts in the next tick's triggers step.
 //
 // Throws std::out_of_range naming the actor for a start of a move its fighter lacks, a payload value
-// outside its ownValues, a cancel window past its move, or a value its bodies and strikes read that is
+// outside its ownValues, a cancel window or a strike's window past its move, or a value its bodies and
+// strikes read that is
 // neither its own, ActorKit's, nor bound; std::logic_error for a start driven by a member of another type
 // than Input, or for a push on an actor whose mover's type lacks a push (ActorKit::Actors::push).
 template <class State, class Input>
@@ -275,14 +292,19 @@ void tick(Fighters& fighters, ActorKit::Actors& actors, const ActorKit::Config& 
         }
         if (begun && row.stun == 0) {
             row.timeline.clear();
-            (void)row.timeline.start(*begun);
+            started = row.timeline.start(*begun);
+        }
+        if (started) {
+            row.struck.clear();
         }
         const std::optional<Playing> playing = row.timeline.playing();
-        if (playing && playing->phase == Phase::Active && playing->tick == row.timeline.activeFrom(playing->move)) {
+        if (playing) {
             const std::uint32_t first = row.firstStrike[playing->move];
             const auto count = static_cast<std::uint32_t>(fighter.moves[playing->move].strikes.size());
             for (std::uint32_t strike = first; strike < first + count; ++strike) {
-                endMeetings(row.id, strike);
+                if (row.strikes[strike].from == playing->tick) {
+                    endMeetings(row.id, strike);
+                }
             }
         }
     }
@@ -347,10 +369,13 @@ void tick(Fighters& fighters, ActorKit::Actors& actors, const ActorKit::Config& 
         for (std::size_t s = 0; s < fighter.strikes.size(); ++s) {
             place(fighter.strikes[s], static_cast<std::uint32_t>(s));
         }
-        if (const std::optional<Playing> playing = row.timeline.playing(); playing && playing->phase == Phase::Active) {
+        if (const std::optional<Playing> playing = row.timeline.playing()) {
             const std::vector<Strike>& strikes = fighter.moves[playing->move].strikes;
             for (std::size_t s = 0; s < strikes.size(); ++s) {
-                place(strikes[s], row.firstStrike[playing->move] + static_cast<std::uint32_t>(s));
+                const std::uint32_t index = row.firstStrike[playing->move] + static_cast<std::uint32_t>(s);
+                if (playing->tick >= row.strikes[index].from && playing->tick < row.strikes[index].to) {
+                    place(strikes[s], index);
+                }
             }
         }
     }
@@ -377,6 +402,27 @@ void tick(Fighters& fighters, ActorKit::Actors& actors, const ActorKit::Config& 
     };
     std::stable_sort(contacts.begin(), contacts.end(),
                      [&](const Contact& a, const Contact& b) { return rowOf(a.striker) < rowOf(b.striker); });
+
+    // A move hits each body once while it plays: a strike of it whose `again` is 0 passes over a body
+    // another of its strikes has hit.
+    std::erase_if(contacts, [&](const Contact& contact) {
+        Row& striker = rows[rowOf(contact.striker)];
+        const std::optional<Playing> playing = striker.timeline.playing();
+        if (!playing || striker.strikes[contact.strike].again > 0) {
+            return false;
+        }
+        const std::uint32_t first = striker.firstStrike[playing->move];
+        const auto count = static_cast<std::uint32_t>(actors.part<Fighter>(striker.id)->moves[playing->move].strikes.size());
+        if (contact.strike < first || contact.strike >= first + count) {
+            return false;
+        }
+        const std::pair<ActorKit::Id, std::uint32_t> body{contact.struck, contact.body};
+        if (std::find(striker.struck.begin(), striker.struck.end(), body) != striker.struck.end()) {
+            return true;
+        }
+        striker.struck.push_back(body);
+        return false;
+    });
 
     // 6. Reactions.
     for (const Contact& contact : contacts) {

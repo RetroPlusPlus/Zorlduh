@@ -49,13 +49,16 @@ struct Elapsed {
 
 namespace detail {
 
-// The ticks of one strike of a fighter, resolved.
+// The ticks of one strike of a fighter, resolved. `from` and `to` are the ticks of its move it is out in;
+// a hazard's are unused.
 struct StrikeTicks {
     int again = 0;
     int hitstop = 0;
     int knockbackPixels = 0;
     int knockbackTicks = 0;
     int stun = 0;
+    int from = 0;
+    int to = 0;
 };
 
 // A push in progress: `pixels` along `unit`, over `ticks`, `elapsed` of them done.
@@ -77,6 +80,7 @@ struct Row {
     bool readsValues = false;                     // a body or a strike reads any value
     Timeline timeline;
 
+    std::vector<std::pair<ActorKit::Id, std::uint32_t>> struck;   // the bodies the move playing has hit
     std::optional<std::size_t> begun;             // Fighters::begin: the move to start on the next tick
     int hitstop = 0;
     int stun = 0;

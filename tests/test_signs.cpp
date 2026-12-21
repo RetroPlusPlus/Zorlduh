@@ -213,15 +213,19 @@ TEST(Signs, EveryReadableThingIsAnUnseenActorOnItsCell) {
     const zorlduh::Assets assets = headlessAssets();
     const zorlduh::Config config = headlessConfig(assets);
     zorlduh::GameState state = zorlduh::newGame(config);
-    // The hero waits in the cave, away from every readable thing: its frame needs walk animations the
-    // test's assets leave out.
-    state.scene.actors().moveTo(state.hero, {.layout = Layout::Overworld, .area = Area::Cave}, {.x = 40, .y = 40});
+    // The hero and the lake's enemies wait in the cave, away from every readable thing: a walker's frame
+    // resolves through a renderer, which the test leaves out.
+    const WorldKit::Place cave{.layout = Layout::Overworld, .area = Area::Cave};
+    state.scene.actors().moveTo(state.hero, cave, {.x = 40, .y = 40});
+    state.scene.actors().moveTo(state.scene.actor("enemy-1").id(), cave, {.x = 16, .y = 16});
+    state.scene.actors().moveTo(state.scene.actor("enemy-2").id(), cave, {.x = 64, .y = 16});
     const ActorKit::Actors& actors = state.scene.actors();
     std::size_t readable = 0;
-    // The field's gate cast is named; every readable thing is unnamed.
+    // The field's gate cast and the lake's enemies are named; every readable thing is unnamed.
     std::vector<ActorKit::Id> cast;
     for (const std::string_view name : {zorlduh::kGuardName, zorlduh::kPassChestName, zorlduh::kCoinChestName,
-                                        zorlduh::kPlateName, zorlduh::kGateName}) {
+                                        zorlduh::kPlateName, zorlduh::kGateName, std::string_view{"enemy-1"},
+                                        std::string_view{"enemy-2"}}) {
         cast.push_back(state.scene.actor(name).id());
     }
     for (const ActorKit::Id id : actors.ids()) {

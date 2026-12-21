@@ -20,7 +20,6 @@ Assets loadAssets(retropp::Renderer& renderer) {
 
     constexpr AssetDimensions kCell{.width = 8, .height = 8};
     constexpr AssetDimensions kCharacter{.width = 16, .height = 16};
-    constexpr AssetDimensions kSwordFrame{.width = 8, .height = 16};
     constexpr AssetDimensions kGateSlot{.width = 32, .height = 8};
     constexpr int kWalkFrames = 2;
     constexpr TransparentIndices kIndexZeroHole = TransparentIndices::of({0});
@@ -46,8 +45,8 @@ Assets loadAssets(retropp::Renderer& renderer) {
                                       ContentKind::SingleAnimation, ReadOrder::LeftRightThenDown,
                                       /*count=*/0, kIndexZeroHole, /*framesPerAnimation=*/0,
                                       AssetPolicy::Embed);
-    assets.sword = renderer.loadAtlas("assets/gfx/sprites/sword.png", kSwordFrame,
-                                      ContentKind::Single, ReadOrder::LeftRightThenDown,
+    assets.sword = renderer.loadAtlas("assets/gfx/sprites/sword.png", kCharacter,
+                                      ContentKind::Tileset, ReadOrder::LeftRightThenDown,
                                       /*count=*/0, kIndexZeroHole, /*framesPerAnimation=*/0,
                                       AssetPolicy::Embed);
     assets.guard = renderer.loadAtlas("assets/gfx/sprites/guard.png", kCharacter,
@@ -180,6 +179,16 @@ Assets loadAssets(retropp::Renderer& renderer) {
     };
     assets.playerWalk = walkOf(assets.player, assets.palettes.player);
     assets.guardWalk = walkOf(assets.guard, assets.palettes.guard);
+
+    // The enemy has one animation, the same whichever way it faces.
+    const retropp::Animation enemyFrames{{
+        {.label = "step0", .sheet = assets.enemy.atlasId, .tileIndex = 0, .palette = assets.palettes.enemy,
+         .duration = kWalkFrame},
+        {.label = "step1", .sheet = assets.enemy.atlasId, .tileIndex = 1, .palette = assets.palettes.enemy,
+         .duration = kWalkFrame},
+    }};
+    assets.enemyWalk = TopDownMovement::DirectionalAnimations{
+        .up = enemyFrames, .down = enemyFrames, .left = enemyFrames, .right = enemyFrames};
 
     assets.font = TextKit::Font{
         .sheet = assets.glyphs,

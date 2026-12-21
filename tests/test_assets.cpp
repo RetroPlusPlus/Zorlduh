@@ -264,12 +264,23 @@ TEST(Assets, EnemySheetIsTwoFrames) {
     EXPECT_EQ(slotCount(sheet, {.width = 16, .height = 16}, ContentKind::SingleAnimation), 2u);
 }
 
-TEST(Assets, SwordSheetIsOneUprightFrame) {
+TEST(Assets, SwordSheetIsUprightThenDiagonal) {
     const LoadedImage sheet = decode("gfx/sprites/sword.png");
-    EXPECT_EQ(sheet.width, 8);
+    EXPECT_EQ(sheet.width, 32);
     EXPECT_EQ(sheet.height, 16);
     expectIndicesOnly(sheet);
-    EXPECT_EQ(slotCount(sheet, {.width = 8, .height = 16}, ContentKind::Single), 1u);
+    EXPECT_EQ(slotCount(sheet, {.width = 16, .height = 16}, ContentKind::Tileset), 2u);
+    const auto drawn = [&](int x, int y) { return sheet.indices[static_cast<std::size_t>(y * sheet.width + x)] != 0; };
+    // Up: the tip in the middle of the top row, the pommel in the middle of the bottom one.
+    EXPECT_TRUE(drawn(7, 0));
+    EXPECT_TRUE(drawn(8, 15));
+    EXPECT_FALSE(drawn(0, 0));
+    EXPECT_FALSE(drawn(15, 0));
+    // Diagonal: the tip in the top-right corner, the pommel in the bottom-left.
+    EXPECT_TRUE(drawn(16 + 15, 0));
+    EXPECT_TRUE(drawn(16 + 0, 14));
+    EXPECT_FALSE(drawn(16 + 0, 0));
+    EXPECT_FALSE(drawn(16 + 15, 15));
 }
 
 TEST(Assets, HeartsSheetIsFullHalfAndEmpty) {

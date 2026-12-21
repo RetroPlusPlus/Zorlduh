@@ -1,6 +1,6 @@
-// The game's actors as values: the hero the player moves, a readable thing, and the guarded gate's cast —
-// the guard, a chest, the pressure plate, and the gate. The world lists them (areas.h), and the scene
-// spawns and runs them.
+// The game's actors as values: the hero the player moves, a readable thing, the guarded gate's cast — the
+// guard, a chest, the pressure plate, and the gate —, and an enemy. The world lists them (areas.h), and the
+// scene spawns and runs them.
 //
 //     WorldKit::WorldActor hero{.name = std::string{zorlduh::kHeroName}, .actor = zorlduh::Hero(walk),
 //                               .in = {Overworld, Meadow}, .at = zorlduh::kPlayerStart};
@@ -24,7 +24,8 @@ inline constexpr std::string_view kHeroName = "hero";
 
 // The hero: solid, walked by the pad's directions through `walk`, drawn at the actor slot as its walker's
 // frame. Pressing Interact acts on the actor it faces, and it sets off the touch and near triggers of the
-// actors it meets.
+// actors it meets. It fights as HeroFighter (combat.h): Attack swings the sword, and an enemy's touch takes
+// half a heart (scripts/hero_hurt.h).
 [[nodiscard]] ActorKit::Actor Hero(const TopDownMovement::WalkerConfig& walk);
 
 // A readable thing: an unseen box one cell across, read with Interact from any side. The area's map draws
@@ -51,5 +52,15 @@ inline constexpr std::string_view kHeroName = "hero";
 // The gate across the field's forest path: four cells wide and one tall, at the actor slot, solid and shut
 // until the guard stands aside, then open and walked through.
 [[nodiscard]] ActorKit::Actor Gate(const Assets& assets);
+
+// How an enemy walks: as a SlowWalker takes it, half a pixel a tick, in the hero's collision box, through
+// the enemy sheet's animation.
+[[nodiscard]] TopDownMovement::WalkerConfig EnemyConfig(const Assets& assets);
+
+// An enemy: walked through by the hero and walking through it, wandering by its own Heading
+// (scripts/wander.h) through EnemyConfig, drawn at the actor slot as its walker's frame. It fights as
+// EnemyFighter (combat.h): its touch hurts the hero, and two sword hits take its kEnemyHealth and remove it
+// (scripts/enemy_hurt.h).
+[[nodiscard]] ActorKit::Actor Enemy(const Assets& assets);
 
 }  // namespace zorlduh

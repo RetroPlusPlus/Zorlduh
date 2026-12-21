@@ -600,7 +600,7 @@ An actor fights through a part it carries, a `CombatKit::Fighter`:
 | a body | a box that strikes hit, of one team | the hero's 16 × 16 frame, of `Team::Hero` |
 | a strike | a box that hits the bodies of the teams it lists | a sword's 16 × 8 reach ahead of the hero |
 | a hazard | a strike of the fighter's own, out on every tick | spikes; a slime that hurts to touch |
-| a move | startup, active, and recovery ticks, with strikes out through the active ones | a slash of 2, 6, and 4 ticks |
+| a move | startup, active, and recovery ticks, with strikes out through the active ones or through ticks of their own, hitting each body once each time it plays | a slash of 2, 6, and 4 ticks; a sweep of three strikes one after another |
 | a start | a member of your input that starts a move | `{&Input::attack, "slash"}` |
 | a contact | one strike meeting one body, reported once a meeting | the slash meeting the slime |
 

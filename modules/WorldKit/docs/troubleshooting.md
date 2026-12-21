@@ -399,7 +399,7 @@ Touch, near, Interact, and solidity work within one `Actors` value.
 | The body is the striker's own. | A strike passes over its own actor's bodies. |
 | Both actors are solid and their bodies are their collision boxes, so they stop side by side. | Make the one that hurts to touch passable, `solid = false` and `solidToPlayer = false`, or reach its body and strike past its collision box ([combat-kit.md](combat-kit.md#body)). |
 | The body or the strike has an `on` that is false, or the body is invincible. | Read `fighters.invincible(id)`, and the values `on` reads. |
-| The strike is a move's, and the move is past its active ticks, or its `active` is 0. | Give the move `active` ticks; the strike is out through them alone. |
+| The strike is a move's, and the move is outside the strike's ticks: its `during`, or the move's active ticks by default. | Give the strike the ticks it is out in, its `during`, or give the move `active` ticks ([combat-kit.md](combat-kit.md#strike)). |
 | The strike's box faces the wrong way. | A `Faced` made from one box is that box every way; use `Faced::turned` or four boxes for a reach ahead. |
 | The two actors are in different areas. | Contact is read area by area. |
 | On ActorKit alone, `CombatKit::tick` is left out of the tick, or called before `ActorKit::tick`. | Call it each tick, right after `ActorKit::tick`. The scene calls it for you. |
@@ -410,9 +410,9 @@ Touch, near, Interact, and solidity work within one `Actors` value.
 | Cause | Fix |
 |---|---|
 | The strike's `again` is above 0. | `again` hits a body it stays on every `again` ticks; leave it at 0 for one hit. |
-| The move started again: each activation hits each body once. | That is the move's next swing. |
+| The move started again: each time it plays, it hits each body once. | That is the move's next swing. |
 | The body was out of play and came back while the strike lay on it. | A body back in play meets anew: invincibility running out under a hazard hits again. |
-| The fighter has two strikes on the body. | Each strike makes its own contact. |
+| Two of the fighter's hazards, or a hazard and a move's strike, lie on the body. | Each makes its own contact; the strikes of one move hit a body once each time the move plays. |
 
 ## A move starts again while the button is held
 
@@ -534,6 +534,7 @@ Check `fighters.has(id)` first.
 | `CombatKit::tick` | `std::out_of_range`, `CombatKit: actor N starts the move '…', which its fighter lacks` | a `Start` names a move missing from the fighter's `moves`, on the first tick the fighter is seen |
 | `CombatKit::tick` | `std::out_of_range`, `CombatKit: actor N writes its payload to the value with id V, which is outside its ownValues` | the fighter's `payload` value is missing from the actor's `ownValues` |
 | `CombatKit::tick` | `std::out_of_range`, `CombatKit: actor N: CombatKit::Timeline: move '…' has a cancel window ending at tick T, past its L ticks` | a move's `cancel.to` is past its length |
+| `CombatKit::tick` | `std::out_of_range`, `CombatKit: actor N: move '…' has a strike out until tick T, past its L ticks` | a strike's `during.to` is past its move's length |
 | `CombatKit::tick` | `std::out_of_range`, `CombatKit: actor N's fighter reads the value with id V, which is neither its own, ActorKit's, nor bound` | a body's or a strike's `on` reads a value outside the actor's own, ActorKit's six, and your bindings |
 | `CombatKit::tick`, `Start::pressed` | `std::logic_error`, `CombatKit: a start is driven by a member of an input type other than the one handed to tick` | a start's member belongs to another type than the input |
 | `CombatKit::tick` | `std::logic_error`, as `Actors::push` | a fighter whose move `holds`, who is stunned, or who is knocked back has a mover of a type that lacks a `push` |

@@ -174,12 +174,16 @@ GameState newGame(const Config& config) {
     return state;
 }
 
-void returnToTitle(GameState& state, const Config& config) {
+void restart(GameState& state, const Config& config) {
     GameState next = newGame(config);
     next.messageTicksPerGlyph = state.messageTicksPerGlyph;
     next.menuStyle = state.menuStyle;
-    next.screen = Screen::Title;
     state = std::move(next);
+}
+
+void returnToTitle(GameState& state, const Config& config) {
+    restart(state, config);
+    state.screen = Screen::Title;
 }
 
 void tick(GameState& state, const Input& input, const Config& config) {
@@ -187,6 +191,13 @@ void tick(GameState& state, const Input& input, const Config& config) {
 
     if (state.screen == Screen::Title) {
         titleTick(state, input, config);
+        return;
+    }
+
+    if (state.screen == Screen::GameOver) {
+        if (--state.gameOverTicks <= 0) {
+            restart(state, config);
+        }
         return;
     }
 
@@ -208,6 +219,29 @@ void tick(GameState& state, const Input& input, const Config& config) {
     if (step.entered) {
         state.events.push_back(AreaChanged{.layout = static_cast<Layout>(step.entered->layout), .area = step.entered->area});
         state.nameReveal = TextKit::Reveal{};
+    }
+
+    const CombatKit::Fighters& fighters = state.scene.fighters();
+    if (fighters.has(state.hero)) {
+        const std::optional<CombatKit::Playing> move = fighters.active(state.hero);
+        if (move && move->tick == 0) {
+            state.events.push_back(SwordSwung{});
+        }
+    }
+    for (const CombatKit::Contact& contact : fighters.contacts()) {
+        if (contact.striker == state.hero) {
+            state.events.push_back(EnemyHit{.enemy = contact.struck});
+        }
+        if (contact.struck == state.hero) {
+            state.events.push_back(PlayerHurt{});
+        }
+    }
+
+    if (state.hearts <= 0) {
+        state.events.push_back(PlayerDied{});
+        state.screen = Screen::GameOver;
+        state.gameOverTicks = kGameOverTicks;
+        return;
     }
 
     // The first message waiting opens. The tick that opens it leaves it as it opened, so the first press

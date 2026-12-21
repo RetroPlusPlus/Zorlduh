@@ -1,6 +1,6 @@
-// What the game's scripts are written in: ActorKit's triggers, the game's values, the actors' own values,
-// and the game's one command, say, which shows a message. Each script is a file of its own in scripts/,
-// and every one includes this.
+// What the game's scripts are written in: ActorKit's and CombatKit's triggers, the game's values, the
+// actors' own values, and the game's two commands: say, which shows a message, and died, which reports an
+// enemy's death. Each script is a file of its own in scripts/, and every one includes this.
 //
 //     inline ScriptKit::Script greet{.name = "greet", .on = Interact,
 //                                    .body = {say("Hello."), waitWhile(MessageShowing)}};
@@ -24,6 +24,7 @@
 #include "ActorKit/commands.h"
 #include "ActorKit/triggers.h"
 #include "ActorKit/values.h"
+#include "CombatKit/triggers.h"
 
 #include "game/signs.h"
 
@@ -45,6 +46,10 @@ using ActorKit::Interact;   // the actor facing this one presses Interact
 using ActorKit::Near;       // an actor that sets it off comes within a distance
 using ActorKit::Touch;      // an actor that sets it off walks onto this one
 
+// And on CombatKit's: Hurt is a strike meeting this actor's body, Hit this actor's strike meeting a body.
+using CombatKit::Hit;
+using CombatKit::Hurt;
+
 // The game's values, each bound in gameBindings to the GameState member of its name.
 inline const ScriptKit::Value<bool> MessageShowing;  // a message is queued or its box is on screen; read only
 inline const ScriptKit::Value<bool> HasPass;         // the hero carries the pass from the pass chest
@@ -53,12 +58,16 @@ inline const ScriptKit::Value<bool> GuardAside;      // the guard has stepped as
 inline const ScriptKit::Value<bool> AlarmRaised;     // the pressure plate's alarm is up
 inline const ScriptKit::Value<bool> PassChestOpen;   // the pass chest has been opened
 inline const ScriptKit::Value<bool> CoinChestOpen;   // the coin chest has been opened
+inline const ScriptKit::Value<int> Hearts;           // the hero's hearts, in halves: 6 is three whole hearts
 
 // The actors' own values: each actor that lists one in its ownValues holds an instance of its own.
 inline const ScriptKit::Value<retropp::Dir> Heading;  // the guard's: where his walker heads, None to stand
 inline const ScriptKit::Value<int> Pesters;           // the guard's: how many times the hero has talked to
                                                       // him without the pass
 inline const ScriptKit::Value<bool> Pressed;          // the plate's: something stands on it
+inline const ScriptKit::Value<int> Health;            // an enemy's: the hits it takes before it dies
+inline const ScriptKit::Value<int> Payload;           // the hero's and each enemy's: the payload of the last
+                                                      // strike that hurt it, written by CombatKit
 
 // One tick's heading for an actor walked by its Heading, toward pixel column `target`: right while its
 // position is left of it, left while it is right of it, and None once it is there. A loop repeats it.
@@ -76,6 +85,10 @@ inline const ScriptKit::Command Say{"say"};
     return Say(text, material, style);
 }
 
+// The game's command for a death: the asking actor has died, which the game reports as an EnemyDied event.
+inline const ScriptKit::Command Died{"died"};
+[[nodiscard]] inline ScriptKit::Entry died() { return Died(); }
+
 // A message a script asked for, waiting in the game's state to be shown.
 struct Message {
     std::string_view text;
@@ -87,8 +100,8 @@ struct Message {
 // so a config that holds their address outlives every copy.
 [[nodiscard]] const ScriptKit::Bindings<GameState>& gameBindings();
 
-// What the game does for each of its commands: say puts its message at the back of the state's queue. The
-// handlers live as long as the program.
+// What the game does for each of its commands: say puts its message at the back of the state's queue, and
+// died adds an EnemyDied event to the tick's events. The handlers live as long as the program.
 [[nodiscard]] const ActorKit::Handlers<GameState>& gameHandlers();
 
 }  // namespace zorlduh

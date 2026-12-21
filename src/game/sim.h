@@ -6,10 +6,11 @@
 //     state.screen = zorlduh::Screen::Title;
 //     zorlduh::tick(state, zorlduh::readInput(in), config);   // once per tick
 //
-// The world runs as a WorldKit::Scene: the hero, every readable thing, and the guarded gate's cast in the
-// field are actors in it, and every message is shown through a script's say. The scripts read and set the
-// game's values through the state members bound to them (scripting.h). The scene's actors and camera are
-// reached through `state.scene`.
+// The world runs as a WorldKit::Scene: the hero, every readable thing, the guarded gate's cast in the
+// field, and the lake's two enemies are actors in it, and every message is shown through a script's say.
+// The hero and the enemies fight through the scene's CombatKit fighters (combat.h). The scripts read and set
+// the game's values through the state members bound to them (scripting.h). The scene's actors, fighters,
+// and camera are reached through `state.scene`.
 #pragma once
 
 #include <chrono>
@@ -35,6 +36,7 @@
 
 #include "assets/assets.h"
 #include "game/areas.h"
+#include "game/combat.h"
 #include "game/controls.h"
 #include "game/menus.h"
 #include "game/player.h"
@@ -43,8 +45,9 @@
 
 namespace zorlduh {
 
-// What is on screen: the title screen, or the world in play — held still under a menu or a message.
-enum class Screen : std::uint8_t { Title, Playing };
+// What is on screen: the title screen; the world in play, held still under a menu or a message; or the
+// world held still for a moment after the hero's last heart is gone.
+enum class Screen : std::uint8_t { Title, Playing, GameOver };
 
 // What the tick says happened. Presentation and audio read these; the tick clears them first.
 struct AreaChanged {
@@ -52,7 +55,14 @@ struct AreaChanged {
     int area;       // the area in it: an Area in the overworld, a Room in DungeonOne, a Woods in
                     // SeamlessForest
 };
-using GameEvent = std::variant<AreaChanged>;
+struct SwordSwung {};  // the hero began a swing
+struct EnemyHit {
+    ActorKit::Id enemy = ActorKit::kNoId;  // the enemy the sword met
+};
+struct EnemyDied {};   // an enemy's last health was taken; it leaves the world
+struct PlayerHurt {};  // an enemy's touch met the hero
+struct PlayerDied {};  // the hero's last heart was taken
+using GameEvent = std::variant<AreaChanged, SwordSwung, EnemyHit, EnemyDied, PlayerHurt, PlayerDied>;
 
 // How long a message's box takes to open, and to close.
 inline constexpr std::chrono::milliseconds kMessageAnimationTime{300};
@@ -101,6 +111,8 @@ struct GameState {
     bool alarmRaised = false;    // AlarmRaised: the pressure plate's alarm is up
     bool passChestOpen = false;  // PassChestOpen
     bool coinChestOpen = false;  // CoinChestOpen
+    int hearts = kFullHearts;    // Hearts: the hero's hearts, in halves
+    int gameOverTicks = 0;       // on Screen::GameOver, the ticks left before a new game starts
     TextKit::Reveal nameReveal;  // how much of the current area's name has been typed into the HUD strip
     WindowKit::Dialog dialog;    // the message being read, if any
     Material reading = Material::Wood;  // what the thing being read is made of: the border its message is in
@@ -117,9 +129,13 @@ struct GameState {
 // in the start area, placed on the hero's collision box at kPlayerStart and following the hero; in play.
 [[nodiscard]] GameState newGame(const Config& config);
 
-// Back to the title screen with a new game: the world as newGame makes it, with the chests and the gate
-// shut and the coins and every other value of the game at its start; the message box closed; the area's
-// name to type from its start; both menus closed. How fast messages type and how the menus open are kept.
+// A new game in play: the world as newGame makes it, with the hero in the start area, its hearts full,
+// every enemy back at its start, the chests and the gate shut, and the coins and every other value of the
+// game at its start; the message box closed; the area's name to type from its start; both menus closed. How
+// fast messages type and how the menus open are kept.
+void restart(GameState& state, const Config& config);
+
+// Back to the title screen with a new game, as restart makes it.
 void returnToTitle(GameState& state, const Config& config);
 
 // One tick.
@@ -135,14 +151,22 @@ void returnToTitle(GameState& state, const Config& config);
 // While a message is showing, the world holds still: Interact finishes whatever the message is doing
 // (opens the box at once, shows the page, turns it, closes it after the last, closes the box at once).
 //
+// On the game-over screen the world holds still for kGameOverTicks, and then a new game starts in play, as
+// restart makes it. Start and Interact are passed over there.
+//
 // Otherwise, in this order:
 //   1. The scene ticks: the hero walks by the pad, Interact acts on the actor the hero faces and starts
-//      its Interact scripts, every awake script steps, and the camera follows the hero, carrying it through
-//      any opening. Entering an area is an AreaChanged event and starts its name typing out again.
-//   2. With the message box closed, the first message the scripts asked for opens, in the border of its
+//      its Interact scripts, Attack swings the sword, every awake script steps, the fighters' strikes meet
+//      bodies, and the camera follows the hero, carrying it through any opening. Entering an area is an
+//      AreaChanged event and starts its name typing out again.
+//   2. The fight's events: SwordSwung on the swing's first tick, EnemyHit for each enemy the sword meets,
+//      and PlayerHurt for each touch that meets the hero; an enemy's death script adds EnemyDied during
+//      the scene's tick.
+//   3. With the hero's hearts at 0: PlayerDied, and the game-over screen; the tick ends there.
+//   4. With the message box closed, the first message the scripts asked for opens, in the border of its
 //      material, its own style, and the speed TEXT set; the tick that opens it leaves it as it opened.
-//   3. Start, outside a scroll or a fade and with the message box closed, opens the pause menu.
-// The name's reveal advances every tick but on the title screen.
+//   5. Start, outside a scroll or a fade and with the message box closed, opens the pause menu.
+// The name's reveal advances every tick but on the title and game-over screens.
 void tick(GameState& state, const Input& input, const Config& config);
 
 }  // namespace zorlduh

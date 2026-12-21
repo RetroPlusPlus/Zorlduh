@@ -828,6 +828,58 @@ TEST_F(Fight, ACopiedFightersRunsOnAlone) {
     EXPECT_TRUE(state.fighters.active(boxer).has_value());
 }
 
+// A walker started by Input::jab on one move, `move`.
+Actor swinger(CombatKit::Move move) {
+    const std::string name = move.name;
+    return {.slot = "actors",
+            .ownValues = {{Heading, Dir::None}},
+            .mover = ActorKit::movedBy<TopDownMovement::Walker>(walkerConfig(), Heading),
+            .parts = {CombatKit::Fighter{.moves = {std::move(move)}, .starts = {{&Input::jab, name}}}}};
+}
+
+// A strike with a window of its own is out through those ticks of its move, whatever the move's phase: here
+// from tick 1, in the startup, to tick 3, hitting every tick it is out.
+TEST_F(Fight, AStrikeWithAWindowIsOutThroughThoseTicksOfItsMove) {
+    CombatKit::Strike early = ahead();
+    early.during = {.from = 1, .to = 4};
+    early.again = 1;
+    state.actors.spawn(swinger({.name = "early", .startup = 4, .active = 1, .recovery = 2, .strikes = {early}}),
+                       kRing, {40, 40});
+    state.actors.spawn(target(), kRing, {40, 58});
+    tick();
+    tick({.jab = true});
+    EXPECT_EQ(contactsNow(), 0u);
+    for (int n = 1; n <= 6; ++n) {
+        tick();
+        EXPECT_EQ(contactsNow(), n <= 3 ? 1u : 0u) << n;
+    }
+}
+
+// A move hits each body once each time it plays, with whichever of its strikes meets the body first: the
+// second strike, out after the first over the same box, passes the body over. Played again, the move hits
+// it again.
+TEST_F(Fight, AMoveHitsEachBodyOnceEachTimeItPlaysAcrossItsStrikes) {
+    CombatKit::Strike first = ahead(1);
+    first.during = {.from = 0, .to = 2};
+    CombatKit::Strike second = ahead(2);
+    second.during = {.from = 2, .to = 4};
+    const Id boxer = state.actors.spawn(
+        swinger({.name = "sweep", .active = 4, .recovery = 1, .strikes = {first, second}}), kRing, {40, 40});
+    const Id bag = state.actors.spawn(target(), kRing, {40, 58});
+    tick();
+    for (int play = 0; play < 2; ++play) {
+        tick({.jab = true});
+        ASSERT_EQ(contactsNow(), 1u) << play;
+        EXPECT_EQ(state.fighters.contacts()[0],
+                  (Contact{.striker = boxer, .struck = bag, .strike = 0, .body = 0, .from = Dir::Up, .payload = 1}));
+        for (int n = 1; n <= 5; ++n) {
+            tick();
+            EXPECT_EQ(contactsNow(), 0u) << play << " " << n;
+        }
+        EXPECT_FALSE(state.fighters.active(boxer).has_value()) << play;
+    }
+}
+
 TEST_F(Fight, AFighterThatCannotBeRunThrowsNamingTheActor) {
     const auto first = [&](const Actor& actor) {
         State fresh;
@@ -849,6 +901,13 @@ TEST_F(Fight, AFighterThatCannotBeRunThrowsNamingTheActor) {
                           .parts = {CombatKit::Fighter{.moves = {{.name = "feint", .active = 2,
                                                                   .cancel = {.from = 1, .to = 3}}}}}})
                   .find("'feint'"),
+              std::string::npos);
+    CombatKit::Strike reach = ahead();
+    reach.during = {.from = 0, .to = 5};
+    EXPECT_NE(first(Actor{.box = kFrame,
+                          .parts = {CombatKit::Fighter{.moves = {{.name = "reach", .active = 2,
+                                                                  .strikes = {reach}}}}}})
+                  .find("'reach'"),
               std::string::npos);
     const ScriptKit::Value<bool> Unbound;
     EXPECT_NE(first(Actor{.box = kFrame,

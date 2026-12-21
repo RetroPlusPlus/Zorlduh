@@ -102,9 +102,16 @@ struct Knockback {
     Ticks ticks = 0;
 };
 
+// Ticks of a move, from tick `from` to the tick before `to`: {4, 8} is ticks 4, 5, 6, and 7.
+struct Window {
+    Ticks from = 0;
+    Ticks to = 0;
+};
+
 // A box that hits bodies. `box` and `hits` say where it is and what it hits; `hitstop`, `knockback`, and
 // `stun` are what a hit does, each off at its default; `on` says when it is out. In a move, it is out
-// through the move's active ticks; in a fighter's own `strikes`, a hazard, it is out on every tick.
+// through its `during` ticks of the move, the move's active ticks by default; in a fighter's own
+// `strikes`, a hazard, it is out on every tick.
 struct Strike {
     // Where it is, for each way its owner faces, relative to the owner's top-left.
     Faced box{};
@@ -130,26 +137,26 @@ struct Strike {
 
     // It is out while this holds: an expression over its owner's values, like ActorKit's `solid`.
     ScriptKit::Expr<bool> on = true;
+
+    // In a move, the ticks of the move it is out in: a sweep's strikes one after another, {0, 2}, {2, 4},
+    // {4, 8}. A window ending at tick 0, as the default does, is the move's active ticks. A hazard is out
+    // on every tick whatever its window.
+    Window during{};
 };
 
 // The three parts of a move.
 enum class Phase : std::uint8_t { Startup, Active, Recovery };
 
-// Ticks of a move, from tick `from` to the tick before `to`: {4, 8} is ticks 4, 5, 6, and 7.
-struct Window {
-    Ticks from = 0;
-    Ticks to = 0;
-};
-
 // An attack, a block, a throw: startup ticks, active ticks in which its strikes are out, and recovery
-// ticks, in that order. Tick 0 is the tick it starts.
+// ticks, in that order. Tick 0 is the tick it starts. Each time it plays, it hits each body once, with
+// whichever of its strikes meets the body first; a strike with `again` hits a body it stays on again.
 struct Move {
     std::string name;
     Ticks startup = 0;
     Ticks active = 0;
     Ticks recovery = 0;
 
-    // Out through the active ticks.
+    // Out through their `during` ticks, the active ticks by default.
     std::vector<Strike> strikes;
 
     // The owner stands through the whole move, its walk held.

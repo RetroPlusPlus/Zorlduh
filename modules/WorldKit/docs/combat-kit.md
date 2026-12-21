@@ -211,10 +211,10 @@ Each tick, in this order:
 | Step | What it does |
 |---|---|
 | 1. Stops | Each fighter's hitstop counts down a tick; a fighter that had one is held this tick. |
-| 2. Moves | Each free fighter: its move advances a tick, ending after its last; its stun counts down a tick; then, once the stun has run out, the move [begun](#begin) for it starts, or else the first of its `starts` whose member of `input` is true and whose move may start. A move entering its active ticks ends its strikes' earlier meetings, so each activation hits each body once. |
+| 2. Moves | Each free fighter: its move advances a tick, ending after its last; its stun counts down a tick; then, once the stun has run out, the move [begun](#begin) for it starts, or else the first of its `starts` whose member of `input` is true and whose move may start. A strike of the move whose ticks begin on this tick has its earlier meetings ended, so each time the move plays it meets each body anew. |
 | 3. Invincibility | Each body out of play counts a tick, and comes back into play after its length. |
-| 4. Placing | Each fighter's bodies in play whose `on` holds, its hazards whose `on` holds, and the strikes of a move in its active ticks whose `on` holds, at the actor's position plus the box for the way it faces, in its area's pixels. Held fighters are placed too. |
-| 5. Contact | Each area's strikes and bodies are read through that area's [`Latches`](#latches). |
+| 4. Placing | Each fighter's bodies in play whose `on` holds, its hazards whose `on` holds, and the strikes of its move that are out on this tick of it and whose `on` holds, at the actor's position plus the box for the way it faces, in its area's pixels. Held fighters are placed too. |
+| 5. Contact | Each area's strikes and bodies are read through that area's [`Latches`](#latches). A move hits each body once each time it plays: a contact of one of its strikes whose `again` is 0 with a body the move has already hit is passed over. |
 | 6. Reactions | For each contact: hitstop on both actors; the strike's knockback and stun on the struck; the struck body out of play for its `invincible`; the strike's payload written to the struck fighter's `payload` value; [`Hurt`](#hit-hurt-on) raised on the struck and `Hit` on the striker. |
 | 7. Pushes | For the next walk of each fighter out of hitstop: a knockback's next step, else a stand in place, a push of {0, 0}, while it is stunned or its move [`holds`](#move). |
 
@@ -246,7 +246,8 @@ Watch for:
   ([movers.md](movers.md#a-mover-of-your-own)).
 
 Throws `std::out_of_range` naming the actor for a start of a move its fighter lacks, a `payload` value
-outside its `ownValues`, a cancel window past its move, or a value its bodies and strikes read that is
+outside its `ownValues`, a cancel window or a strike's `during` past its move, or a value its bodies and
+strikes read that is
 neither its own, ActorKit's, nor bound; `std::logic_error` for a start driven by a member of another type
 than `Input`, and for a push on an actor whose mover's type lacks one. Every exception is listed in
 [troubleshooting.md](troubleshooting.md#exceptions).
@@ -336,11 +337,12 @@ struct Strike {
     Knockback knockback{};
     Ticks stun = 0;
     ScriptKit::Expr<bool> on = true;
+    Window during{};
 };
 ```
 
-A box that hits bodies: a hitbox. In a [`Move`](#move) it is out through the move's active ticks; in a
-fighter's own `strikes`, a hazard, it is out on every tick.
+A box that hits bodies: a hitbox. In a [`Move`](#move) it is out through its `during` ticks of the move,
+the move's active ticks by default; in a fighter's own `strikes`, a hazard, it is out on every tick.
 
 ```cpp
 CombatKit::Strike hook{.box = CombatKit::Faced::turned({.x = 0, .y = 16, .width = 16, .height = 8}, kFrame),
@@ -358,6 +360,7 @@ CombatKit::Strike hook{.box = CombatKit::Faced::turned({.x = 0, .y = 16, .width 
 | `knockback` | the struck is pushed away from the striker ([`Knockback`](#knockback)) | {0, 0} |
 | `stun` | the struck stands, its moves waiting, for this many ticks | 0 |
 | `on` | it is out while this holds: an expression over the actor's values | `true` |
+| `during` | in a move, the ticks of the move it is out in ([`Window`](#window)); a window ending at tick 0 is the move's active ticks. A hazard is out on every tick whatever its window. | the active ticks |
 
 What a hit does when two land on one actor on one tick:
 
@@ -372,8 +375,9 @@ Watch for:
 
 - **A strike meets the bodies of other actors.** Its own actor's bodies are passed over, whatever its
   teams.
-- **One activation, one hit.** A strike in a move hits each body once a time the move enters its active
-  ticks; set `again` for a strike that hits repeatedly, a flame or a drill.
+- **One hit each time the move plays.** A move hits each body once each time it plays, with whichever of
+  its strikes meets the body first; set `again` for a strike that hits repeatedly, a flame or a drill, and
+  it hits a body it stays on again whatever the move's other strikes have hit.
 - **The stun leaves the struck's move playing.** Call [`cancel`](#cancel) from a `Hurt` handler to end
   it.
 
@@ -442,6 +446,7 @@ struct Move {
 ```
 
 An attack: startup ticks, active ticks in which its strikes are out, and recovery ticks, in that order.
+Each time it plays it hits each body once, with whichever of its strikes meets the body first.
 
 ```cpp
 const CombatKit::Move jab{.name = "jab", .startup = 2, .active = 3, .recovery = 4,
@@ -453,7 +458,7 @@ const CombatKit::Move jab{.name = "jab", .startup = 2, .active = 3, .recovery = 
 |---|---|---|
 | `name` | how a [`Start`](#start) and [`begin`](#begin) name it | empty |
 | `startup`, `active`, `recovery` | the three parts' lengths | 0 |
-| `strikes` | out through the active ticks | empty |
+| `strikes` | each out through its [`during`](#strike) ticks, the active ticks by default | empty |
 | `holds` | the actor stands through the move, its walk held | `false` |
 | `cancel` | the ticks in which another move may start over this one ([`Window`](#window)) | empty |
 
@@ -464,6 +469,27 @@ Tick 0 is the tick the move starts. A jab of 2, 3, and 4 ticks:
 | phase | startup | startup | active | active | active | recovery | recovery | recovery | recovery | ended |
 | strikes out | | | yes | yes | yes | | | | | |
 | another move may start | | | | | | yes | yes | yes | yes | yes |
+
+A sweep is strikes one after another, each out through its own `during`: a blade passing from the side
+to straight ahead.
+
+```cpp
+const CombatKit::Move sweep{
+    .name = "sweep", .active = 6, .recovery = 4,
+    .strikes = {{.box = CombatKit::Faced::turned({.x = -12, .y = 6, .width = 12, .height = 8}, kFrame),
+                 .hits = {Team::Enemy}, .during = {.from = 0, .to = 2}},
+                {.box = CombatKit::Faced::turned({.x = -10, .y = 12, .width = 12, .height = 12}, kFrame),
+                 .hits = {Team::Enemy}, .during = {.from = 2, .to = 4}},
+                {.box = CombatKit::Faced::turned({.x = 0, .y = 16, .width = 16, .height = 8}, kFrame),
+                 .hits = {Team::Enemy}, .during = {.from = 4, .to = 6}}},
+    .holds = true};
+```
+
+| Tick | 0 | 1 | 2 | 3 | 4 | 5 | 6–9 |
+|---|---|---|---|---|---|---|---|
+| out | beside | beside | between | between | ahead | ahead | |
+
+An enemy both the second strike and the third reach is hit once, by the second.
 
 Watch for:
 
@@ -482,7 +508,8 @@ struct Window {
 
 Ticks of a move, from tick `from` to the tick before `to`: `{.from = 5, .to = 9}` is ticks 5, 6, 7, and 8.
 A move's `cancel` is one: the ticks in which another move may start over it, a jab whose recovery starts
-a hook. The default is empty.
+a hook. A strike's `during` is another: the ticks of its move it is out in. The default, ending at tick 0,
+is empty for `cancel` and the active ticks for `during`.
 
 ```cpp
 const CombatKit::Window lateRecovery{.from = 5, .to = 9};
@@ -954,8 +981,9 @@ the two have different owners. Then:
 | overlap after `reset(owner, strike)` | a contact |
 
 `read` returns that tick's contacts, strikes in the order given and each strike's bodies in order, valid
-until the next `read`. `reset` ends every meeting of one strike: call it when a move enters its active
-ticks, so each activation hits each body once. `clear` ends every meeting. A `Latches` copies whole.
+until the next `read`. `reset` ends every meeting of one strike: call it on the tick a move's strike comes
+out, so each time the move plays the strike meets each body anew. `clear` ends every meeting. A `Latches`
+copies whole.
 
 ### `PlacedBody`, `PlacedStrike`
 
