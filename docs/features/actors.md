@@ -1,8 +1,8 @@
 # Actors
 
-**Date:** 2026-12-09
-**Status:** In testing — the hero, every sign, the rock, and the guarded gate's cast in the field are actors
-of the game's scene; a wandering enemy comes with combat.
+**Date:** 2026-12-18
+**Status:** In testing — the hero, every sign, the rock, the guarded gate's cast in the field, and the lake's
+two enemies are actors of the game's scene; the hero and the enemies fight as `combat.md` describes.
 
 ## Concept
 
@@ -219,6 +219,15 @@ From the meadow, walk down the south road into the field.
 | Come back up into the field | He stays where he stepped aside, and the gate stays open. |
 | Pause, choose TITLE, then START | A new game: the chests shut, the gate shut, the guard on his beat, COINS 0. |
 
+## The lake's enemies
+
+Two enemies stand in the lake, `enemy-1` west of the pond and `enemy-2` east of it, each awake while the
+lake is on screen. Each wanders on its own `Heading` through `wander` (`src/game/scripts/wander.h`): down,
+left, up, and right, each leg 24 ticks of walking and 16 of standing. It walks through `SlowWalker`
+(`src/game/slow_walker.h`), a TopDownMovement `Walker` that steps on every other tick of a heading and holds
+its animation frame between, so each leg is 12 pixels and its two frames play at half speed. It is passable
+and its walk goes through the hero; its fighting is in [combat.md](combat.md).
+
 ## Open questions / future work
 
-- **A wandering enemy,** with combat.
+- **More enemies, and of more kinds,** with the game's own design.

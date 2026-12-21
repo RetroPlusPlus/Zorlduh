@@ -1,8 +1,8 @@
 # CombatKit
 
-**Date:** 2026-12-17
+**Date:** 2026-12-18
 **Status:** In testing — the module, its tests, and its guide pages are in place; WorldKit's scene runs it,
-and an example program, a boxing gym, shows it. The game's combat is built on it next.
+an example program, a boxing gym, shows it, and the game's combat is built on it (`combat`).
 
 ## Concept
 
@@ -42,8 +42,12 @@ is the game's, in the actors' scripts and its own code.
 - **Boxes turn with their owner.** A body or a strike is a box for each way the actor faces; `Faced::turned`
   makes the other three from the one below, turned about the frame the caller gives. Every size is the
   caller's.
-- **Each activation hits each body once.** A move entering its active ticks starts its strikes' meetings
-  over; a strike's `again` hits a body it stays on every so many ticks.
+- **A strike can be out through ticks of its own.** A move's strike is out through its `during` ticks of
+  the move, the active ticks by default: three strikes out one after another make a sword that sweeps
+  through an arc.
+- **Each time a move plays, it hits each body once.** Whichever of its strikes meets a body first hits it,
+  and the move's other strikes pass that body over until the move plays again; a strike's `again` hits a
+  body it stays on every so many ticks.
 - **The module reads ActorKit and writes through three calls ActorKit offers.** `push` for knockback and
   for standing still, `raise` for `Hit` and `Hurt`, and `set` of the payload value. A hit's hitstop is
   reported by `Fighters::stopped`, and the freeze belongs to whoever runs the actors.
@@ -68,6 +72,7 @@ is the game's, in the actors' scripts and its own code.
 | the example | `modules/WorldKit/examples/gym/`, built as `WorldKit-example-gym`: a boxing ring of one area, its map and art read from PNGs, a boxer, a sparring partner, a heavy bag, a sandbag, and thrown medicine balls |
 | the guide | WorldKit's one guide: `combat-kit.md`, `gym.md`, ten combat recipes in `how-to.md`, "Strikes and flicker" in `drawing.md`, combat in `scene.md`, and combat's parts of `concepts.md`, the index, `troubleshooting.md`, and `testing.md`; a "Combat" section of WorldKit's README |
 | the tests | `tests/test_CombatKit.cpp`, and `tests/test_CombatKit_scene.cpp` for the scene running it |
+| the game on it | the hero's sweeping sword and the lake's two enemies (`combat`, `docs/features/combat.md`) |
 
 The gym, a fighter of each kind:
 
@@ -106,5 +111,4 @@ the reactions applied for each contact; the pushes for the next walk handed to A
 
 ## Open questions / future work
 
-- **The game's combat:** the hero's sword, the enemies in the lake, the hearts lost, and the restart.
 - **An input module** for a press kept through a move and for motion inputs.
