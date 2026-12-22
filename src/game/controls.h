@@ -9,8 +9,8 @@
 
 namespace zorlduh {
 
-// The game's input actions. Interact reads what the player faces and confirms in a menu; Attack cancels in
-// a menu.
+// The game's input actions. Interact reads what the player faces and confirms in a menu; Attack swings the
+// sword in play and cancels in a menu.
 enum class Action : std::uint8_t { Up, Down, Left, Right, Attack, Interact, Start };
 
 // What the player asked for this tick.
@@ -18,6 +18,7 @@ struct Input {
     TopDownMovement::DirectionalInput move{};  // the directions held and pressed
     bool interact = false;                     // Interact was pressed this tick
     bool start = false;                        // Start was pressed this tick
+    bool attack = false;                       // Attack was pressed this tick
     MenuKit::MenuInput menu{};                 // the directions, and Interact and Attack as confirm and cancel
 };
 

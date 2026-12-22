@@ -15,10 +15,12 @@
 // empty `mover`.
 #pragma once
 
+#include <concepts>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <typeinfo>
 #include <utility>
 #include <vector>
@@ -110,9 +112,39 @@ private:
 // The actions an actor performs.
 using Actions = std::vector<ActionRow>;
 
+// A value of any type an actor carries for another module or for the game: `.parts = {heroFighter}`.
+// ActorKit keeps it with the actor and hands it back through Actors::part; what it means is the
+// reader's. Copies share the one value.
+class AnyPart {
+public:
+    // An empty holder.
+    AnyPart() = default;
+
+    // Holds a copy of `part`.
+    template <class T>
+        requires(!std::same_as<std::remove_cvref_t<T>, AnyPart>)
+    AnyPart(T part) : held_(std::make_shared<const T>(std::move(part))), type_(&typeid(T)) {}
+
+    // Whether it holds a value.
+    [[nodiscard]] explicit operator bool() const noexcept { return held_ != nullptr; }
+
+    // The value it holds when that value is a T; nullptr when it holds another type or is empty.
+    template <class T>
+    [[nodiscard]] const T* as() const noexcept {
+        return type_ != nullptr && *type_ == typeid(T) ? static_cast<const T*>(held_.get()) : nullptr;
+    }
+
+private:
+    std::shared_ptr<const void> held_;
+    const std::type_info* type_ = nullptr;
+};
+
+// The parts an actor carries, in order.
+using Parts = std::vector<AnyPart>;
+
 // What an actor is. An aggregate, written with designated initializers in the order below; every field
-// is optional. The game's own types stay behind `mover` and `actions`, which hold what movedBy and an
-// action row made from them. Copies are cheap and independent.
+// is optional. The game's own types stay behind `mover`, `actions`, and `parts`, which hold what movedBy,
+// an action row, and AnyPart made from them. Copies are cheap and independent.
 struct Actor {
     // The slot its sprite is reported under: Sprites (sprites.h) returns the actors of one slot. In a
     // WorldKit world it is the name of one of the area's `actorSlots`, the one the game draws them at.
@@ -150,6 +182,10 @@ struct Actor {
     // off the touch and near triggers its `setsOff` lists — ActorKit's own, {ActorKit::On::Touch,
     // ActorKit::On::Near}, or the game's.
     TriggerKinds setsOff;
+
+    // Values of any type it carries for other modules and the game, read back by type with
+    // Actors::part<T>.
+    Parts parts;
 };
 
 }  // namespace ActorKit

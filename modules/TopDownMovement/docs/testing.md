@@ -1,7 +1,7 @@
 # Testing
 
 How to test code that uses the module. Walking is deterministic: a walker's next state depends only on
-its current state, the config, the input and the solids. A test can call `walk` in a
+its current state, the config, the input, and the solids. A test can call `walk` in a
 loop and assert the result.
 
 The snippets use `assert`. Use your test framework's assertions in their place.
@@ -80,6 +80,16 @@ assert(hero.facing() == retropp::Dir::Right);
 ```
 
 Assert on the position you bound (`at`). It is the same value as `hero.position()`.
+
+A push is tested the same way. It returns how far the walker moved:
+
+```cpp
+const retropp::Vec2i moved = hero.push(config, {4, 0}, wallPastX40);   // already against the wall
+assert((moved == retropp::Vec2i{0, 0}));
+assert((hero.push(config, {-4, 0}, wallPastX40) == retropp::Vec2i{-4, 0}));
+assert(at.x == 28);
+assert(hero.facing() == retropp::Dir::Right);   // pushed left, still facing right
+```
 
 For a map, build a `retropp::IndexGrid` in the test and read it through a `TileCollision`:
 

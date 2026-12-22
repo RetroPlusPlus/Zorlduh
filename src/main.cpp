@@ -1,11 +1,14 @@
 // Zorlduh's entry point. It activates the game's engine configuration, creates the four engine
 // objects, loads the game's art and maps, and runs the loop until the window is closed. The game opens
 // on the title screen: the game's name and the title menu. In play, each tick runs the game's scene: the
-// hero walks the world and the readable things answer Interact. Each displayed frame is the scene's
-// layers — the areas on screen with their actors among them — and its fade, placed under the HUD strip;
-// in the strip the coins the hero carries and the current area's name, over it the message box while a
-// script shows a message, and over it all the pause menu while Start holds the world still.
+// hero walks the world, the readable things answer Interact, and the hero and the lake's enemies fight.
+// Each displayed frame is the scene's layers — the areas on screen with their actors among them, the
+// hero's sword while it swings, and the hero flickering while it is out of reach — and its fade, placed
+// under the HUD strip; in the strip the coins the hero carries and the current area's name, over it the
+// message box while a script shows a message, and over it all the pause menu while Start holds the world
+// still.
 
+#include <string_view>
 #include <utility>
 
 #include "retropp/clock.h"
@@ -24,6 +27,7 @@
 #include "LayerKit/sprite_layer.h"
 #include "render/area_name.h"
 #include "render/coin_count.h"
+#include "render/combat.h"
 #include "render/dialog.h"
 #include "render/layers.h"
 #include "render/layout.h"
@@ -48,6 +52,11 @@ int main() {
         zorlduh::tick(state, zorlduh::readInput(in), config);
     });
 
+    // The actors' sprites with the sword and the hero's flicker put in.
+    const auto dress = [&](WorldKit::Place place, std::string_view slot, LayerKit::Sprites sprites) {
+        return zorlduh::DressActors(state, assets, place, slot, std::move(sprites));
+    };
+
     retropp::FrameDrawState frame;
     loop.renderLoop([&]() {
         if (state.screen == zorlduh::Screen::Title) {
@@ -57,7 +66,7 @@ int main() {
             renderer.renderFrame(frame);
             return;
         }
-        frame.layers = state.scene.layers(state);
+        frame.layers = state.scene.layers(state, dress);
         frame.layers.push_back(LayerKit::SpriteLayer("hud", zorlduh::HudZ(config.world),
                                                      {zorlduh::AreaName(state, assets),
                                                       zorlduh::CoinCount(state, assets)}));

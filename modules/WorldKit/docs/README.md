@@ -2,8 +2,8 @@
 
 The guide to the WorldKit module: a world of areas on the Polyrhythm engine, the camera that keeps the
 screen in an area and takes the thing it follows through the openings, the actors that live in the world,
-and the scene that runs all of it. Every page is written against the headers in `include/WorldKit/` and
-`include/ActorKit/`.
+the scene that runs all of it, and the combat between actors. Every page is written against the headers in
+`include/WorldKit/`, `include/ActorKit/`, and `include/CombatKit/`.
 
 **New here? Start with [getting-started.md](getting-started.md):** a complete program run by the scene, a
 castle and its grounds joined by doors, stairs, and a seam, with five inhabitants, explained part by part.
@@ -23,18 +23,20 @@ Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) fo
 |---|---|---|
 | [getting-started.md](getting-started.md) | How do I get something running? | The castle: a program run by the scene, two layouts joined by doors, stairs, and a seam, five inhabitants written in the world, built as `WorldKit-example-getting-started` and explained part by part |
 | [farm.md](farm.md) | How do I build a game's interactions on the scene? | The farm: the second program, `WorldKit-example-farm`, run by the scene — TopDownMovement's walkers, two slots, the game's values, commands, and script functions, a custom shader on a sprite, and actors hidden at the edge of their reach and brought back by the program |
-| [concepts.md](concepts.md) | How does it work? | Areas, layouts, and openings; what is solid; a tick of following; scrolls, fades, and seams; the camera and its law; drawing and depth; an actor as a value; a set; a tick of actors; values, triggers, and movers; the scene; several sets; where each part lives; lifetimes |
-| [how-to.md](how-to.md) | How do I do this task? | Recipes for the world, the layers, movement by hand, the scene, switches and scripts, and sets |
-| [scene.md](scene.md) | How does the world run? | `Scene` and `SceneActor`: what a tick does, where actors go through openings, the edge of a reach, awake or frozen, drawing, the level beneath, and the reference |
+| [gym.md](gym.md) | How do I build a fight on the scene? | The gym: the third program, `WorldKit-example-gym`, a boxing ring run by the scene — two punches with a cancel window, hitstop, knockback, stun, and invincibility, a bag that is a body alone, a moving hazard, a thrown ball, a move started by a script, and the hits counted and the gloves and flicker drawn by the program |
+| [concepts.md](concepts.md) | How does it work? | Areas, layouts, and openings; what is solid; a tick of following; scrolls, fades, and seams; the camera and its law; drawing and depth; an actor as a value; a set; a tick of actors; values, triggers, and movers; the scene; several sets; combat; where each part lives; lifetimes |
+| [how-to.md](how-to.md) | How do I do this task? | Recipes for the world, the layers, movement by hand, the scene, switches and scripts, sets, and combat |
+| [scene.md](scene.md) | How does the world run? | `Scene` and `SceneActor`: what a tick does, combat included, where actors go through openings, the edge of a reach, awake or frozen, drawing, the level beneath, and the reference |
 | [areas.md](areas.md) | What exactly is in `area.h`? | Every type of the world, `validate`'s rules and messages, `ActorZ`, `LayerZ`, and `placeOf` |
 | [camera.md](camera.md) | What exactly does the camera do? | `Camera` member by member, how it follows, a scroll, a fade, and a seam in numbers, `Step`, `Shown`, `AreaSolids` |
-| [drawing.md](drawing.md) | How does it reach the screen? | The three ways to draw actors, how the layers stack, what an actor shows, keys; `WorldLayers`, `Actors`, `Fade`, `TopZ`, `Look`, `Sprites` |
+| [drawing.md](drawing.md) | How does it reach the screen? | The three ways to draw actors, how the layers stack, what an actor shows, keys, and drawing strikes and flicker; `WorldLayers`, `Actors`, `Fade`, `TopZ`, `Look`, `Sprites` |
 | [actors.md](actors.md) | What exactly is an actor? | `Actor`, `Actors`, `Confinement`, `Config`, `tick` step by step |
 | [triggers.md](triggers.md) | What starts a script? | ActorKit's five triggers, triggers of your own, each detection's rule |
 | [scripts.md](scripts.md) | What can a script read and ask for? | Values of three kinds, scripts on an actor, `spawn`, `remove`, and your commands |
 | [movers.md](movers.md) | What moves an actor? | `movedBy`, the three drives, what a mover collides with, a mover of your own |
-| [troubleshooting.md](troubleshooting.md) | Why does it not work? | Symptoms with their causes and fixes; every compile error and exception of both header sets |
-| [testing.md](testing.md) | How do I test code that uses it? | What each part needs, a test world, the camera tick by tick, the spread, a scene headless, a mover's frame on a device |
+| [combat-kit.md](combat-kit.md) | How do actors fight? | CombatKit: `Fighter`, `Body`, `Strike`, `Move`, `Start`, `Fighters`, `tick`, `Hit` and `Hurt`, and the level beneath — `Faced`, `Timeline`, `Latches` |
+| [troubleshooting.md](troubleshooting.md) | Why does it not work? | Symptoms with their causes and fixes; every compile error and exception of the three header sets |
+| [testing.md](testing.md) | How do I test code that uses it? | What each part needs, a test world, the camera tick by tick, the spread, a scene headless, a fight headless, a mover's frame on a device |
 
 ## Find it by task
 
@@ -79,10 +81,29 @@ Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) fo
 | make an actor walk on its own, or toward the player | [movers.md](movers.md#the-three-drives), [how-to.md](how-to.md#walk-toward-the-player) |
 | use a mover of my own | [movers.md](movers.md#a-mover-of-your-own) |
 | let an actor walk out through doors, or hold one still, by hand | [actors.md](actors.md#confinement), [actors.md](actors.md#freeze-wake-and-frozen) |
+| knock an actor back, against walls, facing kept | [how-to.md](how-to.md#knock-an-actor-back), [actors.md](actors.md#push) |
+| hold an actor's walk still while its scripts run | [how-to.md](how-to.md#hold-an-actor-still-while-its-scripts-run) |
+| start an actor's script from my own code or another module | [how-to.md](how-to.md#start-an-actors-script-from-your-game), [actors.md](actors.md#raise) |
+| carry data of my own, or another module's, on an actor | [how-to.md](how-to.md#ride-a-part-on-an-actor), [actors.md](actors.md#anypart-parts) |
 | warp an actor so it appears in place | [how-to.md](how-to.md#warp-an-actor) |
 | keep several sets of actors | [how-to.md](how-to.md#keep-several-sets-and-choose-their-layers) |
 | wire ActorKit by hand, beside my own camera code | [concepts.md](concepts.md#a-tick-of-actors), [how-to.md](how-to.md#follow-the-player-with-the-camera) |
-| test a world, a camera, or a scene | [testing.md](testing.md) |
+| understand how actors fight | [concepts.md](concepts.md#combat), [gym.md](gym.md) |
+| fight on the scene | [combat-kit.md](combat-kit.md#on-the-scene), [scene.md](scene.md#fighters) |
+| give an actor a hurtbox | [combat-kit.md](combat-kit.md#body) |
+| swing a weapon | [how-to.md](how-to.md#swing-a-sword), [combat-kit.md](combat-kit.md#move), [combat-kit.md](combat-kit.md#start) |
+| make an enemy that hurts to touch, or spikes | [how-to.md](how-to.md#make-an-enemy-that-hurts-to-touch), [how-to.md](how-to.md#lay-spikes) |
+| throw a projectile | [how-to.md](how-to.md#throw-a-projectile) |
+| knock back, stun, or stop what a hit lands on | [how-to.md](how-to.md#give-a-hit-knockback-and-invincibility), [combat-kit.md](combat-kit.md#strike), [combat-kit.md](combat-kit.md#stopped-and-stunned) |
+| make an actor invincible for a while after a hit, and flicker it | [how-to.md](how-to.md#flicker-an-invincible-actor), [combat-kit.md](combat-kit.md#body), [combat-kit.md](combat-kit.md#invincible) |
+| draw a weapon while a move runs | [how-to.md](how-to.md#draw-a-weapon-during-a-move), [drawing.md](drawing.md#strikes-and-flicker) |
+| react to being hit | [combat-kit.md](combat-kit.md#hit-hurt-on) |
+| start a move from a script | [combat-kit.md](combat-kit.md#begin), [gym.md](gym.md#5-the-scripts) |
+| read who hit whom | [how-to.md](how-to.md#read-the-hits-of-a-tick), [combat-kit.md](combat-kit.md#contacts) |
+| freeze the stopped on ActorKit alone | [how-to.md](how-to.md#freeze-the-stopped-on-actorkit-alone) |
+| keep a press through a move | [how-to.md](how-to.md#buffer-a-press-by-hand) |
+| find which boxes meet on a stage of my own | [combat-kit.md](combat-kit.md#the-pure-level) |
+| test a world, a camera, a scene, or a fight | [testing.md](testing.md) |
 | find out why something is off | [troubleshooting.md](troubleshooting.md) |
 
 ## Find it by name
@@ -124,6 +145,7 @@ Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) fo
 | `AreaLayerKey`, `ActorsKey` | `WorldKit/world_layers.h` | [drawing.md](drawing.md#arealayerkey-actorskey) |
 | `ViewStencil` | `WorldKit/world_layers.h` | [drawing.md](drawing.md#viewstencil) |
 | `Scene` | `WorldKit/scene.h` | [scene.md](scene.md#scene-1) |
+| `Scene::fighters` | `WorldKit/scene.h` | [scene.md](scene.md#fighters) |
 | `SceneActor` | `WorldKit/scene.h` | [scene.md](scene.md#sceneactor) |
 | `SceneLayerKey` | `WorldKit/scene.h` | [scene.md](scene.md#scenelayerkey) |
 | `Actor` | `ActorKit/actor.h` | [actors.md](actors.md#actor) |
@@ -131,6 +153,8 @@ Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) fo
 | `Side` (ActorKit's) | `ActorKit/actor.h` | [actors.md](actors.md#side) |
 | `ScriptRef`, `Scripts` | `ActorKit/actor.h` | [actors.md](actors.md#scriptref-scripts) |
 | `ActionRow`, `Actions` | `ActorKit/actor.h` | [actors.md](actors.md#actionrow-actions) |
+| `AnyPart`, `Parts` | `ActorKit/actor.h` | [actors.md](actors.md#anypart-parts) |
+| `Actors::part`, `push`, `raise` | `ActorKit/actors.h` | [actors.md](actors.md#part), [actors.md](actors.md#push), [actors.md](actors.md#raise) |
 | `Confinement` | `ActorKit/actors.h` | [actors.md](actors.md#confinement) |
 | `Actors` (the set) | `ActorKit/actors.h` | [actors.md](actors.md#actors) |
 | `Config` | `ActorKit/config.h` | [actors.md](actors.md#config) |
@@ -153,6 +177,17 @@ Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) fo
 | `Look`, `lookOf` | `ActorKit/look.h` | [drawing.md](drawing.md#look-lookof) |
 | `LookRule`, `Looks` | `ActorKit/look.h` | [drawing.md](drawing.md#lookrule-looks) |
 | `Sprites` | `ActorKit/sprites.h` | [drawing.md](drawing.md#sprites) |
+| `Body`, `Start`, `Fighter` | `CombatKit/fighter.h` | [combat-kit.md](combat-kit.md#body), [combat-kit.md](combat-kit.md#start), [combat-kit.md](combat-kit.md#fighter) |
+| `Fighters`, `Elapsed` | `CombatKit/fighters.h` | [combat-kit.md](combat-kit.md#fighters), [combat-kit.md](combat-kit.md#elapsed) |
+| `tick` (CombatKit's) | `CombatKit/tick.h` | [combat-kit.md](combat-kit.md#tick) |
+| `On`, `Hit`, `Hurt` (CombatKit's) | `CombatKit/triggers.h` | [combat-kit.md](combat-kit.md#hit-hurt-on) |
+| `Faced`, `faced` | `CombatKit/faced.h` | [combat-kit.md](combat-kit.md#faced-faced) |
+| `Ticks` | `CombatKit/move.h` | [combat-kit.md](combat-kit.md#ticks) |
+| `Team`, `Teams` | `CombatKit/move.h` | [combat-kit.md](combat-kit.md#team-teams) |
+| `Knockback`, `Strike` | `CombatKit/move.h` | [combat-kit.md](combat-kit.md#knockback), [combat-kit.md](combat-kit.md#strike) |
+| `Phase`, `Window`, `Move`, `Playing` | `CombatKit/move.h` | [combat-kit.md](combat-kit.md#playing-phase), [combat-kit.md](combat-kit.md#window), [combat-kit.md](combat-kit.md#move) |
+| `Timeline` | `CombatKit/move.h` | [combat-kit.md](combat-kit.md#timeline) |
+| `PlacedBody`, `PlacedStrike`, `Contact`, `Latches` | `CombatKit/latches.h` | [combat-kit.md](combat-kit.md#placedbody-placedstrike), [combat-kit.md](combat-kit.md#contact), [combat-kit.md](combat-kit.md#latches) |
 
 ## The module does, your game does
 
@@ -162,8 +197,9 @@ Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) fo
 | what is solid | answers whether a rectangle touches a solid cell, off the map included | walks: with a movement module, a mover of its own, or ActorKit's movers |
 | the camera | keeps the screen in an area by the layout's law, notices the followed thing going out through an opening, and takes it through by the opening's transition | hands the camera the followed thing's box each tick and applies the move it hands back, or hands the camera to a scene |
 | drawing the world | builds a tile layer for each map layer of each area on screen, a sprite layer at a slot, the fade, and the depth above everything | fills the rest of the screen, draws its own layers at the depths the world reserves, and draws over the world above `TopZ` |
-| the actors | keeps every live actor, walks each by its mover, detects touch, nearness, Interact, entering, and a value becoming true, steps the scripts, and reports the sprites | writes each actor as a value, its scripts, its handlers, and its bindings, and the component that draws a slot |
-| the scene | spawns the actors written in the world, follows one with the camera, carries every other through the openings its reach allows, wakes and freezes each by its rule, and builds the frame | writes the actors in the world, hands over the camera, names the followed actor, and calls `tick`, `layers`, and `fade` |
+| the actors | keeps every live actor, walks each by its mover or its push, detects touch, nearness, Interact, entering, and a value becoming true, sets off the triggers raised, steps the scripts, and reports the sprites | writes each actor as a value, its scripts, its handlers, and its bindings, and the component that draws a slot; pushes and raises from its own code |
+| combat | places each fighter's bodies and strikes, finds every contact, applies the hitstop, knockback, stun, and invincibility each declares, writes the payload, and raises `Hit` and `Hurt` | writes each fighter as a part of an actor, its moves and their starts, and the scripts that answer a hit; draws weapons and flicker from what `Fighters` reports; on ActorKit alone, calls `CombatKit::tick` after `ActorKit::tick` and freezes the stopped |
+| the scene | spawns the actors written in the world, follows one with the camera, carries every other through the openings its reach allows, runs ActorKit's tick and CombatKit's, wakes and freezes each by its rule and its hitstop, and builds the frame | writes the actors in the world, hands over the camera, names the followed actor, and calls `tick`, `layers`, and `fade` |
 
 ## Provided and left to your game
 
@@ -185,6 +221,15 @@ Then read [concepts.md](concepts.md) for the model and [how-to.md](how-to.md) fo
 | an actor through an opening inside its reach by the opening's transition; `Stop`, `Despawn`, or `Hide` at the edge | provided | [scene.md](scene.md#the-edge-of-a-reach) |
 | every actor awake or frozen by its rule, or by hand | provided | [scene.md](scene.md#awake-or-frozen) |
 | actors as values; a set; one tick that walks, detects, and steps scripts; five triggers and your own; movers of any type; sprites reported per place and slot | provided | [actors.md](actors.md), [triggers.md](triggers.md), [movers.md](movers.md), [drawing.md](drawing.md#sprites) |
+| an actor pushed against what is solid to it in place of its walk; a trigger raised on an actor by your code; parts of any type carried on an actor for other modules | provided | [actors.md](actors.md#push), [actors.md](actors.md#raise), [actors.md](actors.md#anypart-parts) |
+| bodies and strikes for each facing; moves of startup, active, and recovery ticks with cancel windows, each strike out through ticks of its own, and one hit a body each time a move plays; starts from your input or a script; contacts reported once a meeting; hitstop, knockback, stun, and invincibility; `Hit` and `Hurt` with the side; a payload value | provided | [combat-kit.md](combat-kit.md) |
+| contact between boxes you place yourself, on a stage of your own | provided | [combat-kit.md](combat-kit.md#the-pure-level) |
+| health, damage, death, and drops | left to your game: a `Hurt` script over the payload value and an own value | [concepts.md](concepts.md#combat), [combat-kit.md](combat-kit.md#hit-hurt-on) |
+| combat run by the scene: CombatKit's tick after ActorKit's, the actors in hitstop frozen | provided | [combat-kit.md](combat-kit.md#on-the-scene), [scene.md](scene.md#awake-or-frozen) |
+| a weapon drawn during a move, and an actor flickering while invincible | left to your game: draw from `active` and `invincible` through the scene's `dress` | [drawing.md](drawing.md#strikes-and-flicker), [how-to.md](how-to.md#draw-a-weapon-during-a-move) |
+| hit sounds and effects | left to your game: read `contacts` each tick | [how-to.md](how-to.md#read-the-hits-of-a-tick) |
+| a hitstop that holds the actor's walk and scripts on ActorKit alone | left to your game: freeze each stopped fighter | [how-to.md](how-to.md#freeze-the-stopped-on-actorkit-alone) |
+| a press kept through a move, and motion inputs | left to your game: your input code sets a start's member | [how-to.md](how-to.md#buffer-a-press-by-hand) |
 | openings that open and shut (a locked door, a shutter) | left to your game: a solid query of your own over the module's | [how-to.md](how-to.md#shut-a-door) |
 | a scroll or a seam from a spot | left to your game: a spot fades; for a scroll from inside an area, a wall opening whose doorway cells reach the spot | [areas.md](areas.md#transition) |
 | more than one thing followed by the camera | left to your game: follow one, and drive the camera by hand for the rest | [how-to.md](how-to.md#drive-the-camera-by-hand-beside-the-scene) |

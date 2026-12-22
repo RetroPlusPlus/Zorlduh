@@ -82,7 +82,7 @@ struct WalkerConfig {
 };
 
 // The state of one walking character. A Walker is bound to a position the game owns: it reads and
-// writes that position, and stores its facing, its sprite's facing and its place in the walk
+// writes that position, and stores its facing, its sprite's facing, and its place in the walk
 // animation.
 class Walker {
 public:
@@ -167,6 +167,21 @@ public:
         ++strideTicks_;
     }
 
+    // One tick of being pushed by `by` against `solids`, for a knockback, a conveyor, or a nudge in a
+    // cutscene. The walker moves along x, then along y, one pixel at a time up to the length of each
+    // component, taking a pixel only where its collision shape is clear of everything `solids` reports
+    // as solid, so it stops at the first solid pixel on each axis. Both facings are kept and the walk
+    // animation returns to frame 0: a push of {0, 0} stands the walker where it is. Returns how far it
+    // moved.
+    template <SolidQuery Q>
+    retropp::Vec2i push(const WalkerConfig& config, retropp::Vec2i by, const Q& solids) {
+        const retropp::Vec2i from = *position_;
+        stepAxis(config, solids, retropp::Vec2i{.x = by.x > 0 ? 1 : by.x < 0 ? -1 : 0, .y = 0}, std::abs(by.x));
+        stepAxis(config, solids, retropp::Vec2i{.x = 0, .y = by.y > 0 ? 1 : by.y < 0 ? -1 : 0}, std::abs(by.y));
+        strideTicks_ = 0;
+        return retropp::Vec2i{.x = position_->x - from.x, .y = position_->y - from.y};
+    }
+
     // Turns the walker to `facing` in place. Both its facing and its sprite's are set; the walk
     // animation keeps its place. Dir::None leaves the walker as it is.
     void face(retropp::Dir facing) noexcept {
@@ -193,7 +208,7 @@ public:
     // The walker's top-left, in world pixels: the position it is bound to.
     [[nodiscard]] retropp::Vec2i position() const noexcept { return *position_; }
 
-    // The way the walker faces: Up, Down, Left or Right.
+    // The way the walker faces: Up, Down, Left, or Right.
     [[nodiscard]] retropp::Dir facing() const noexcept { return facing_; }
 
     // The way the walker's sprite faces under `config`: its facing when `config.sprites` is Ways::Four,
@@ -235,7 +250,7 @@ public:
     }
 
 protected:
-    // One tick toward (dx, dy), each -1, 0 or 1: moves, turns and animates as walk does. When both are
+    // One tick toward (dx, dy), each -1, 0, or 1: moves, turns, and animates as walk does. When both are
     // non-zero and the walker faces a third direction, it faces `diagonal`. It moves on every axis given;
     // a derived class reduces a two-axis step to one axis under Ways::Four. For a derived class that
     // decides the walker's direction its own way, as InputWalker does.
@@ -251,8 +266,8 @@ protected:
                 facing_ = dx != 0 ? horizontalOf(dx) : verticalOf(dy);
             }
         }
-        const bool movedX = stepAxis(config, solids, retropp::Vec2i{.x = dx, .y = 0});
-        const bool movedY = stepAxis(config, solids, retropp::Vec2i{.x = 0, .y = dy});
+        const bool movedX = stepAxis(config, solids, retropp::Vec2i{.x = dx, .y = 0}, config.speed);
+        const bool movedY = stepAxis(config, solids, retropp::Vec2i{.x = 0, .y = dy}, config.speed);
         if (!movedX && !movedY) {
             strideTicks_ = 0;
             return;
@@ -269,15 +284,15 @@ protected:
     }
 
 private:
-    // Moves up to `config.speed` pixels by `unit`, stopping at the first pixel that collides. Returns
-    // whether the walker moved at all.
+    // Moves up to `count` pixels by `unit`, stopping at the first pixel that collides. Returns whether the
+    // walker moved at all.
     template <SolidQuery Q>
-    bool stepAxis(const WalkerConfig& config, const Q& solids, retropp::Vec2i unit) {
+    bool stepAxis(const WalkerConfig& config, const Q& solids, retropp::Vec2i unit, int count) {
         if (unit.x == 0 && unit.y == 0) {
             return false;
         }
         bool moved = false;
-        for (int i = 0; i < config.speed; ++i) {
+        for (int i = 0; i < count; ++i) {
             const retropp::Vec2i next{.x = position_->x + unit.x, .y = position_->y + unit.y};
             if (config.collision.hits(solids, next)) {
                 break;
@@ -288,7 +303,7 @@ private:
         return moved;
     }
 
-    // The Facing of a step of (dx, dy), each -1, 0 or 1, at least one of them non-zero.
+    // The Facing of a step of (dx, dy), each -1, 0, or 1, at least one of them non-zero.
     [[nodiscard]] static Facing facingOf(int dx, int dy) noexcept {
         if (dy < 0) {
             return dx < 0 ? Facing::UpLeft : dx > 0 ? Facing::UpRight : Facing::Up;
@@ -348,7 +363,7 @@ private:
     }
 
     retropp::Vec2i* position_;                   // the position the walker is bound to
-    retropp::Dir facing_ = retropp::Dir::Down;   // Up, Down, Left or Right
+    retropp::Dir facing_ = retropp::Dir::Down;   // Up, Down, Left, or Right
     Facing sprite_ = Facing::Down;               // the last of the eight directions it headed in
     std::uint64_t strideTicks_ = 0;              // ticks walked since the walker last stood
 };

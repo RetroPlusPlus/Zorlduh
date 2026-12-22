@@ -17,8 +17,10 @@
 // game's ActorKit::Config, whose `world` the scene sets. Every actor the scene holds is an ordinary ActorKit
 // actor in one ActorKit::Actors set, reached through actors(); the camera is reached through camera().
 // Each actor also has the scene's own settings, reached through actor(): how far it may roam, what it does
-// at the edge of that, and when it is awake. A Scene is a plain value: a copy runs on by itself from where
-// the original was. This header includes ActorKit's, so a game that includes it links ActorKit::ActorKit.
+// at the edge of that, and when it is awake. Every actor that carries a CombatKit::Fighter part fights: the
+// scene runs CombatKit's tick after ActorKit's, and its fighters are reached through fighters(). A Scene is a
+// plain value: a copy runs on by itself from where the original was. This header includes ActorKit's and
+// CombatKit's, so a game that includes it links CombatKit::CombatKit, which links ActorKit::ActorKit.
 #pragma once
 
 #include <algorithm>
@@ -48,6 +50,9 @@
 #include "ActorKit/config.h"
 #include "ActorKit/sprites.h"
 #include "ActorKit/tick.h"
+
+#include "CombatKit/fighters.h"
+#include "CombatKit/tick.h"
 
 namespace WorldKit {
 
@@ -123,10 +128,11 @@ public:
     void freeze();
 
     // Lifts a freeze made by freeze and hands the actor back to its rule: it wakes at once when its rule
-    // holds for the areas on screen now and it is in the world, and stays frozen otherwise.
+    // holds for the areas on screen now, it is in the world, and it is out of hitstop, and stays frozen
+    // otherwise.
     void wake();
 
-    // Whether the actor is paused: frozen by hand, by its rule, or hidden.
+    // Whether the actor is paused: frozen by hand, by its rule, in hitstop, or hidden.
     [[nodiscard]] bool frozen() const;
 
     // Whether the actor takes part in the tick: the opposite of frozen.
@@ -150,13 +156,13 @@ public:
     // The scene of `world`, with `camera` handed over and `config` with its `world` set to `world`. Every
     // actor the world lists is spawned, in the order the world is written: for each layout, each area's
     // actors and then the layout's; then the world's. Each takes the reach of the level it is written at,
-    // its entry's `atEdge` and `awakeWhen`. Its scripts' waits are timed by retropp::EngineConfig::active.
-    // `world` outlives the scene, and so do the bindings and handlers `config` names. Throws
-    // std::logic_error, naming the entry, for an entry whose `actor` holds something other than an
-    // ActorKit::Actor; what ActorKit::Actors::spawn throws passes through.
+    // its entry's `atEdge` and `awakeWhen`. Its scripts' waits and its fighters' ticks are timed by
+    // retropp::EngineConfig::active. `world` outlives the scene, and so do the bindings and handlers
+    // `config` names. Throws std::logic_error, naming the entry, for an entry whose `actor` holds something
+    // other than an ActorKit::Actor; what ActorKit::Actors::spawn throws passes through.
     Scene(const World& world, Camera camera, ActorKit::Config config)
         : world_(&world), camera_(std::move(camera)), config_(std::move(config)),
-          actors_(retropp::EngineConfig::active) {
+          actors_(retropp::EngineConfig::active), fighters_(retropp::EngineConfig::active) {
         config_.world = world_;
         for (std::size_t l = 0; l < world.layouts.size(); ++l) {
             const Layout& layout = world.layouts[l];
@@ -232,12 +238,14 @@ public:
     //   2. A hidden actor the game has put in a place of the world comes back into it, shown fresh.
     //   3. When the actor followed is in another place than the camera, the camera is put there, on the
     //      actor's box, any transition dropped, and the actor is shown fresh.
-    //   4. Each actor is woken or frozen: awake when it is in the world, its freeze() lifted, and its rule
-    //      holding for the areas the camera shows now.
+    //   4. Each actor is woken or frozen: awake when it is in the world, its freeze() lifted, its rule
+    //      holding for the areas the camera shows now, and its fighter out of hitstop
+    //      (CombatKit::Fighters::stopped).
     //   5. Each awake actor's box is noted.
-    //   6. ActorKit::tick for every actor, against the camera — skipped on a tick a scroll or a fade is
-    //      running as it begins, so the whole world holds still: every actor's scripts, waits, triggers
-    //      and walking wait for the transition to end, and step 8 waits with them.
+    //   6. ActorKit::tick for every actor, against the camera, then CombatKit::tick for every actor that
+    //      carries a CombatKit::Fighter part — both skipped on a tick a scroll or a fade is running as it
+    //      begins, so the whole world holds still: every actor's scripts, waits, triggers, walking, and
+    //      moves wait for the transition to end, and step 8 waits with them.
     //   7. The camera follows the followed actor's box, and the actor goes where the camera says: carried
     //      through an opening while a scroll runs, into the next area's pixels at a seam or at the scroll's
     //      end, and onto the entrance at the middle of a fade, shown fresh on that tick. While following()
@@ -253,8 +261,11 @@ public:
     // appears at once where it lands. Through a seam or a scroll it keeps its own key: layers() draws it in
     // the current area's pixels, where its position runs on unbroken, and it eases with everything else.
     //
+    // A hit's stop freezes both actors from the next tick for the stop's length (step 4), and they wake on
+    // the tick after it runs out.
+    //
     // A game holding the whole world still — under a menu or a message — skips tick for those ticks.
-    // Throws whatever ActorKit::tick throws.
+    // Throws whatever ActorKit::tick and CombatKit::tick throw.
     template <class State, class Input>
     Step tick(const Input& input, State& state) {
         std::vector<ActorKit::Id> freshIds;
@@ -301,6 +312,7 @@ public:
         // 6. The actors.
         if (!held) {
             ActorKit::tick(actors_, config_, camera_, input, state);
+            CombatKit::tick(fighters_, actors_, config_, input, state);
         }
 
         // 7. The followed actor.
@@ -445,6 +457,12 @@ public:
     [[nodiscard]] ActorKit::Actors& actors() noexcept { return actors_; }
     [[nodiscard]] const ActorKit::Actors& actors() const noexcept { return actors_; }
 
+    // The scene's fighters: every actor with a CombatKit::Fighter part, by the same ids. Read it for what
+    // each is doing — its move, its stop, its stun, its bodies' invincibility, and the last tick's
+    // contacts — and start or end a move with Fighters::begin and Fighters::cancel.
+    [[nodiscard]] CombatKit::Fighters& fighters() noexcept { return fighters_; }
+    [[nodiscard]] const CombatKit::Fighters& fighters() const noexcept { return fighters_; }
+
     // The world the scene runs.
     [[nodiscard]] const World& world() const noexcept { return *world_; }
 
@@ -506,7 +524,7 @@ private:
 
     // Whether the actor of `row` is awake, with `shown` the areas on screen.
     [[nodiscard]] bool awakeUnder(const Row& row, const std::vector<Shown>& shown) const {
-        if (row.hidden || row.frozenByHand) {
+        if (row.hidden || row.frozenByHand || (fighters_.has(row.id) && fighters_.stopped(row.id))) {
             return false;
         }
         const Place place = actors_.place(row.id);
@@ -576,6 +594,7 @@ private:
     Camera camera_;
     ActorKit::Config config_;
     ActorKit::Actors actors_;
+    CombatKit::Fighters fighters_;
     std::vector<Row> rows_;          // in spawn order
     // The followed actor's box after the last tick it was followed, kept while a scroll or fade it started
     // runs on after the follow ends.

@@ -137,7 +137,8 @@ returns. `slimeWalk` is a `TopDownMovement::WalkerConfig`.
 
 ## What a mover collides with
 
-Each tick, the mover's `walk` is handed a [`Solids`](#solids) to test its steps against:
+Each tick, the mover's `walk` is handed a [`Solids`](#solids) to test its steps against, and so is its
+`push` on a tick the actor is [pushed](actors.md#push):
 
 | What is solid | For which actors |
 |---|---|
@@ -175,6 +176,7 @@ moves it.
 | A walker other than the player reaches a doorway in the area's edge. | It stops at the edge, or walks out, by its confinement (the table above). |
 | The camera runs a scroll or a fade. | Every walker stands until it ends. |
 | A walker is frozen. | It stands until it is woken ([actors.md](actors.md#freeze-wake-and-frozen)). |
+| A walker is pushed with `Actors::push`. | Its mover's `push` moves it by the push against these same solids, in place of its walk, and it keeps its facing ([actors.md](actors.md#push)). |
 
 - **Actors walk in spawn order.** An actor that walks later in the tick meets the earlier ones where they
   now stand. Of two walkers heading the same way in single file, a back one spawned after the front one
@@ -207,9 +209,13 @@ moves it.
 | `facing()` | returns a `retropp::Dir` |
 | `collision(const Config&)` | returns something with a `bounds()` member that returns a `retropp::IntRect` in the area's pixels |
 | `frame(const Config&)` | returns a `const retropp::AnimationFrame&` |
+| `push(const Config&, retropp::Vec2i, const ActorKit::Solids&)`, for an actor you [push](actors.md#push) | moves the mover by the vector against the solids, its facing kept |
 
-`Config` is whatever config type you pass `movedBy`. A complete mover that floats a pixel at a time and
-stops at anything solid:
+`push` is optional. `movedBy` takes a mover with or without it, and `Actors::push` throws
+`std::logic_error` for an actor whose mover lacks one. TopDownMovement's walkers have one.
+
+`Config` is whatever config type you pass `movedBy`. A complete mover that floats a pixel at a time,
+stops at anything solid, and can be pushed:
 
 ```cpp
 // A heading: four flags.
@@ -241,8 +247,14 @@ public:
         if (dy != 0) {
             facing_ = dy > 0 ? retropp::Dir::Down : retropp::Dir::Up;
         }
-        step(config, {.x = dx, .y = 0}, solids);
-        step(config, {.x = 0, .y = dy}, solids);
+        step(config, {.x = dx, .y = 0}, config.speed, solids);
+        step(config, {.x = 0, .y = dy}, config.speed, solids);
+    }
+
+    // Moved by `by`, a pixel at a time on each axis, stopping where the box meets a solid; the facing stays.
+    void push(const FloaterConfig& config, retropp::Vec2i by, const ActorKit::Solids& solids) {
+        step(config, {.x = by.x > 0 ? 1 : by.x < 0 ? -1 : 0, .y = 0}, std::abs(by.x), solids);
+        step(config, {.x = 0, .y = by.y > 0 ? 1 : by.y < 0 ? -1 : 0}, std::abs(by.y), solids);
     }
 
     retropp::Dir facing() const { return facing_; }
@@ -260,8 +272,8 @@ private:
         return {.x = at.x + config.box.x, .y = at.y + config.box.y, .width = config.box.width, .height = config.box.height};
     }
 
-    void step(const FloaterConfig& config, retropp::Vec2i unit, const ActorKit::Solids& solids) {
-        for (int n = 0; n < config.speed && (unit.x != 0 || unit.y != 0); ++n) {
+    void step(const FloaterConfig& config, retropp::Vec2i unit, int count, const ActorKit::Solids& solids) {
+        for (int n = 0; n < count && (unit.x != 0 || unit.y != 0); ++n) {
             const retropp::Vec2i next{.x = at_->x + unit.x, .y = at_->y + unit.y};
             if (solids.solidBox(boxAt(config, next))) {
                 return;
@@ -291,6 +303,8 @@ const ActorKit::Actor ghost{
   actor's mover to it.
 - **`walk` decides everything about the step:** speed, collision shape, sliding, facing. `Solids` answers
   one question, whether a rectangle touches something solid.
+- **`push` keeps the facing.** The push is how something else moves the actor: a knockback, a conveyor
+  belt. Leave the facing as it was, and show the standing frame if the mover has a walk animation.
 - **`Way` works with all three drives.** A direction value sets the one flag it names, a member of your
   input is a `Way` field, and a function returns a `Way`.
 - **`frame` is the art `Sprites` shows** for the actor. A frame with its `tileIndex` left unset is a

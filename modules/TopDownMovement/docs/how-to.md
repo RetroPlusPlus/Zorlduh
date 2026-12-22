@@ -1,7 +1,7 @@
 # How-to
 
 Recipes for common tasks. Each one is independent. The snippets use these names from your game: `hero`,
-`bat`, `guard` and `ghost` are walkers, `heroConfig` and the like are their `WalkerConfig`s, `walls` is
+`bat`, `guard`, and `ghost` are walkers, `heroConfig` and the like are their `WalkerConfig`s, `walls` is
 a `TileCollision`, and `input` is the tick's `DirectionalInput`.
 
 ## Contents
@@ -228,21 +228,30 @@ swap the comparisons.
 
 ## Push a walker
 
-To move a walker and keep its facing and its walk animation as they are, write to its position. The
-position is yours. Test each pixel with `hits` to respect walls:
+To move a walker against walls and keep its facing, call `push` on that tick in place of `walk`. A
+knockback of 8 pixels over 8 ticks, away from whatever hit the hero:
 
 ```cpp
-// Knock the hero back up to 3 pixels. `push` is -1, 0 or 1 on each axis.
-for (int i = 0; i < 3; ++i) {
-    const retropp::Vec2i next{heroAt.x + push.x, heroAt.y + push.y};
-    if (heroConfig.collision.hits(walls, next)) {
-        break;
-    }
-    heroAt = next;
+// In the game state: the ticks of knockback left, and the way it goes.
+int knockbackTicks = 0;
+retropp::Vec2i knockbackStep{};
+
+// When the hero is hit from the right:
+knockbackTicks = 8;
+knockbackStep = {-1, 0};
+
+// Each tick:
+if (knockbackTicks > 0) {
+    hero.push(heroConfig, knockbackStep, walls);   // a pixel a tick, stopped by walls, facing kept
+    --knockbackTicks;
+} else {
+    hero.walk(heroConfig, input, walls);
 }
 ```
 
-Use the same approach for a conveyor belt or a moving platform.
+- The hero keeps facing what hit it, and shows frame 0 through the knockback.
+- `push` moves the whole clear length of `by` in one call. A push of `{-8, 0}` is the knockback in one
+  tick.
 
 ## Move a walker with your own mover
 

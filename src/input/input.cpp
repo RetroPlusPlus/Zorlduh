@@ -23,6 +23,7 @@ Input readInput(const retropp::InputState& input) {
                                                  .right = Action::Right}),
         .interact = input.justPressed(Action::Interact),
         .start = input.justPressed(Action::Start),
+        .attack = input.justPressed(Action::Attack),
         .menu = MenuKit::readMenuInput(input, {.up = Action::Up,
                                                .down = Action::Down,
                                                .left = Action::Left,

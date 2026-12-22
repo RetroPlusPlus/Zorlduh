@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "game/actors.h"
+#include "game/combat.h"
 #include "game/gate.h"
 #include "game/player.h"
 #include "game/scripting.h"
@@ -393,6 +394,13 @@ WorldKit::World gameWorld(const Assets& assets, CameraKit::View view, const Area
     field.push_back(WorldKit::AreaActor{.name = std::string{kGateName},
                                         .actor = Gate(assets),
                                         .at = {.x = kGateLeft, .y = kGateY}});
+    std::vector<WorldKit::AreaActor>& lake = world.layouts[Layout::Overworld].areas[Area::Lake].actors;
+    for (std::size_t n = 0; n < kEnemyNames.size(); ++n) {
+        lake.push_back(WorldKit::AreaActor{.name = std::string{kEnemyNames[n]},
+                                           .actor = Enemy(assets),
+                                           .at = kEnemyStarts[n],
+                                           .awakeWhen = WorldKit::AwakeWhen::OnScreen});
+    }
     WorldKit::validate(world);
     return world;
 }

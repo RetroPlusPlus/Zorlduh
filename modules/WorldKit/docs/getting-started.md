@@ -29,7 +29,7 @@ is what compiles.
 
 The program needs the engine as the CMake target `retropp::engine`, LayerKit as `LayerKit::LayerKit`,
 CameraKit as `CameraKit::CameraKit`, and ScriptKit as `ScriptKit::ScriptKit`, so that WorldKit defines
-`ActorKit::ActorKit`, which the scene is part of. Add them and turn the examples on:
+`ActorKit::ActorKit` and `CombatKit::CombatKit`, which the scene runs. Add them and turn the examples on:
 
 ```cmake
 add_subdirectory(engine)
@@ -45,7 +45,9 @@ cmake -S . -B build
 cmake --build build --target WorldKit-example-getting-started
 ```
 
-The executable lands in the build tree under `modules/WorldKit/`.
+The executable lands in the build tree under `modules/WorldKit/`. It reads its maps, sheets, and palettes
+from `examples/assets/` in the module's directory, the path the build hands it as
+`WORLDKIT_EXAMPLE_ASSETS`.
 
 ## 2. Run it
 
@@ -65,28 +67,52 @@ Close the window to quit.
 
 ## 3. The maps
 
-Each area is its own map: an `IndexGrid` of cells, ringed by wall, with doorways where its openings are
-and stairs where its spots are. The program builds them in code; a game loads them from map PNGs with
-`retropp::loadMapPng`.
+Each area's maps are map PNGs under `examples/assets/maps/<layout>/<area>/`: a tile map, `tiles.png`,
+whose values say what each cell shows, and a collision map, `collision.png`, whose values say what is
+solid. The garden and the orchard have a third, `canopy.png`, drawn over their inhabitants. Each is an
+8-bit grayscale image, one pixel per cell, read into a `retropp::IndexGrid` with
+`retropp::loadMapPngFromMemory`. The values are spread across the grayscale range, so a map reads by eye
+in an image viewer.
 
 ```cpp
-enum class Cell : std::uint16_t { Floor = 0, Wall = 1, Stairs = 2 };
+enum class Cell : std::uint16_t { Stairs = 32, Wall = 64, Floor = 255 };
+```
+
+```cpp
+enum class Collision : std::uint16_t { Solid = 0, Open = 255 };
+```
+
+```cpp
+enum class Overhead : std::uint16_t { Nothing = 0, Canopy = 255 };
+```
+
+The program reads each file's bytes from the directory the build names in `WORLDKIT_EXAMPLE_ASSETS`, and
+keeps every area's two maps together:
+
+```cpp
+// The map PNG `name` under assets/maps/.
+retropp::IndexGrid LoadMap(const std::string& name) { return retropp::loadMapPngFromMemory(ReadAsset("maps/" + name)); }
+
+// One area's two maps, the same size: what each cell shows, and what is solid.
+struct AreaMaps {
+    retropp::IndexGrid tiles;
+    retropp::IndexGrid collision;
+};
+
+AreaMaps LoadArea(const std::string& area) {
+    return AreaMaps{.tiles = LoadMap(area + "/tiles.png"), .collision = LoadMap(area + "/collision.png")};
+}
 ```
 
 ```cpp
 struct Maps {
-    retropp::IndexGrid hall = Room(20, 18, Down(19, 7, 10), {});
-    retropp::IndexGrid wideHall = Room(30, 18, Both(Down(0, 7, 10), Across(0, 1, 28)), {{20, 5}, {21, 5}});
-    retropp::IndexGrid wideHallFloor = Walkable(wideHall);
-    retropp::IndexGrid cellar = Room(12, 10, {}, {{5, 4}, {6, 4}});
-    retropp::IndexGrid cellarFloor = Walkable(cellar);
-    retropp::IndexGrid garden = Room(30, 12, Both(Across(11, 1, 28), Down(29, 4, 7)), {});
-    retropp::IndexGrid gardenCanopy = Canopy(30, 12, {{.x = 4, .y = 1, .width = 6, .height = 3},
-                                                      {.x = 18, .y = 1, .width = 7, .height = 3}});
-    retropp::IndexGrid orchard = Room(20, 12, Down(0, 4, 7), {});
-    retropp::IndexGrid orchardCanopy = Canopy(20, 12, {{.x = 3, .y = 1, .width = 4, .height = 3},
-                                                       {.x = 10, .y = 8, .width = 4, .height = 3},
-                                                       {.x = 15, .y = 2, .width = 3, .height = 4}});
+    AreaMaps hall = LoadArea("castle/hall");
+    AreaMaps wideHall = LoadArea("castle/wide-hall");
+    AreaMaps cellar = LoadArea("castle/cellar");
+    AreaMaps garden = LoadArea("grounds/garden");
+    retropp::IndexGrid gardenCanopy = LoadMap("grounds/garden/canopy.png");
+    AreaMaps orchard = LoadArea("grounds/orchard");
+    retropp::IndexGrid orchardCanopy = LoadMap("grounds/orchard/canopy.png");
 };
 ```
 
@@ -97,19 +123,33 @@ struct Maps {
 | `cellar` | 12 × 10, stairs at (5, 4) and (6, 4) |
 | `garden` | 30 × 12, the south wall open from cell 1 to 28, a door in the east wall at rows 4–7 |
 | `orchard` | 20 × 12, a door in the west wall at rows 4–7 |
-| `wideHallFloor`, `cellarFloor` | the collision maps of the two rooms with stairs: their walls as they are, every other cell floor |
 | `gardenCanopy`, `orchardCanopy` | the trees, drawn over the two grounds areas: `Canopy` in rectangles of cells, `Nothing` everywhere else |
 
-A layout has one open collision value, `Cell::Floor`, and every other value is solid. The stairs are
-drawn as stairs from the room's map and walked on through the room's collision map, `Walkable`'s copy
-with the stairs turned to floor. Each map is its own; how they join is said once, in the world.
+A layout has one open collision value, `Collision::Open`, and every other value is solid. The stairs are
+`Cell::Stairs` in a tile map and `Collision::Open` in its collision map, so they are drawn as stairs and
+walked on. Each map is its own; how they join is said once, in the world.
 
-The canopy maps are drawn through a sheet of their own, uploaded with index 0 as its transparent index,
-so the ground shows through between the leaves:
+The art is two sheets and three palette images under `examples/assets/`:
+
+| File | Size | Contents |
+|---|---|---|
+| `tiles.png` | 64 × 8 | eight 8 × 8 slots: floor, wall, stairs, then the marker, the guard, the gardener, the hound, and the bat |
+| `overhead.png` | 24 × 8 | three 8 × 8 slots: clear, the canopy's leaves, and one falling leaf |
+| `palettes/hall.png`, `palettes/cellar.png`, `palettes/garden.png` | 4 × 1 each | the colors of the halls, the cellar, and the grounds |
+
+The sheets are indexed PNGs: each pixel is a palette index, and a palette image supplies the colors. The
+canopy maps are drawn through the overhead sheet, loaded with index 0 as its transparent index, so the
+ground shows through between the leaves:
 
 ```cpp
-               .overhead = renderer.uploadAtlas(overhead.data(), 24, 8, retropp::TransparentIndices::of({0})).atlasId,
+               .overhead = renderer.loadAtlasFromMemory(ReadAsset("overhead.png"), cell, retropp::ContentKind::Tileset,
+                                                        retropp::ReadOrder::LeftRightThenDown, /*count=*/3,
+                                                        retropp::TransparentIndices::of({0})),
 ```
+
+`cell` is the program's `retropp::AssetDimensions` of 8 × 8, and `ReadAsset` reads a file's bytes from
+`examples/assets/`. The engine's `docs/guide/images-and-transparency.md` covers sheets and
+`docs/guide/tiles-and-color.md` covers palettes.
 
 ## 4. The world, with who lives where
 
@@ -131,15 +171,15 @@ WorldKit::World CastleWorld(const Maps& maps, const Art& art) {
             WorldKit::Layout{
                 .name = "castle",
                 .areas = {
-                    WorldKit::Area{.name = "hall", .layers = {Ground(maps.hall, art, art.hall)}, .actorSlots = kActorSlots,
-                                   .collision = &maps.hall,
+                    WorldKit::Area{.name = "hall", .layers = {Ground(maps.hall.tiles, art, art.hall)}, .actorSlots = kActorSlots,
+                                   .collision = &maps.hall.collision,
                                    .openings = {{.name = "east door", .side = Side::East, .span = {7, 10},
                                                  .transition = Transition::Scroll,
                                                  .leadsTo = {.area = CastleArea::WideHall, .opening = "west door"}}},
                                    .actors = {{.actor = Guard(art), .at = {40, 64}}}},
-                    WorldKit::Area{.name = "wide hall", .layers = {Ground(maps.wideHall, art, art.hall)},
+                    WorldKit::Area{.name = "wide hall", .layers = {Ground(maps.wideHall.tiles, art, art.hall)},
                                    .actorSlots = kActorSlots,
-                                   .collision = &maps.wideHallFloor,
+                                   .collision = &maps.wideHall.collision,
                                    .openings = {{.name = "west door", .side = Side::West, .span = {7, 10},
                                                  .transition = Transition::Scroll,
                                                  .leadsTo = {.area = CastleArea::Hall, .opening = "east door"}},
@@ -150,9 +190,9 @@ WorldKit::World CastleWorld(const Maps& maps, const Art& art) {
                                                  .transition = Transition::Seamless,
                                                  .leadsTo = {.layout = Layout::Grounds, .area = GroundsArea::Garden,
                                                              .opening = "south edge"}}}},
-                    WorldKit::Area{.name = "cellar", .layers = {Ground(maps.cellar, art, art.cellar)},
+                    WorldKit::Area{.name = "cellar", .layers = {Ground(maps.cellar.tiles, art, art.cellar)},
                                    .actorSlots = kActorSlots,
-                                   .collision = &maps.cellarFloor,
+                                   .collision = &maps.cellar.collision,
                                    .openings = {{.name = "stairs up", .at = {.x = 5, .y = 4, .width = 2, .height = 1},
                                                  .transition = Transition::Fade,
                                                  .leadsTo = {.area = CastleArea::WideHall, .opening = "stairs down"}}},
@@ -161,7 +201,7 @@ WorldKit::World CastleWorld(const Maps& maps, const Art& art) {
                 },
                 .actors = {{.actor = Hound(art), .in = CastleArea::WideHall, .at = {120, 80}}},
                 .cellSize = kCell,
-                .open = Cell::Floor,   // the one walkable value: a wall is solid
+                .open = Collision::Open,   // the one walkable value in a collision map: a wall is solid
                 .view = kView,
             },
             WorldKit::Layout{
@@ -170,12 +210,12 @@ WorldKit::World CastleWorld(const Maps& maps, const Art& art) {
                     // The canopy is above the actor slot, so the inhabitants walk under the trees; the garden
                     // reserves a depth between them for the falling leaves the program draws itself.
                     WorldKit::Area{.name = "garden",
-                                   .layers = {Ground(maps.garden, art, art.garden),
+                                   .layers = {Ground(maps.garden.tiles, art, art.garden),
                                               WorldKit::ReservedLayer{.name = "leaves", .z = kLeavesZ},
                                               {.name = "canopy", .tiles = &maps.gardenCanopy, .art = OverheadArt(art),
                                                .z = kCanopyZ}},
                                    .actorSlots = kActorSlots,
-                                   .collision = &maps.garden,
+                                   .collision = &maps.garden.collision,
                                    .openings = {{.name = "south edge", .side = Side::South, .span = {1, 28},
                                                  .transition = Transition::Seamless,
                                                  .leadsTo = {.layout = Layout::Castle, .area = CastleArea::WideHall,
@@ -184,11 +224,11 @@ WorldKit::World CastleWorld(const Maps& maps, const Art& art) {
                                                  .transition = Transition::Scroll,
                                                  .leadsTo = {.area = GroundsArea::Orchard, .opening = "west door"}}}},
                     WorldKit::Area{.name = "orchard",
-                                   .layers = {Ground(maps.orchard, art, art.garden),
+                                   .layers = {Ground(maps.orchard.tiles, art, art.garden),
                                               {.name = "canopy", .tiles = &maps.orchardCanopy, .art = OverheadArt(art),
                                                .z = kCanopyZ}},
                                    .actorSlots = kActorSlots,
-                                   .collision = &maps.orchard,
+                                   .collision = &maps.orchard.collision,
                                    .openings = {{.name = "west door", .side = Side::West, .span = {4, 7},
                                                  .transition = Transition::Scroll,
                                                  .leadsTo = {.area = GroundsArea::Garden, .opening = "east door"}}}},
@@ -196,7 +236,7 @@ WorldKit::World CastleWorld(const Maps& maps, const Art& art) {
                 .actors = {{.actor = Gardener(art), .in = GroundsArea::Garden, .at = {96, 40},
                             .awakeWhen = WorldKit::AwakeWhen::InLayout}},
                 .cellSize = kCell,
-                .open = Cell::Floor,
+                .open = Collision::Open,
                 .view = kView,
             },
         },
@@ -239,7 +279,8 @@ Every inhabitant moves with a mover of the program's own, a `Rover`:
 
 ```cpp
 // The program's own mover: `speed` pixels a tick on each axis of its heading, a pixel at a time, stopping
-// where its box would meet a solid, and facing the last axis it was headed along.
+// where its box would meet a solid, and facing the last axis it was headed along; pushed, it moves the
+// same way and keeps its facing.
 class Rover {
 public:
     explicit Rover(retropp::Vec2i& at) : at_(&at) {}
@@ -250,7 +291,8 @@ public:
 
 `walk` takes a `Way`, four flags, and the `ActorKit::Solids` the scene hands it each tick: the area's
 walls, the solid inhabitants beside it, and what its reach holds it inside. ActorKit takes any mover type
-with a `walk`, a `facing`, a `collision`, and a `frame` ([movers.md](movers.md)); a game with a movement
+with a `walk`, a `facing`, a `collision`, and a `frame`, and a `push` for an actor the program
+[pushes](actors.md#push) ([movers.md](movers.md)); the rover has all five. A game with a movement
 module hands its walkers in the same way. The marker's rover is driven by the input's `way`; each other
 inhabitant's by its own `Heading`, which its scripts set.
 
@@ -382,7 +424,7 @@ camera follows. Each tick, `tick` runs every inhabitant and the camera
         for (const WorldKit::Shown& shown : state.scene.camera().shown(world)) {
             if (shown.layout == Layout::Grounds && shown.area == GroundsArea::Garden) {
                 frame.layers.push_back(LayerKit::SpriteLayer("garden:leaves", WorldKit::LayerZ(world, shown, "leaves"),
-                                                             {Leaves(state.ticks, maps.garden, art)},
+                                                             {Leaves(state.ticks, maps.garden.tiles, art)},
                                                              {.scroll = shown.scroll, .regions = WorldKit::ViewStencil(kView)}));
             }
         }

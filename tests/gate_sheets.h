@@ -1,6 +1,7 @@
-// Made-up sheets for the guarded gate's cast, for a test that builds the game's assets headless:
-// the guard's, the chests', the plate's, and the gate's, each carved as loadAssets carves the real one, under
-// handles the test makes up, and the guard's walk over his sheet, two frames of 8 ticks a facing at 60 Hz.
+// Made-up sheets for the guarded gate's cast and the lake's enemies, for a test that builds the game's
+// assets headless: the guard's, the chests', the plate's, the gate's, and the enemy's, each carved as
+// loadAssets carves the real one, under handles the test makes up; the guard's walk over his sheet, two
+// frames of 8 ticks a facing at 60 Hz; and the enemy's walk, its sheet's two frames on every facing.
 //
 //     zorlduh::Assets assets;
 //     addGateSheets(assets);
@@ -56,4 +57,17 @@ inline void addGateSheets(zorlduh::Assets& assets) {
         .left = row(zorlduh::PlayerWalk::Left),
         .right = row(zorlduh::PlayerWalk::Right),
     };
+
+    assets.enemy = madeUpSheet(retropp::AtlasId{49}, {.width = 32, .height = 16}, {.width = 16, .height = 16},
+                               retropp::ContentKind::SingleAnimation);
+    assets.palettes.enemy = retropp::PaletteId{49};
+    constexpr std::chrono::nanoseconds kEnemyFrame{8 * 16'666'667};
+    const retropp::Animation enemyFrames{{
+        {.label = "step0", .sheet = assets.enemy.atlasId, .tileIndex = 0, .palette = assets.palettes.enemy,
+         .duration = kEnemyFrame},
+        {.label = "step1", .sheet = assets.enemy.atlasId, .tileIndex = 1, .palette = assets.palettes.enemy,
+         .duration = kEnemyFrame},
+    }};
+    assets.enemyWalk = TopDownMovement::DirectionalAnimations{
+        .up = enemyFrames, .down = enemyFrames, .left = enemyFrames, .right = enemyFrames};
 }

@@ -224,7 +224,8 @@ TEST(Areas, OneLayoutPerNameAndOneAreaPerNameInOrderOverItsOwnMaps) {
     EXPECT_EQ(zorlduh::kStartArea, Area::Meadow);
 
     // The world lists the hero, on the world, at its start; each readable thing, unnamed, on its cell of its
-    // area; and on the field the gate's cast, each named, at its place.
+    // area; on the lake its two enemies, each named, at its start and awake while the lake is on screen; and
+    // on the field the gate's cast, each named, at its place.
     ASSERT_EQ(world.actors.size(), 1u);
     EXPECT_EQ(world.actors[0].name, zorlduh::kHeroName);
     EXPECT_EQ(world.actors[0].in, (WorldKit::Place{.layout = Layout::Overworld, .area = Area::Meadow}));
@@ -236,8 +237,12 @@ TEST(Areas, OneLayoutPerNameAndOneAreaPerNameInOrderOverItsOwnMaps) {
         for (std::size_t a = 0; a < world.layouts[l].areas.size(); ++a) {
             for (const WorldKit::AreaActor& entry : world.layouts[l].areas[a].actors) {
                 if (!entry.name.empty()) {
+                    const bool enemy = entry.name.starts_with("enemy-");
                     EXPECT_EQ(l, static_cast<std::size_t>(Layout::Overworld)) << entry.name;
-                    EXPECT_EQ(a, static_cast<std::size_t>(Area::Field)) << entry.name;
+                    EXPECT_EQ(a, static_cast<std::size_t>(enemy ? Area::Lake : Area::Field)) << entry.name;
+                    EXPECT_EQ(entry.awakeWhen,
+                              enemy ? WorldKit::AwakeWhen::OnScreen : WorldKit::AwakeWhen::Always)
+                        << entry.name;
                     named.emplace_back(entry.name, entry.at);
                     continue;
                 }
@@ -253,6 +258,8 @@ TEST(Areas, OneLayoutPerNameAndOneAreaPerNameInOrderOverItsOwnMaps) {
     }
     EXPECT_EQ(readable, zorlduh::signs().size());
     const std::vector<std::pair<std::string, Vec2i>> cast{
+        {"enemy-1", Vec2i{80, 32}},
+        {"enemy-2", Vec2i{240, 72}},
         {std::string{zorlduh::kGuardName}, zorlduh::kGuardStart},
         {std::string{zorlduh::kPassChestName}, zorlduh::kPassChestAt},
         {std::string{zorlduh::kCoinChestName}, zorlduh::kCoinChestAt},

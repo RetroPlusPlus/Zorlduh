@@ -29,7 +29,10 @@ the world under another: options for how fast messages type and how the menus' w
 menu over a menu, and a list of every area, a page at a time, that puts the player in the one chosen.
 In the field a guard paces before a gate across the way down into the forest and blocks the player's
 way; a pressure plate raises an alarm, and two chests hold a pass and twenty coins, counted in the HUD
-strip. Shown the pass, the guard steps aside and the gate opens.
+strip. Shown the pass, the guard steps aside and the gate opens. In the lake two enemies wander; the
+player's sword sweeps from its side round to straight ahead and knocks them back, two hits each, and their
+touch takes half a heart and leaves the player flickering and out of reach for a moment. When the last
+heart is gone, a new game starts.
 
 ## Progress
 
@@ -62,6 +65,10 @@ strip. Shown the pass, the guard steps aside and the gate opens.
   choosing, with values of their own, triggers and scripts, all run by one call a tick, reporting where
   they are and their sprites when asked; a part of WorldKit
   ([`modules/WorldKit/`](modules/WorldKit/README.md#actors))
+- [x] **Combat kit** — bodies, strikes, and moves on a timeline for actors that fight, each strike out
+  through ticks of its own, the contact between them, and hitstop, knockback, stun, and invincibility; a
+  part of WorldKit, run by the scene
+  ([`modules/WorldKit/`](modules/WorldKit/README.md#combat))
 - [x] **Assets** — generated placeholder art and the struct that loads it
 - [x] **Player** — walking, collision, facing, animation
 - [x] **Areas** — an overworld of five areas, a dungeon of five rooms and a forest of seven, joined by
@@ -71,7 +78,8 @@ strip. Shown the pass, the guard steps aside and the gate opens.
 - [x] **Title screen and pause menu** — START, CONTINUE and OPTIONS; RESUME, OPTIONS, WARP and TITLE
 - [x] **Actors** — the player, the signs, and a guarded gate's cast as actors run by scripts: a guard,
   two chests, a pressure plate, and the gate
-- [ ] **Combat** — the sword, damage, invulnerability, death and restart
+- [x] **Combat** — a sweeping sword, two enemies in the lake, knockback, invulnerability with a flicker,
+  death and a new game
 - [ ] **HUD and pickups** — hearts and the heart pickup
 - [ ] **Sound** — a cue for every game event
 

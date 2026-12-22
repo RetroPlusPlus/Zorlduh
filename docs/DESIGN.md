@@ -147,11 +147,10 @@ The template's verbs and systems:
   follows one actor named to it; every other actor goes through the openings its reach allows and
   stops, despawns or hides at the edge of it; and each is awake or frozen by a rule of its own — always,
   while its layout is on screen, or while its area is. An actor's own walk stops against the player
-  unless its `solidToPlayer` is false. Actors are a part of the WorldKit module, in place with two example
-  programs, both run by the scene: the world's castle, and a farmyard whose hens and cat hide at the edge
-  of their areas and are brought back by the program. The game runs its world as a scene: the hero, every
-  sign, the rock, and the guarded gate's cast are actors written in it. One wandering enemy comes with
-  combat.
+  unless its `solidToPlayer` is false. Actors are a part of the WorldKit module, in place with three example
+  programs, each run by the scene: the world's castle, a farmyard whose hens and cat hide at the edge of
+  their areas and are brought back by the program, and a boxing gym whose fighters CombatKit runs. The game runs its world as a scene: the hero, every
+  sign, the rock, the guarded gate's cast, and the lake's two enemies are actors written in it.
 - **The guarded gate:** an obstacle across a way on, built from actors and scripts alone. A guard paces
   before the gate and blocks the player's way to it, level with the player along his row; talked to, he
   turns and tells the player to move along, louder the third time. A pressure plate raises an alarm for
@@ -159,12 +158,16 @@ The template's verbs and systems:
   first. A chest opened from below holds a pass, another twenty coins counted in the HUD strip. Shown
   the pass, he steps aside away from the player and the gate stands open from then on. The gate is
   solid while he guards it.
-- **Combat:** a sword swing with a hitbox ahead of the player, enemy knockback and death, player damage
-  with knockback and invulnerability (shown by flicker), death and restart.
+- **Combat:** built on CombatKit, a part of the WorldKit module, and run by the scene. Attack sweeps the
+  player's sword from its right-hand side round to straight ahead: three strikes one after another, each
+  enemy hit once a swing, knocked back, and killed by a second hit. Two enemies wander the lake and hurt to
+  touch: half a heart, a knockback, and a moment out of reach, shown by a flicker. When the last heart is
+  gone the world holds still for a second, and a new game starts. The simulation reports each swing, hit,
+  hurt, and death as an event.
 - **HUD:** hearts in half-heart steps; a heart pickup dropped by enemies.
 - **Sound:** one cue per game event, played from the simulation's event stream.
-- **Game states:** the title screen, and play — held still under a menu or a message, or moving through
-  a transition; later, game over.
+- **Game states:** the title screen; play — held still under a menu or a message, or moving through a
+  transition; and game over, the world held still before a new game.
 
 Terms used consistently: **area** (one map with its own art and openings; a room, a screen, a cave),
 **layout** (a set of areas sharing a cell size, a view and transition settings; the overworld, a
@@ -195,7 +198,13 @@ camera follows, free to leave its area through an opening), **scene** (the world
 handed over and every actor written in the world, live), **reach** (how far an actor of a scene may roam:
 its area, its layout or the world), **edge** (of a reach: an opening that leads outside it, where the
 actor stops, despawns or hides), **awake** (of an actor of a scene: taking part in the tick, by its rule
-or by hand; the rest of the time it is frozen).
+or by hand; the rest of the time it is frozen), **part** (a value of any type an actor carries for other
+modules), **fighter** (the part an actor fights through), **body** (a box that strikes hit, of one team),
+**team** (the side a body is on, and the sides a strike hits), **strike** (a box that hits bodies; out
+through a move's ticks, or, as a hazard, on every tick), **move** (startup, active, and recovery ticks,
+with strikes out through them), **contact** (one strike meeting one body), **hitstop** (both actors stopped
+for a few ticks after a hit), **knockback** (the struck pushed away from the striker), **stun** (the
+struck standing, its moves waiting), **invincibility** (a body out of play for a while after a hit).
 
 ## Hard constraints
 
@@ -259,6 +268,12 @@ or by hand; the rest of the time it is frozen).
   over, the scene's, built from those same calls. A mover is the game's own type,
   taken by its shape, so ActorKit includes no movement module. Actors detect the actors of their own
   set, and sets exchange through the game's values.
+- Combat is CombatKit's, a part of the WorldKit module with headers of its own (`include/CombatKit/`), on
+  ActorKit: bodies, strikes, moves, and the contact between them, with four reactions a strike or a body
+  declares — hitstop, knockback, stun, and invincibility. It reports contact, and what a hit means is the
+  game's, in scripts and code. It reads ActorKit and writes only through `push`, `raise`, and the `set` of a
+  value the fighter names; the scene runs it right after ActorKit's tick and freezes the actors it reports
+  stopped.
 - Library first: when a system could be general, it is written general and placed where it can be
   lifted out.
 - The layout-area-and-opening world model, the three transitions, the camera rules and the reserved

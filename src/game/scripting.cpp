@@ -13,6 +13,7 @@ const ScriptKit::Bindings<GameState>& gameBindings() {
         {AlarmRaised, &GameState::alarmRaised},
         {PassChestOpen, &GameState::passChestOpen},
         {CoinChestOpen, &GameState::coinChestOpen},
+        {Hearts, &GameState::hearts},
     };
     return bindings;
 }
@@ -23,6 +24,9 @@ const ActorKit::Handlers<GameState>& gameHandlers() {
              state.messages.push_back(Message{.text = arguments.text(0),
                                               .material = arguments.word<Material>(1),
                                               .style = arguments.word<MessageStyle>(2)});
+         }},
+        {Died, [](GameState& state, ActorKit::Id, const ScriptKit::Arguments&) {
+             state.events.push_back(EnemyDied{});
          }},
     };
     return handlers;

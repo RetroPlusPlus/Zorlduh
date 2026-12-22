@@ -113,6 +113,13 @@ enum class GateLook : std::size_t {
     Open = 1,  // the posts alone
 };
 
+// The slots of the sword's sheet: one 16×16 slot each. Quarter turns of the two give every way the sword
+// points.
+enum class SwordLook : std::size_t {
+    Up = 0,        // pointing up, centered across its slot
+    Diagonal = 1,  // pointing up and right
+};
+
 // The slots of the hearts sheet.
 enum class Heart : std::size_t {
     Full = 0,
@@ -213,7 +220,9 @@ struct Assets {
     TopDownMovement::DirectionalAnimations playerWalk;  // each facing's row of the player sheet, two
                                                         // frames of 8 ticks each, through the player palette
     retropp::AtlasManifest enemy;    // SingleAnimation: two 16×16 frames
-    retropp::AtlasManifest sword;    // Single: one 8×16 frame pointing up
+    TopDownMovement::DirectionalAnimations enemyWalk;  // the enemy sheet's two frames of 8 ticks each,
+                                                       // through the enemy palette, on every facing
+    retropp::AtlasManifest sword;    // Tileset of 16×16 slots in SwordLook order
     retropp::AtlasManifest guard;    // AnimationSeries of 16×16 frames, animations in PlayerWalk order
     TopDownMovement::DirectionalAnimations guardWalk;  // each facing's row of the guard sheet, two
                                                        // frames of 8 ticks each, through the guard palette

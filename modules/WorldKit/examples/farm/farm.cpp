@@ -19,6 +19,8 @@
 //     hidden. Ringing the bell brings every hidden hen back to where it started, to lay three more from the
 //     next time the camera comes into the field.
 //
+// Each area's maps are map PNGs under assets/maps/<area>/: a tile map and a collision map.
+//
 // The scene spawns every actor and runs them; moves the camera with the hero and carries the hero through
 // the openings; hides the hens and the cat at the edge of their areas; and draws them all. The program's own
 // parts are its input and state, the ripples on the pond's sprite, the egg row, and bringing the hens and
@@ -99,50 +101,20 @@ constexpr int kCell = 8;
 // The top 16 pixels of the screen hold the egg row; the world is shown below them.
 constexpr CameraKit::View kView{.size = {.width = 160, .height = 128}, .origin = {.x = 0, .y = 16}};
 
-// The values in a map, drawn as the tiles of the same name. Only grass is walked on.
-enum class Cell : std::uint16_t { Grass = 0, Fence = 1, Kennel = 2 };
+// The value of a cell in an area's tile map, assets/maps/<area>/tiles.png, drawn as the tile of the same
+// name. The values are spread across the 8-bit grayscale range so a map reads by eye: the fence dark, the
+// kennel gray, the grass white.
+enum class Cell : std::uint16_t { Fence = 64, Kennel = 128, Grass = 255 };
+
+// The value of a cell in an area's collision map, assets/maps/<area>/collision.png: the fence and the
+// kennel solid black, the grass open white. Only grass is walked on.
+enum class Collision : std::uint16_t { Solid = 0, Open = 255 };
 
 // Every area's depths: the ground, the slot under the actors' feet for the puddle and the pond, and the
 // actors. The egg row along the top is above the whole world, at TopZ + 1.
 constexpr std::int32_t kGroundZ = 0;
 constexpr std::int32_t kUnderfootZ = 5;
 constexpr std::int32_t kActorsZ = 10;
-
-// A map ringed by fence, grass inside, with the cells of `openings` opened in the fence and `kennel`
-// built inside.
-retropp::IndexGrid Pen(int width, int height, const std::vector<retropp::Vec2i>& openings,
-                       const std::vector<retropp::Vec2i>& kennel) {
-    retropp::IndexGrid map{.width = width, .height = height};
-    map.values.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
-    const auto set = [&](retropp::Vec2i cell, Cell value) {
-        map.values[static_cast<std::size_t>(cell.y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(cell.x)] =
-            static_cast<std::uint16_t>(value);
-    };
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
-            const bool edge = x == 0 || y == 0 || x == width - 1 || y == height - 1;
-            set({.x = x, .y = y}, edge ? Cell::Fence : Cell::Grass);
-        }
-    }
-    for (const retropp::Vec2i cell : openings) {
-        set(cell, Cell::Grass);
-    }
-    for (const retropp::Vec2i cell : kennel) {
-        set(cell, Cell::Kennel);
-    }
-    return map;
-}
-
-// The three maps: the yard, with its gate in the east fence at rows 7 and 8, a gap in its south fence at
-// columns 9 and 10, and the kennel in its top-left; the field, with its gate in the west fence at rows 11
-// and 12; the pond's meadow, with its gap in the north fence at columns 9 and 10.
-struct Maps {
-    retropp::IndexGrid yard = Pen(20, 16, {{19, 7}, {19, 8}, {9, 15}, {10, 15}}, {{2, 2}, {3, 2}, {2, 3}, {3, 3}});
-    retropp::IndexGrid field = Pen(40, 24, {{0, 11}, {0, 12}}, {});
-    retropp::IndexGrid pond = Pen(20, 16, {{9, 0}, {10, 0}}, {});
-};
-
-// ── The art ──────────────────────────────────────────────────────────────────────────────────────
 
 // The bytes of a file under this example's assets/ directory.
 std::vector<std::uint8_t> readAsset(const std::string& name) {
@@ -152,6 +124,28 @@ std::vector<std::uint8_t> readAsset(const std::string& name) {
     }
     return {std::istreambuf_iterator<char>(in), {}};
 }
+
+// One area's two maps, the same size: what each cell shows, and what is solid.
+struct AreaMaps {
+    retropp::IndexGrid tiles;
+    retropp::IndexGrid collision;
+};
+
+AreaMaps loadArea(const std::string& area) {
+    return AreaMaps{.tiles = retropp::loadMapPngFromMemory(readAsset("maps/" + area + "/tiles.png")),
+                    .collision = retropp::loadMapPngFromMemory(readAsset("maps/" + area + "/collision.png"))};
+}
+
+// The three areas' maps, each ringed by fence: the yard, with its gate in the east fence at rows 7 and 8, a
+// gap in its south fence at columns 9 and 10, and the kennel in its top-left; the field, with its gate in
+// the west fence at rows 11 and 12; the pond's meadow, with its gap in the north fence at columns 9 and 10.
+struct Maps {
+    AreaMaps yard = loadArea("yard");
+    AreaMaps field = loadArea("field");
+    AreaMaps pond = loadArea("pond");
+};
+
+// ── The art ──────────────────────────────────────────────────────────────────────────────────────
 
 retropp::PaletteId loadPalette(retropp::Renderer& renderer, const std::string& name) {
     const std::vector<retropp::Rgba16> colors = retropp::slicePaletteImage(retropp::loadPngFromMemory(readAsset(name)));
@@ -427,9 +421,9 @@ WorldKit::World FarmWorld(const Maps& maps, const Art& art) {
             .name = "farm",
             .areas = {
                 WorldKit::Area{.name = "yard",
-                               .layers = {{.name = "ground", .tiles = &maps.yard, .art = Ground(art, art.grass), .z = kGroundZ}},
+                               .layers = {{.name = "ground", .tiles = &maps.yard.tiles, .art = Ground(art, art.grass), .z = kGroundZ}},
                                .actorSlots = {{.name = "underfoot", .z = kUnderfootZ}, {.name = "actors", .z = kActorsZ}},
-                               .collision = &maps.yard,
+                               .collision = &maps.yard.collision,
                                .openings = {{.name = "gate", .side = Side::East, .span = {7, 8},
                                              .transition = Transition::Scroll,
                                              .leadsTo = {.area = Area::Field, .opening = "gate"}},
@@ -443,24 +437,24 @@ WorldKit::World FarmWorld(const Maps& maps, const Art& art) {
                                           {.name = "cat", .actor = Cat(art), .at = kCatSpot,
                                            .atEdge = WorldKit::AtEdge::Hide}}},
                 WorldKit::Area{.name = "field",
-                               .layers = {{.name = "ground", .tiles = &maps.field, .art = Ground(art, art.field), .z = kGroundZ}},
+                               .layers = {{.name = "ground", .tiles = &maps.field.tiles, .art = Ground(art, art.field), .z = kGroundZ}},
                                .actorSlots = {{.name = "underfoot", .z = kUnderfootZ}, {.name = "actors", .z = kActorsZ}},
-                               .collision = &maps.field,
+                               .collision = &maps.field.collision,
                                .openings = {{.name = "gate", .side = Side::West, .span = {11, 12},
                                              .transition = Transition::Scroll,
                                              .leadsTo = {.area = Area::Yard, .opening = "gate"}}},
                                .actors = hens},
                 WorldKit::Area{.name = "pond",
-                               .layers = {{.name = "ground", .tiles = &maps.pond, .art = Ground(art, art.grass), .z = kGroundZ}},
+                               .layers = {{.name = "ground", .tiles = &maps.pond.tiles, .art = Ground(art, art.grass), .z = kGroundZ}},
                                .actorSlots = {{.name = "underfoot", .z = kUnderfootZ}, {.name = "actors", .z = kActorsZ}},
-                               .collision = &maps.pond,
+                               .collision = &maps.pond.collision,
                                .openings = {{.name = "gap", .side = Side::North, .span = {9, 10},
                                              .transition = Transition::Scroll,
                                              .leadsTo = {.area = Area::Yard, .opening = "gap"}}},
                                .actors = {{.actor = PondActor(art), .at = {.x = 16, .y = 4}}}},
             },
             .cellSize = kCell,
-            .open = Cell::Grass,
+            .open = Collision::Open,
             .view = kView,
             .scrollAligns = true,
         }},

@@ -6,7 +6,7 @@ actors, the config you hand ActorKit, and the tick that runs them. Triggers are 
 [movers.md](movers.md), and looks and sprites in [drawing.md](drawing.md).
 
 ```cpp
-#include "ActorKit/actor.h"    // Actor, Id, kNoId, Side, ScriptRef, Scripts, ActionRow, Actions
+#include "ActorKit/actor.h"    // Actor, Id, kNoId, Side, ScriptRef, Scripts, ActionRow, Actions, AnyPart, Parts
 #include "ActorKit/actors.h"   // Confinement, Actors
 #include "ActorKit/config.h"   // Config, AnyBindings, AnyHandlers
 #include "ActorKit/tick.h"     // tick
@@ -23,6 +23,7 @@ through `scene.actors()`, where every member below works as written, and the sce
 - [`Side`](#side)
 - [`ScriptRef`, `Scripts`](#scriptref-scripts)
 - [`ActionRow`, `Actions`](#actionrow-actions)
+- [`AnyPart`, `Parts`](#anypart-parts)
 - [`Confinement`](#confinement)
 - [`Actors`](#actors)
   - [Constructor](#constructor)
@@ -37,7 +38,10 @@ through `scene.actors()`, where every member below works as written, and the sce
   - [`moveTo`](#moveto)
   - [`key` and `fresh`](#key-and-fresh)
   - [`get` and `set`](#get-and-set)
+  - [`part`](#part)
   - [`act`](#act)
+  - [`push`](#push)
+  - [`raise`](#raise)
   - [`processor`](#processor)
   - [Copying](#copying)
 - [`Config`](#config)
@@ -125,6 +129,7 @@ struct Actor {
     Mover mover;
     Actions actions;
     TriggerKinds setsOff;
+    Parts parts;
 };
 ```
 
@@ -159,11 +164,12 @@ stops at the chest's base and passes in front of its lid.
 | `mover` | What moves it, made by [`movedBy`](movers.md#movedby). | empty: the actor stays where it is put |
 | `actions` | The actions it performs on the actor it faces ([`Actions`](#actionrow-actions)). | empty |
 | `setsOff` | The touch and near triggers its body sets off in other actors ([triggers.md](triggers.md#the-detections)). | empty |
+| `parts` | Values of any type it carries for other modules and your game, read back by type with [`Actors::part`](#part) ([`Parts`](#anypart-parts)). | empty |
 
 Watch for:
 
 - **Initializer order.** C++ takes designated initializers in declaration order: `slot`, `box`,
-  `solid`, `solidToPlayer`, `ownValues`, `look`, `scripts`, `mover`, `actions`, `setsOff`.
+  `solid`, `solidToPlayer`, `ownValues`, `look`, `scripts`, `mover`, `actions`, `setsOff`, `parts`.
 - **`solidToPlayer` covers the actor's own walk.** Whether the player stops against the actor is its
   `solid`. A hen with `.solid = true, .solidToPlayer = false` walks through the hero, and the hero stops
   against the hen; give it `solid` false as well for the two to pass through each other both ways.
@@ -312,6 +318,53 @@ bound to `actedOn` of that action.
 `performed` throws `std::logic_error`, `ActorKit: an action is driven by a member of an input type other
 than the one handed to tick`, when `type` is another type than the row's member belongs to.
 
+## `AnyPart`, `Parts`
+
+```cpp
+class AnyPart {
+public:
+    AnyPart() = default;
+    template <class T> AnyPart(T part);
+
+    explicit operator bool() const noexcept;
+    template <class T> const T* as() const noexcept;
+};
+
+using Parts = std::vector<AnyPart>;
+```
+
+A value of any type an actor carries for another module or for your game. `Parts` is the type of
+`Actor::parts`. ActorKit keeps each part with the actor and hands it back through
+[`Actors::part`](#part); what a part means is up to the code that reads it.
+
+Use a part for data that belongs to a kind of actor and is read by code beside ActorKit: a combat
+module's hit boxes, your game's loot table, a name for a readout.
+
+```cpp
+struct Loot {
+    int coins = 0;
+};
+
+const ActorKit::Actor slime{.slot = "actors", .box = {.x = 0, .y = 0, .width = 16, .height = 16},
+                            .parts = {Loot{.coins = 5}}};
+```
+
+| Member | Returns |
+|---|---|
+| the default constructor | an empty part |
+| `AnyPart(T part)` | a part holding a copy of `part`; it converts implicitly, so `.parts = {Loot{.coins = 5}}` builds |
+| `operator bool` | whether it holds a value |
+| `as<T>()` | the value when it holds exactly a `T`; `nullptr` for another type or an empty part |
+
+Watch for:
+
+- **A part belongs to the kind.** Every actor spawned from one `Actor` value reads the one part, and a
+  copy of the set reads it too. Data that changes per actor belongs in its [own
+  values](scripts.md#an-actors-own-values).
+- **A part is read-only.** `as` and `part` hand back a pointer to `const`.
+- **`T` is matched exactly.** A part held as a `Slime` is found by `part<Slime>`; `part` of a base class
+  of `Slime` returns `nullptr`.
+
 ## `Confinement`
 
 ```cpp
@@ -386,8 +439,11 @@ public:
 
     template <ScriptKit::ValueType T> T get(Id id, ScriptKit::Value<T> value) const;
     template <ScriptKit::ValueType T> void set(Id id, ScriptKit::Value<T> value, T worth);
+    template <class T> const T* part(Id id) const;
 
     template <retropp::ActionLike A> void act(Id id, A action);
+    void push(Id id, retropp::Vec2i by);
+    void raise(Id id, ScriptKit::Trigger trigger, int side = Any);
 
     const ScriptKit::ScriptProcessor& processor(Id id) const;
 };
@@ -553,9 +609,9 @@ if (state.actors.frozen(hen)) {
 |---|---|---|
 | 1. Requests | What its scripts asked for on its last tick is written. | What its scripts asked for stays asked, and is written on its first tick awake. |
 | 2. Solidity | Its `solid` and `solidToPlayer` are worked out. | It keeps the two it last had; one yet to have them has them worked out once, here. |
-| 3. Walking | It walks by its drive. | It stands. While it is solid, its box stops the actors that walk. |
+| 3. Walking | It walks by its drive, or is moved by its [push](#push). | It stands, and its push waits. While it is solid, its box stops the actors that walk. |
 | 4. Actions | It performs its actions, and is acted on. | Its actions, and those asked for with `act`, wait for its first tick awake. An action aimed at it goes to the next awake actor whose box holds the point. |
-| 5. Triggers | Touch, near, enter, and becomes are worked out for it. | Its triggers hold as they are, and so do its `Touched` and what it remembers of each trigger. Its body still counts for others: an awake actor it overlaps is touched by it, and one it is near is neared by it, by the triggers its `setsOff` lists. |
+| 5. Triggers | Touch, near, enter, and becomes are worked out for it, and the triggers [raised](#raise) on it are set off. | Its triggers hold as they are, and so do its `Touched`, what it remembers of each trigger, and the triggers raised on it. Its body still counts for others: an awake actor it overlaps is touched by it, and one it is near is neared by it, by the triggers its `setsOff` lists. |
 | 6. Scripts | Its processor steps. | Its processor holds: every script where it is, every wait with the ticks it had left. |
 | the place check | `tick` throws for an actor in a place outside the world. | Its place goes unchecked. |
 
@@ -574,8 +630,8 @@ Watch for:
   of your handlers, during step 1, they hold from step 2 of the same tick.
 - **One `wake` undoes it.** Freezing a frozen actor, or waking an awake one, leaves it as it is.
 - **Every other member works on a frozen actor:** `remove`, `moveTo`, `get`, `set`, `place`, `box`, `key`,
-  `fresh`, `confinement`, `act`. `set` writes its own value at once, and its scripts see the value on its
-  first tick awake.
+  `fresh`, `confinement`, `act`, `push`, `raise`. `set` writes its own value at once, and its scripts see
+  the value on its first tick awake; `act`, `push`, and `raise` wait for its first tick awake.
 - **Its place goes unchecked,** so your game may move a frozen actor anywhere. Once it wakes there, `tick`
   throws for a place outside the world.
 - **A copy of the set** carries which actors are frozen.
@@ -711,6 +767,34 @@ if (state.actors.get(dog, Awake)) {
 Both throw `std::out_of_range`, `ActorKit::Actors: actor N owns no value with id V`, for a value outside
 the actor's `ownValues`.
 
+### `part`
+
+```cpp
+template <class T> const T* part(Id id) const;
+```
+
+The first of the actor's [parts](#anypart-parts) that holds a `T`, or `nullptr`. Call it from
+code that rides on actors: a module of its own, or a system of your game's that reads data per kind of
+actor.
+
+```cpp
+if (const Loot* loot = state.actors.part<Loot>(slime)) {
+    state.coins += loot->coins;
+}
+```
+
+`Loot` is the type from [`AnyPart`](#anypart-parts), `slime` an `ActorKit::Id`, and `state.coins` an
+`int` of your state.
+
+| The actor's `parts` | `part<Loot>(slime)` |
+|---|---|
+| `{Loot{.coins = 5}}` | the `Loot` with 5 coins |
+| `{Loot{.coins = 5}, Banner{}, Loot{.coins = 9}}` | the first, with 5 coins |
+| `{Banner{}}`, or empty | `nullptr` |
+
+- **The pointer is valid while the actor is live.**
+- **Every actor spawned from one value** returns the same address, and so does a copy of the set.
+
 ### `act`
 
 ```cpp
@@ -726,6 +810,91 @@ state.actors.act(guard, Action::Interact);
 ```
 
 `guard` is an `ActorKit::Id`. A frozen actor's `act` waits for its first tick awake.
+
+### `push`
+
+```cpp
+void push(Id id, retropp::Vec2i by);
+```
+
+Moves the actor by `by`, in its area's pixels, in its next walk, in place of its drive. Its mover is
+pushed against what is solid to it, and keeps its facing. Use it for a knockback, for a conveyor belt, or
+for a nudge in a cut scene, and push `{0, 0}` to hold an actor standing while its scripts run on.
+
+```cpp
+state.actors.push(hen, {-2, 0});   // in the next walk, 2 px left, still facing the way it faced
+```
+
+`hen` is an `ActorKit::Id`.
+
+| The actor | In step 3 of the next [`tick`](#tick) |
+|---|---|
+| with a mover that has a `push` — TopDownMovement's walkers have one | the mover moves by `by` against the solids its walk would meet ([movers.md](movers.md#what-a-mover-collides-with)), and keeps its facing; a walker shows frame 0 |
+| with an empty `mover` | it moves by `by` outright, walls included |
+| pushed by `{0, 0}` | it stands where it is |
+| pushed twice before the walk | the second push replaces the first |
+| frozen | the push waits for its first walk awake |
+| while a scroll or a fade runs | the push waits for the next walk |
+| pushed from one of your handlers | it is moved in step 3 of that same tick |
+
+On the walk after, the actor walks by its drive again.
+
+Watch for:
+
+- **One push a walk.** For a knockback spread over several ticks, push a step on each tick
+  ([how-to.md](how-to.md#knock-an-actor-back)).
+- **A push holds for one walk.** To hold an actor still for longer, push `{0, 0}` on each tick
+  ([how-to.md](how-to.md#hold-an-actor-still-while-its-scripts-run)).
+- **The solids are the walk's.** A pushed actor stops at a wall, at a solid actor, and at the edge its
+  confinement holds it inside.
+- **A mover of your own needs a `push`** of its own ([movers.md](movers.md#a-mover-of-your-own)).
+
+Throws `std::logic_error`, `ActorKit::Actors::push: actor N has a mover whose type has no push`, for an
+actor whose mover's type lacks a `push`.
+
+### `raise`
+
+```cpp
+void raise(Id id, ScriptKit::Trigger trigger, int side = Any);
+```
+
+Sets `trigger` off on the actor, from `side`: in the next tick's triggers step, its scripts on that trigger
+start as a touch starts them. Use it to start an actor's scripts from your game or from another module: a
+hit landing, a switch thrown in another area, the end of a cut scene.
+
+```cpp
+state.actors.raise(hen, Startled, ActorKit::Left);   // the hen's Startled scripts start on the next tick
+```
+
+`hen` is an `ActorKit::Id` and `Startled` a `ScriptKit::Trigger` of your own, `{Game::Startled}`, from your
+enum of triggers ([triggers.md](triggers.md#triggers-of-your-own)).
+
+| The actor's script | What the raise does |
+|---|---|
+| `on` the trigger's kind, `from` `Any` or `side`, `when` true, and off | starts it |
+| `from` another side | leaves it off |
+| `when` false | leaves it off; the raise is used up |
+| running already | leaves it running as it is |
+| on another trigger, or with an empty `on` | leaves it off |
+
+| Raised | What happens |
+|---|---|
+| `ActorKit::Touch`, or another of ActorKit's own | the actor's scripts on it start; the raise stands for the touch |
+| the default `ScriptKit::Trigger{}` | the raise is dropped |
+| twice before the tick | each in the order raised |
+| on a frozen actor | the raises wait for its first tick awake |
+| from one of your handlers | the scripts start in step 5 of that same tick |
+| on an actor spawned since the last tick | the scripts start on its first tick |
+
+Watch for:
+
+- **A raised trigger is complete as it is.** A [`TriggerMap`](triggers.md#triggermap) row and a
+  `setsOff` entry are for the triggers ActorKit detects.
+- **One raise, one start.** A raise sets its trigger off once. Raise it again for each time.
+- **The kind is matched.** `raise(hen, ActorKit::Near(24))` starts every one of the hen's scripts on
+  `Near`, whatever its distance.
+- **A script started by a raise** asks for its first things in step 6, and they are written in step 1 of
+  the next tick, as for every trigger ([scripts.md](scripts.md#when-a-request-is-written)).
 
 ### `processor`
 
@@ -750,7 +919,7 @@ state = saved;               // load
 ```
 
 An `Actors` value is plain data. A copy holds every actor with its position, own values, confinement,
-freeze, and scripts' progress, and its movers walk the copy's own positions. The copy runs on by itself
+freeze, scripts' progress, and any push or raise waiting, and its movers walk the copy's own positions. The copy runs on by itself
 from where the original was, and keeps the original's set number, so its actors keep their sprite keys.
 
 ## `Config`
@@ -895,15 +1064,18 @@ frozen actor keeps the two it last had; one yet to have them has them worked out
 in spawn order, held inside what its [confinement](#confinement) names. An actor that walks later meets
 the earlier ones where they now stand, and a frozen solid actor stops it like any other. An actor whose
 `solidToPlayer` is false walks through the player.
-[movers.md](movers.md#what-a-mover-collides-with) lists what stops it.
+[movers.md](movers.md#what-a-mover-collides-with) lists what stops it. An actor with a
+[push](#push) waiting is moved by it in place of its drive, against the same solids; one with an empty
+`mover` is moved by its push outright. Each push is used up here.
 
 **4. Actions.** For each awake actor in spawn order: each action row whose member is true, then each
 action queued with `act`. The action is performed on the awake actor faced
 ([triggers.md](triggers.md#acted-on)).
 
 **5. Triggers.** Touch, near, enter, and becomes are detected for every awake actor, and the scripts they
-set off start. Every actor of the set is a setter, frozen ones included. The camera's area is the one
-`camera` is in when `tick` is called.
+set off start; then each trigger [raised](#raise) on the actor is set off, in the order raised. Every
+actor of the set is a setter, frozen ones included. The camera's area is the one `camera` is in when
+`tick` is called.
 
 **6. Scripts.** Each awake actor with a running script is handed its values, and its script processor
 advances once. A script started in step 4 or 5 runs its first entries here, on the same tick.
@@ -912,6 +1084,7 @@ advances once. A script started in step 4 or 5 runs its first entries here, on t
 |---|---|
 | an actor spawned during a tick, or by your code since the last one, takes part from the next | its scripts start and its mover walks from then on; `Sprites` reports it at once |
 | a freeze or a wake from a handler holds from step 2 of the same tick | a handler that freezes a walker stops it before it walks |
+| a push from a handler is used in step 3 of the same tick, a raise in step 5 | a handler that knocks an actor back moves it before the frame is drawn |
 | steps 3 to 5 compare each actor with the other actors of its set | two sets ignore each other's bodies ([concepts.md](concepts.md#several-sets)) |
 | while a scroll or a fade runs, step 3 waits and the rest run | a script's wait goes on counting; a scene holds the whole tick in its place ([scene.md](scene.md#what-the-scene-does-in-a-tick)) |
 | moving the camera, and the player with it, is your code after the call | [how-to.md](how-to.md#follow-the-player-with-the-camera) |

@@ -629,6 +629,45 @@ TEST(MoveTo, TheStrideAdvancesWhileItTravelsHoweverLittle) {
     EXPECT_EQ(walker.frame(config).tileIndex, std::optional<std::size_t>{7});  // eight ticks: frame 1
 }
 
+// ── Pushing ──────────────────────────────────────────────────────────────────────────────────
+
+TEST(Push, ItStopsAtAWallOnOneAxisAndMovesTheWholeWayAlongTheOther) {
+    Vec2i at{10, 16};
+    Walker walker{at};
+    const Vec2i moved = walker.push(Config(), {-5, 3}, kWalls);  // the left wall covers pixels 0–7
+    EXPECT_EQ(at, (Vec2i{8, 19}));
+    EXPECT_EQ(moved, (Vec2i{-2, 3}));
+}
+
+TEST(Push, ItKeepsBothFacingsWhenPushedTheOtherWay) {
+    const WalkerConfig config = Config(Ways::Eight, Ways::Eight);
+    Vec2i at{32, 32};
+    InputWalker walker{at};
+    walker.walk(config, Press({.right = true}), kWalls);
+    walker.push(config, {-4, -2}, kWalls);
+    EXPECT_EQ(at, (Vec2i{29, 30}));
+    EXPECT_EQ(walker.facing(), Dir::Right);
+    EXPECT_EQ(walker.spriteFacing(config), Facing::Right);
+}
+
+TEST(Push, ItShowsFrameZeroAndAPushOfNothingStandsTheWalker) {
+    const WalkerConfig config = Config();
+    Vec2i at{32, 32};
+    InputWalker walker{at};
+    walkTicks(walker, config, Hold({.right = true}), 8);
+    ASSERT_EQ(walker.frame(config).tileIndex, std::optional<std::size_t>{7});  // frame 1 of Right
+    walker.push(config, {2, 0}, kWalls);
+    EXPECT_EQ(at, (Vec2i{42, 32}));
+    EXPECT_FALSE(walker.moving());
+    EXPECT_EQ(walker.frame(config).tileIndex, std::optional<std::size_t>{6});  // frame 0 of Right
+
+    walkTicks(walker, config, Hold({.right = true}), 8);
+    EXPECT_EQ(walker.push(config, {0, 0}, kWalls), (Vec2i{0, 0}));
+    EXPECT_EQ(at, (Vec2i{50, 32}));
+    EXPECT_FALSE(walker.moving());
+    EXPECT_EQ(walker.frame(config).tileIndex, std::optional<std::size_t>{6});
+}
+
 // ── Routes ───────────────────────────────────────────────────────────────────────────────────
 
 // The routes in these tests resolve at 60 ticks a second. Their legs are paced linearly over a whole
