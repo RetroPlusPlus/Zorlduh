@@ -1,8 +1,9 @@
 # Actors
 
 **Date:** 2026-12-18
-**Status:** In testing — the hero, every sign, the rock, the guarded gate's cast in the field, and the lake's
-two enemies are actors of the game's scene; the hero and the enemies fight as `combat.md` describes.
+**Status:** In testing — the hero, every sign, the rock, the guarded gate's cast in the field, the lake's
+two enemies, and the heart each enemy leaves are actors of the game's scene; the hero and the enemies fight
+as `combat.md` describes.
 
 ## Concept
 
@@ -91,6 +92,7 @@ thing the game's scripts can do.
 | the gate's scripts, one to a file | `src/game/scripts/` |
 | the field's cast in the world | `gameWorld`, `src/game/areas.cpp` |
 | the coin count in the HUD strip | `CoinCount`, `src/render/coin_count.{h,cpp}` |
+| `HeartPickup`, the heart an enemy leaves, and its script `pickUpHeart` | `src/game/actors.{h,cpp}`, `src/game/scripts/pick_up_heart.h` |
 | the guard, chest, plate, and gate sheets and palettes | `tools/placeholder_art.py`, `assets/gfx/sprites/`, `assets/palettes/sprites/` |
 | the tests | `tests/test_gate.cpp`, `test_signs.cpp`, `test_signs_animation.cpp`, `test_player.cpp`, `test_areas.cpp`, `test_menus.cpp`, `test_area_name.cpp`, `test_assets.cpp` |
 
@@ -195,6 +197,7 @@ The scripts show every kind of thing the game's scripts do:
 | several scripts on one actor, side by side and held | the guard |
 | an actor solid by a value, across an opening | the gate |
 | a look chosen by values | the chests' lids, the plate, the gate |
+| an actor spawned by a script, and a script removing its own actor | the heart an enemy leaves; the heart taken |
 
 ## Playing it
 
@@ -227,6 +230,11 @@ left, up, and right, each leg 24 ticks of walking and 16 of standing. It walks t
 (`src/game/slow_walker.h`), a TopDownMovement `Walker` that steps on every other tick of a heading and holds
 its animation frame between, so each leg is 12 pixels and its two frames play at half speed. It is passable
 and its walk goes through the hero; its fighting is in [combat.md](combat.md).
+
+An enemy that dies leaves a heart where it stood: its `Hurt` script spawns a `HeartPickup`, an 8×8 actor at
+the actor slot, passable, drawn as the full heart. The heart's script, `pickUpHeart`, starts on the hero's
+`Touch`: it gives back one whole heart, up to three, asks for the game's `taken` command, which the game
+reports as `PickupTaken`, and removes the heart ([hud-and-pickup.md](hud-and-pickup.md)).
 
 ## Open questions / future work
 

@@ -164,7 +164,11 @@ The template's verbs and systems:
   touch: half a heart, a knockback, and a moment out of reach, shown by a flicker. When the last heart is
   gone the world holds still for a second, and a new game starts. The simulation reports each swing, hit,
   hurt, and death as an event.
-- **HUD:** hearts in half-heart steps; a heart pickup dropped by enemies.
+- **HUD:** a 16 px strip of two rows: the player's three hearts at the top-left and the area's name at the
+  top-right, the coin count beneath the hearts. The hearts show in half-heart steps, filled from the left.
+  Every enemy that dies leaves a heart where it stood, an actor spawned by its death script; walking onto
+  it gives back one whole heart, up to three, and at full hearts it is taken all the same. The simulation
+  reports each heart taken as an event.
 - **Sound:** one cue per game event, played from the simulation's event stream.
 - **Game states:** the title screen; play — held still under a menu or a message, or moving through a
   transition; and game over, the world held still before a new game.
@@ -204,7 +208,8 @@ modules), **fighter** (the part an actor fights through), **body** (a box that s
 through a move's ticks, or, as a hazard, on every tick), **move** (startup, active, and recovery ticks,
 with strikes out through them), **contact** (one strike meeting one body), **hitstop** (both actors stopped
 for a few ticks after a hit), **knockback** (the struck pushed away from the striker), **stun** (the
-struck standing, its moves waiting), **invincibility** (a body out of play for a while after a hit).
+struck standing, its moves waiting), **invincibility** (a body out of play for a while after a hit),
+**pickup** (an actor taken by walking onto it: the heart an enemy leaves).
 
 ## Hard constraints
 

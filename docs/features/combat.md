@@ -3,7 +3,8 @@
 **Date:** 2026-12-18
 **Status:** In testing — the hero's sword, two enemies in the lake, the hearts lost to a touch, the hero's
 time out of reach and its flicker, and game over with the new game after it are in place, built on
-CombatKit and run by the game's scene. The hearts are shown in the HUD strip with the heart pickup next.
+CombatKit and run by the game's scene. The hearts are shown in the HUD strip, and each enemy that dies
+leaves a heart the hero takes by walking onto it ([hud-and-pickup.md](hud-and-pickup.md)).
 
 ## Concept
 
@@ -40,8 +41,11 @@ off the game's hearts; the tick ends the game when the hearts reach 0. Five even
 - **The payload is a value of each fighter's own.** A hit writes the strike's payload to the struck actor's
   `Payload`, and its `Hurt` script reads it: an enemy's `set(Health, Health - Payload)`, the hero's
   `set(Hearts, max(Hearts - Payload, 0))`. An enemy's script then tests `Health <= 0`; the test reads the
-  health with the hit taken off, on the tick after the set, and the enemy asks for `died()` and
-  `ActorKit::remove()`.
+  health with the hit taken off, on the tick after the set, and the enemy asks for `died()`,
+  `ActorKit::spawn(heart, {4, 4})`, and `ActorKit::remove()`.
+- **A dead enemy leaves a heart.** Every enemy that dies leaves a `HeartPickup` centered where its frame
+  stood, on the tick it leaves the world, the same at every kill. The hero walking onto it gets back one
+  whole heart, up to three ([hud-and-pickup.md](hud-and-pickup.md)).
 - **The enemies wander on a fixed round.** Each walks down, left, up, and right, round and round: each leg
   24 ticks of walking at half a pixel a tick, then 16 ticks standing, so each leg is 12 pixels and a round
   ends where it began. The round is the same every time, so a copied state wanders on exactly as the
@@ -79,7 +83,7 @@ off the game's hearts; the tick ends the game when the hearts reach 0. Five even
 | `Hearts`, `Health`, `Payload`, `Hit`, `Hurt`, and the `died` command | `src/game/scripting.{h,cpp}` |
 | the scripts: `wander`, `enemyHurt`, and `heroHurt`, one to a file | `src/game/scripts/` |
 | `SlowWalker` | `src/game/slow_walker.h` |
-| `Hero` with its fighter, `EnemyConfig`, and `Enemy` | `src/game/actors.{h,cpp}` |
+| `Hero` with its fighter, `EnemyConfig`, `Enemy`, and the `HeartPickup` it leaves | `src/game/actors.{h,cpp}` |
 | the lake's two enemies in the world | `gameWorld`, `src/game/areas.cpp` |
 | `Assets::enemyWalk`, the enemy sheet's two frames on every facing; the sword sheet's two 16×16 slots, in `SwordLook` order | `src/assets/assets.{h,cpp}` |
 | the sword's two frames, upright and diagonal | `tools/placeholder_art.py`, `assets/gfx/sprites/sword.png` |
@@ -99,6 +103,7 @@ off the game's hearts; the tick ends the game when the hearts reach 0. Five even
 | `kFullHearts` | 6 | three whole hearts, in halves |
 | `kGameOverTicks` | 60 | |
 | `kEnemyStarts` | (80, 32), (240, 72) | `enemy-1` west of the pond, `enemy-2` east of it, in the lake's pixels |
+| `kWanderWalkTicks`, `kWanderStandTicks` | 24, 16 | a leg of the wander |
 
 The sword's sprite at each position while the hero faces down (`kSwordPoses`, `src/render/combat.cpp`):
 
@@ -107,7 +112,6 @@ The sword's sprite at each position while the hero faces down (`kSwordPoses`, `s
 | beside | (−12, 2) | up | 3 | left |
 | between | (−10, 10) | diagonal | 2 | down and left |
 | ahead | (0, 8) | up | 2 | down |
-| `kWanderWalkTicks`, `kWanderStandTicks` | 24, 16 | a leg of the wander |
 
 A swing, tick by tick, from the press:
 
@@ -124,7 +128,7 @@ A hit, from the tick of its contact, `EnemyHit`:
 |---|---|
 | 1–8 | the enemy is pushed a pixel a tick away from the hero, stopped by a wall |
 | 2 | the enemy's health is 1, or 0 on the second hit |
-| 3 | on the second hit, `EnemyDied` and the enemy is gone |
+| 3 | on the second hit, `EnemyDied`, the enemy is gone, and a heart lies where it stood |
 
 A touch, from the tick the enemy's frame meets the hero's:
 
@@ -147,7 +151,9 @@ From the meadow, walk east through the door into the lake.
 | Swing with an enemy beside you on your right, then ahead of you | Each is hit, knocked back a little, away from you. |
 | Swing with an enemy beside you on your left, or behind you | It is untouched. |
 | Swing at an enemy | It is knocked back a little, away from you. |
-| Swing at it again | It disappears. |
+| Swing at it again | It disappears, and a heart lies where it stood. |
+| Walk onto the heart with a heart or more missing | The heart is gone, and one whole heart fills back in the HUD strip. |
+| Walk onto a heart at full hearts | The heart is gone, and the hearts stay full. |
 | Swing at an enemy against a wall | It is knocked back only as far as the wall. |
 | Walk into an enemy | You are knocked back away from it and flicker for under a second; walking into it again while you flicker leaves you as you are. |
 | Stay against it after the flicker | You are knocked back and flicker again. |
@@ -158,7 +164,6 @@ From the meadow, walk east through the door into the lake.
 
 ## Open questions / future work
 
-- **The hearts in the HUD strip,** and a heart pickup an enemy drops.
 - **A cue for each event,** read from the event stream.
 - **What CombatKit does that the game leaves to its example**, the boxing gym, for the game's own design:
   hitstop, stun, a cancel window from one move into another, a strike or a body switched by a value, a

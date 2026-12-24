@@ -69,3 +69,7 @@ One row per feature status change, newest last.
 | 2026-12-18 | actors | 🧪 testing | 🧪 testing | `82adfc6` | The lake's two enemies, walking half a pixel a tick through `SlowWalker`; the hero carries its fighter |
 | 2026-12-18 | areas | 🧪 testing | 🧪 testing | `82adfc6` | The lake's two enemies written in the world, awake while the lake is on screen |
 | 2026-12-18 | assets | 🧪 testing | 🧪 testing | `82adfc6` | The sword's sheet as two 16×16 frames, upright and at 45°; the enemy's walk |
+| 2026-12-23 | hud-and-pickup | ⬜ planned | 🧪 testing | `bb890ff` | The HUD strip in two rows: three hearts in half-heart steps and the area's name on the top, the coin count beneath the hearts; every enemy that dies leaves a heart the hero takes by walking onto it, one whole heart back up to three; the event `PickupTaken`; 11 tests in `test_hud` |
+| 2026-12-23 | combat | 🧪 testing | 🧪 testing | `bb890ff` | Each enemy that dies leaves a heart where it stood |
+| 2026-12-23 | actors | 🧪 testing | 🧪 testing | `bb890ff` | The heart an enemy leaves, an actor spawned by its death script and removed by its own |
+| 2026-12-23 | area-name | 🧪 testing | 🧪 testing | `bb890ff` | The name on the HUD strip's top row, beside the hearts |
