@@ -94,6 +94,7 @@ add_library(zorlduh-lib STATIC
     src/render/coin_count.cpp
     src/render/combat.cpp
     src/render/dialog.cpp
+    src/render/heart_meter.cpp
     src/render/menus.cpp)
 target_include_directories(zorlduh-lib PUBLIC src)
 target_compile_features(zorlduh-lib PUBLIC cxx_std_20)
@@ -185,6 +186,7 @@ zorlduh_add_test(ActorKit_parts_push_raise)
 zorlduh_add_test(CombatKit)
 zorlduh_add_test(CombatKit_scene)
 zorlduh_add_test(combat)
+zorlduh_add_test(hud)
 # The asset tests decode the sheets from the source tree; the maps come from the bytes baked into
 # the test binary.
 target_compile_definitions(zorlduh-test-assets PRIVATE

@@ -1,6 +1,6 @@
 // The game's actors as values: the hero the player moves, a readable thing, the guarded gate's cast — the
-// guard, a chest, the pressure plate, and the gate —, and an enemy. The world lists them (areas.h), and the
-// scene spawns and runs them.
+// guard, a chest, the pressure plate, and the gate —, an enemy, and the heart an enemy leaves. The world
+// lists all but the heart (areas.h), which an enemy's script spawns, and the scene spawns and runs them.
 //
 //     WorldKit::WorldActor hero{.name = std::string{zorlduh::kHeroName}, .actor = zorlduh::Hero(walk),
 //                               .in = {Overworld, Meadow}, .at = zorlduh::kPlayerStart};
@@ -59,8 +59,13 @@ inline constexpr std::string_view kHeroName = "hero";
 
 // An enemy: walked through by the hero and walking through it, wandering by its own Heading
 // (scripts/wander.h) through EnemyConfig, drawn at the actor slot as its walker's frame. It fights as
-// EnemyFighter (combat.h): its touch hurts the hero, and two sword hits take its kEnemyHealth and remove it
-// (scripts/enemy_hurt.h).
+// EnemyFighter (combat.h): its touch hurts the hero, and two sword hits take its kEnemyHealth and remove it,
+// leaving a HeartPickup where it stood (scripts/enemy_hurt.h).
 [[nodiscard]] ActorKit::Actor Enemy(const Assets& assets);
+
+// The heart an enemy leaves: one 8×8 cell, walked over, drawn at the actor slot as the hearts sheet's full
+// heart. The hero walking onto it takes it, which gives back one whole heart, up to kFullHearts
+// (scripts/pick_up_heart.h); an enemy walking over it leaves it where it lies.
+[[nodiscard]] ActorKit::Actor HeartPickup(const Assets& assets);
 
 }  // namespace zorlduh

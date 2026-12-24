@@ -1,6 +1,7 @@
 // What the game's scripts are written in: ActorKit's and CombatKit's triggers, the game's values, the
-// actors' own values, and the game's two commands: say, which shows a message, and died, which reports an
-// enemy's death. Each script is a file of its own in scripts/, and every one includes this.
+// actors' own values, and the game's three commands: say, which shows a message; died, which reports an
+// enemy's death; and taken, which reports a pickup taken. Each script is a file of its own in scripts/, and
+// every one includes this.
 //
 //     inline ScriptKit::Script greet{.name = "greet", .on = Interact,
 //                                    .body = {say("Hello."), waitWhile(MessageShowing)}};
@@ -89,6 +90,11 @@ inline const ScriptKit::Command Say{"say"};
 inline const ScriptKit::Command Died{"died"};
 [[nodiscard]] inline ScriptKit::Entry died() { return Died(); }
 
+// The game's command for a pickup: the asking actor has been taken, which the game reports as a PickupTaken
+// event.
+inline const ScriptKit::Command Taken{"taken"};
+[[nodiscard]] inline ScriptKit::Entry taken() { return Taken(); }
+
 // A message a script asked for, waiting in the game's state to be shown.
 struct Message {
     std::string_view text;
@@ -100,8 +106,9 @@ struct Message {
 // so a config that holds their address outlives every copy.
 [[nodiscard]] const ScriptKit::Bindings<GameState>& gameBindings();
 
-// What the game does for each of its commands: say puts its message at the back of the state's queue, and
-// died adds an EnemyDied event to the tick's events. The handlers live as long as the program.
+// What the game does for each of its commands: say puts its message at the back of the state's queue, died
+// adds an EnemyDied event to the tick's events, and taken a PickupTaken event. The handlers live as long as
+// the program.
 [[nodiscard]] const ActorKit::Handlers<GameState>& gameHandlers();
 
 }  // namespace zorlduh
