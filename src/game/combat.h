@@ -69,8 +69,14 @@ inline constexpr int kInvincibleTicks = 48;
 // An enemy's health at the start: two sword hits.
 inline constexpr int kEnemyHealth = 2;
 
-// The hero's hearts at the start, in halves: three whole hearts.
+// The hero's hearts at the start, in halves: three whole hearts. A heart taken raises them to this at most.
 inline constexpr int kFullHearts = 6;
+
+// What the heart an enemy leaves gives back, in halves: one whole heart.
+inline constexpr int kHeartPickupHalves = 2;
+
+// Where an enemy's heart is left, from the enemy's position: the 8×8 heart centered in its 16×16 frame.
+inline constexpr retropp::Vec2i kHeartDropOffset{.x = 4, .y = 4};
 
 // How long the world holds still after the hero's last heart is gone, in ticks, before a new game starts.
 inline constexpr int kGameOverTicks = 60;

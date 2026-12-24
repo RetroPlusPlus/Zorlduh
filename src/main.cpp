@@ -4,9 +4,9 @@
 // hero walks the world, the readable things answer Interact, and the hero and the lake's enemies fight.
 // Each displayed frame is the scene's layers — the areas on screen with their actors among them, the
 // hero's sword while it swings, and the hero flickering while it is out of reach — and its fade, placed
-// under the HUD strip; in the strip the coins the hero carries and the current area's name, over it the
-// message box while a script shows a message, and over it all the pause menu while Start holds the world
-// still.
+// under the HUD strip; in the strip the hero's hearts and the current area's name on the top row and the
+// coins the hero carries beneath the hearts, over it the message box while a script shows a message, and
+// over it all the pause menu while Start holds the world still.
 
 #include <string_view>
 #include <utility>
@@ -29,6 +29,7 @@
 #include "render/coin_count.h"
 #include "render/combat.h"
 #include "render/dialog.h"
+#include "render/heart_meter.h"
 #include "render/layers.h"
 #include "render/layout.h"
 #include "render/menus.h"
@@ -69,7 +70,8 @@ int main() {
         frame.layers = state.scene.layers(state, dress);
         frame.layers.push_back(LayerKit::SpriteLayer("hud", zorlduh::HudZ(config.world),
                                                      {zorlduh::AreaName(state, assets),
-                                                      zorlduh::CoinCount(state, assets)}));
+                                                      zorlduh::CoinCount(state, assets),
+                                                      zorlduh::HeartMeter(state, assets)}));
         frame.layers.push_back(zorlduh::Dialog(state, assets, zorlduh::DialogZ(config.world)));
         for (retropp::DrawLayer& layer : zorlduh::PauseMenu(state, config, assets, zorlduh::MenuZ(config.world))) {
             frame.layers.push_back(std::move(layer));

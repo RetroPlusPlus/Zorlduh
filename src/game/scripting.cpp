@@ -28,6 +28,9 @@ const ActorKit::Handlers<GameState>& gameHandlers() {
         {Died, [](GameState& state, ActorKit::Id, const ScriptKit::Arguments&) {
              state.events.push_back(EnemyDied{});
          }},
+        {Taken, [](GameState& state, ActorKit::Id, const ScriptKit::Arguments&) {
+             state.events.push_back(PickupTaken{});
+         }},
     };
     return handlers;
 }

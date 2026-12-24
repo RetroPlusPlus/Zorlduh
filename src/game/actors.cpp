@@ -23,6 +23,7 @@
 #include "game/scripts/guard_talk.h"
 #include "game/scripts/hero_hurt.h"
 #include "game/scripts/patrol.h"
+#include "game/scripts/pick_up_heart.h"
 #include "game/scripts/press_while.h"
 #include "game/scripts/raise_alarm.h"
 #include "game/scripts/read.h"
@@ -106,9 +107,16 @@ ActorKit::Actor Enemy(const Assets& assets) {
             .solid = false,
             .solidToPlayer = false,
             .ownValues = {{Heading, retropp::Dir::None}, {Health, kEnemyHealth}, {Payload, 0}},
-            .scripts = {&wander, &enemyHurt},
+            .scripts = {&wander, enemyHurt(HeartPickup(assets))},
             .mover = ActorKit::movedBy<SlowWalker>(EnemyConfig(assets), Heading),
             .parts = {EnemyFighter()}};
+}
+
+ActorKit::Actor HeartPickup(const Assets& assets) {
+    return {.slot = std::string{kActorSlot},
+            .box = {.x = 0, .y = 0, .width = 8, .height = 8},
+            .look = {{ActorKit::lookOf(assets.hearts, static_cast<std::size_t>(Heart::Full), assets.palettes.hearts)}},
+            .scripts = {&pickUpHeart}};
 }
 
 }  // namespace zorlduh

@@ -1,7 +1,8 @@
-// Made-up sheets for the guarded gate's cast and the lake's enemies, for a test that builds the game's
-// assets headless: the guard's, the chests', the plate's, the gate's, and the enemy's, each carved as
-// loadAssets carves the real one, under handles the test makes up; the guard's walk over his sheet, two
-// frames of 8 ticks a facing at 60 Hz; and the enemy's walk, its sheet's two frames on every facing.
+// Made-up sheets for the guarded gate's cast, the lake's enemies, and the hearts, for a test that builds the
+// game's assets headless: the guard's, the chests', the plate's, the gate's, the enemy's, and the hearts',
+// each carved as loadAssets carves the real one, under handles the test makes up; the guard's walk over his
+// sheet, two frames of 8 ticks a facing at 60 Hz; and the enemy's walk, its sheet's two frames on every
+// facing.
 //
 //     zorlduh::Assets assets;
 //     addGateSheets(assets);
@@ -70,4 +71,8 @@ inline void addGateSheets(zorlduh::Assets& assets) {
     }};
     assets.enemyWalk = TopDownMovement::DirectionalAnimations{
         .up = enemyFrames, .down = enemyFrames, .left = enemyFrames, .right = enemyFrames};
+
+    assets.hearts = madeUpSheet(retropp::AtlasId{53}, {.width = 24, .height = 8}, {.width = 8, .height = 8},
+                                retropp::ContentKind::SpriteSeries);
+    assets.palettes.hearts = retropp::PaletteId{53};
 }

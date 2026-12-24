@@ -180,7 +180,7 @@ TEST(AreaName, TheStartingAreasNameTypesOutRightAlignedAcrossTheStrip) {
     const std::vector<retropp::Sprite> sprites = zorlduh::AreaName(state, assets);
     EXPECT_EQ(keys(sprites), (std::vector<std::string>{"area-name:0:shadow", "area-name:0"}));
     EXPECT_EQ(sprites[1].x, kRight - 48);
-    EXPECT_EQ(sprites[1].y, 4);
+    EXPECT_EQ(sprites[1].y, 0);
     EXPECT_EQ(sprites[1].tile, assets.glyphs[zorlduh::kGlyphOrder.find('M')].tile);
     EXPECT_EQ(sprites[1].palette, assets.palettes.text);
     EXPECT_EQ(sprites[0].palette, assets.palettes.shadow);

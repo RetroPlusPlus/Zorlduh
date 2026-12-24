@@ -12,10 +12,26 @@ namespace zorlduh {
 
 inline constexpr int kHudHeight = 16;
 
+// The HUD strip's two 8 px rows: the hearts and the area's name on the top row, the coin count beneath the
+// hearts.
+inline constexpr int kHudTopRowY = 0;
+inline constexpr int kHudBottomRowY = 8;
+
+// The first of the three hearts, 8 px in from the strip's left; each next heart is 8 px to the right.
+inline constexpr retropp::Vec2i kHeartsAt{.x = 8, .y = kHudTopRowY};
+
+// "COINS" and the count, under the hearts.
+inline constexpr retropp::Vec2i kCoinsAt{.x = 8, .y = kHudBottomRowY};
+
 inline constexpr int kPlayAreaX = 0;
 inline constexpr int kPlayAreaY = kHudHeight;
 inline constexpr int kPlayAreaWidth = 160;
 inline constexpr int kPlayAreaHeight = 128;
+
+// The area's name, right-aligned on the top row to 8 px in from the strip's right edge: the run it is
+// aligned in starts at kAreaNameAt and is kAreaNameWidth across.
+inline constexpr retropp::Vec2i kAreaNameAt{.x = 0, .y = kHudTopRowY};
+inline constexpr int kAreaNameWidth = kPlayAreaWidth - 8;
 
 // The play area as the camera's view: what the camera shows, placed under the HUD strip.
 inline constexpr CameraKit::View kView{

@@ -8,9 +8,11 @@
 //
 // The world runs as a WorldKit::Scene: the hero, every readable thing, the guarded gate's cast in the
 // field, and the lake's two enemies are actors in it, and every message is shown through a script's say.
-// The hero and the enemies fight through the scene's CombatKit fighters (combat.h). The scripts read and set
-// the game's values through the state members bound to them (scripting.h). The scene's actors, fighters,
-// and camera are reached through `state.scene`.
+// The hero and the enemies fight through the scene's CombatKit fighters (combat.h); the hero's hearts are
+// shown in the HUD strip, and each enemy that dies leaves a heart the hero takes by walking onto it, which
+// gives back one whole heart, up to kFullHearts. The scripts read and set the game's values through the
+// state members bound to them (scripting.h). The scene's actors, fighters, and camera are reached through
+// `state.scene`.
 #pragma once
 
 #include <chrono>
@@ -62,7 +64,8 @@ struct EnemyHit {
 struct EnemyDied {};   // an enemy's last health was taken; it leaves the world
 struct PlayerHurt {};  // an enemy's touch met the hero
 struct PlayerDied {};  // the hero's last heart was taken
-using GameEvent = std::variant<AreaChanged, SwordSwung, EnemyHit, EnemyDied, PlayerHurt, PlayerDied>;
+struct PickupTaken {};  // the hero walked onto a heart an enemy left, and took it
+using GameEvent = std::variant<AreaChanged, SwordSwung, EnemyHit, EnemyDied, PlayerHurt, PlayerDied, PickupTaken>;
 
 // How long a message's box takes to open, and to close.
 inline constexpr std::chrono::milliseconds kMessageAnimationTime{300};
@@ -160,8 +163,8 @@ void returnToTitle(GameState& state, const Config& config);
 //      bodies, and the camera follows the hero, carrying it through any opening. Entering an area is an
 //      AreaChanged event and starts its name typing out again.
 //   2. The fight's events: SwordSwung on the swing's first tick, EnemyHit for each enemy the sword meets,
-//      and PlayerHurt for each touch that meets the hero; an enemy's death script adds EnemyDied during
-//      the scene's tick.
+//      and PlayerHurt for each touch that meets the hero; an enemy's death script adds EnemyDied, and a
+//      heart's script PickupTaken as the hero takes it, during the scene's tick.
 //   3. With the hero's hearts at 0: PlayerDied, and the game-over screen; the tick ends there.
 //   4. With the message box closed, the first message the scripts asked for opens, in the border of its
 //      material, its own style, and the speed TEXT set; the tick that opens it leaves it as it opened.
