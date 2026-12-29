@@ -1,11 +1,12 @@
 // The game's menus: the title menu and the pause menu, every menu opened from them, and the places the
 // pause menu's WARP puts the player.
 //
-//     const MenuKit::MenuConfig title = zorlduh::titleMenu(kMenuBoxes, animation);
+//     const MenuKit::MenuConfig title = zorlduh::titleMenu(kMenuBoxes, animation, cues.menu, cues.continueItem,
+//                                                          cues.startItem);
 //     if (step.chosen == MenuKit::Value{zorlduh::MenuItem::Start}) { /* begin play */ }
 //
-// What each menu holds is decided here; what a choice does is the tick's (sim.h). The header names no
-// draw type, so the simulation holds the menus.
+// What each menu holds, and the sounds each reports, are decided here; what a choice does is the tick's
+// (sim.h). The header names no draw type, so the simulation holds the menus.
 #pragma once
 
 #include <cstddef>
@@ -66,13 +67,20 @@ struct Warp {
 // Every menu below opens and closes with `animation`, in the box of its name in `boxes`, and repeats a
 // held direction after kMenuRepeatDelay, then every kMenuRepeatEvery (sim.h). OPTIONS, in both the title
 // and the pause menu, opens TEXT — SLOW, NORMAL, FAST — and WINDOWS — GROW, CLIP, SQUASH, FADE, SLIDE,
-// POP, two across with two rows showing, scrolling and not wrapping.
+// POP, two across with two rows showing, scrolling and stopping at its edges. The first menu reports the
+// sounds in `sounds`, and every menu it opens reads them from it.
 
-// The title menu: START, CONTINUE — disabled — and OPTIONS. Cancel does not close it.
-[[nodiscard]] MenuKit::MenuConfig titleMenu(const MenuBoxes& boxes, const WindowKit::Animation& animation);
+// The title menu: START, with `startItem`'s sounds; CONTINUE, disabled, with `continueItem`'s; and
+// OPTIONS. Cancel leaves it open.
+[[nodiscard]] MenuKit::MenuConfig titleMenu(const MenuBoxes& boxes, const WindowKit::Animation& animation,
+                                            const MenuKit::MenuSounds& sounds = {},
+                                            const MenuKit::ItemSounds& continueItem = {},
+                                            const MenuKit::ItemSounds& startItem = {});
 
 // The pause menu: RESUME, OPTIONS, WARP — one item per area, named as the HUD names it, five rows a page
-// — and TITLE.
-[[nodiscard]] MenuKit::MenuConfig pauseMenu(const MenuBoxes& boxes, const WindowKit::Animation& animation);
+// — and TITLE, with `titleItem`'s sounds.
+[[nodiscard]] MenuKit::MenuConfig pauseMenu(const MenuBoxes& boxes, const WindowKit::Animation& animation,
+                                            const MenuKit::MenuSounds& sounds = {},
+                                            const MenuKit::ItemSounds& titleItem = {});
 
 }  // namespace zorlduh

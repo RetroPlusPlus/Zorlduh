@@ -30,7 +30,8 @@ constexpr std::array<Warp, 17> kWarps{{
     {Layout::SeamlessForest, Woods::Clearing},
 }};
 
-// A menu in `box` that opens and closes with `animation` and repeats as every menu of the game does.
+// A menu in `box` that opens and closes with `animation` and repeats as every menu of the game does. Its
+// sounds are its first menu's, read from beneath.
 MenuKit::MenuConfig menu(retropp::IntRect box, const WindowKit::Animation& animation) {
     return MenuKit::MenuConfig{
         .box = box,
@@ -96,24 +97,29 @@ std::optional<std::size_t> warpOf(MenuKit::Value value) noexcept {
     return value.id - first;
 }
 
-MenuKit::MenuConfig titleMenu(const MenuBoxes& boxes, const WindowKit::Animation& animation) {
+MenuKit::MenuConfig titleMenu(const MenuBoxes& boxes, const WindowKit::Animation& animation,
+                              const MenuKit::MenuSounds& sounds, const MenuKit::ItemSounds& continueItem,
+                              const MenuKit::ItemSounds& startItem) {
     MenuKit::MenuConfig title = menu(boxes.title, animation);
     title.closesOnCancel = false;
+    title.sounds = sounds;
     title.items = {
-        {.label = "START", .value = MenuItem::Start},
-        {.label = "CONTINUE", .value = MenuItem::Continue, .enabled = false},
+        {.label = "START", .value = MenuItem::Start, .sounds = startItem},
+        {.label = "CONTINUE", .value = MenuItem::Continue, .enabled = false, .sounds = continueItem},
         {.label = "OPTIONS", .opens = optionsMenu(boxes, animation)},
     };
     return title;
 }
 
-MenuKit::MenuConfig pauseMenu(const MenuBoxes& boxes, const WindowKit::Animation& animation) {
+MenuKit::MenuConfig pauseMenu(const MenuBoxes& boxes, const WindowKit::Animation& animation,
+                              const MenuKit::MenuSounds& sounds, const MenuKit::ItemSounds& titleItem) {
     MenuKit::MenuConfig pause = menu(boxes.pause, animation);
+    pause.sounds = sounds;
     pause.items = {
         {.label = "RESUME", .value = MenuItem::Resume},
         {.label = "OPTIONS", .opens = optionsMenu(boxes, animation)},
         {.label = "WARP", .opens = warpMenu(boxes, animation)},
-        {.label = "TITLE", .value = MenuItem::Title},
+        {.label = "TITLE", .value = MenuItem::Title, .sounds = titleItem},
     };
     return pause;
 }

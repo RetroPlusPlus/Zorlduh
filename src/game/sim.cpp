@@ -58,6 +58,13 @@ retropp::IntRect heroBoxAt(const Config& config, retropp::Vec2i at) noexcept {
     return {.x = at.x + feet.x, .y = at.y + feet.y, .width = feet.width, .height = feet.height};
 }
 
+// Adds the sound a menu reported for the tick to the tick's events, when it reported one.
+void cueMenu(GameState& state, const MenuKit::Step& step) {
+    if (step.sound) {
+        state.events.push_back(MenuCue{.sound = *step.sound});
+    }
+}
+
 // Puts the hero in `warp`'s area at the open place nearest its middle: over the area's cells in order
 // of distance from the middle cell (the sum of the two distances, ties by row then column), the first
 // whose pixel position leaves the hero's collision box clear of the area's solids. The camera is placed
@@ -97,7 +104,8 @@ void warpTo(GameState& state, const Config& config, const Warp& warp) {
     state.nameReveal = TextKit::Reveal{};
 }
 
-// The title screen's tick: the title menu opens when it is not showing and takes the menu input.
+// The title screen's tick: the title menu opens when it is not showing and takes the menu input. The
+// menu's sound for the tick is the tick's last event.
 void titleTick(GameState& state, const Input& input, const Config& config) {
     if (!state.title.showing()) {
         state.title.open(config.title);
@@ -113,9 +121,12 @@ void titleTick(GameState& state, const Input& input, const Config& config) {
     if (step.closed) {
         state.screen = Screen::Playing;
     }
+    cueMenu(state, step);
 }
 
 // The pause menu's tick, the world held still under it. False when the tick ended at the title screen.
+// The menu's sound for the tick is the tick's last event; after TITLE it is added to the events of the
+// state back at the title screen.
 bool pauseTick(GameState& state, const Input& input, const Config& config) {
     if (input.start) {
         state.pause.close();
@@ -127,6 +138,7 @@ bool pauseTick(GameState& state, const Input& input, const Config& config) {
             state.pause.close();
         } else if (chosen == MenuKit::Value{MenuItem::Title}) {
             returnToTitle(state, config);
+            cueMenu(state, step);
             return false;
         } else if (const std::optional<std::size_t> warp = warpOf(chosen)) {
             warpTo(state, config, warps()[*warp]);
@@ -135,13 +147,14 @@ bool pauseTick(GameState& state, const Input& input, const Config& config) {
             state.pause.back();
         }
     }
+    cueMenu(state, step);
     return true;
 }
 
 }  // namespace
 
 Config gameConfig(const Assets& assets, CameraKit::View view, const AreaDepths& depths, retropp::IntRect messageBox,
-                  const MenuBoxes& menuBoxes) {
+                  const MenuBoxes& menuBoxes, const Cues& cues) {
     WindowKit::Animation messageAnimation;
     messageAnimation.duration = kMessageAnimationTime;
     WindowKit::Animation menuAnimation;
@@ -156,8 +169,9 @@ Config gameConfig(const Assets& assets, CameraKit::View view, const AreaDepths& 
         .borders = assets.borders,
         .messageBox = messageBox,
         .messageAnimation = messageAnimation,
-        .title = titleMenu(menuBoxes, menuAnimation),
-        .pause = pauseMenu(menuBoxes, menuAnimation),
+        .messageSounds = cues.message,
+        .title = titleMenu(menuBoxes, menuAnimation, cues.menu, cues.continueItem, cues.startItem),
+        .pause = pauseMenu(menuBoxes, menuAnimation, cues.menu, cues.titleItem),
     };
 }
 
@@ -210,7 +224,10 @@ void tick(GameState& state, const Input& input, const Config& config) {
 
     // A message holds the whole world still: the scene skips its tick.
     if (state.dialog.showing()) {
-        state.dialog.advance(input.interact);
+        const WindowKit::DialogStep step = state.dialog.advance(input.interact);
+        if (step.sound) {
+            state.events.push_back(MessageCue{.sound = *step.sound});
+        }
         state.nameReveal.advance();
         return;
     }
@@ -245,7 +262,7 @@ void tick(GameState& state, const Input& input, const Config& config) {
     }
 
     // The first message waiting opens. The tick that opens it leaves it as it opened, so the first press
-    // it reads comes after it opens.
+    // it reads comes after it opens, and the box's opening sounds on the next tick.
     if (!state.dialog.showing() && !state.messages.empty()) {
         const Message message = state.messages.front();
         state.messages.erase(state.messages.begin());
@@ -253,12 +270,13 @@ void tick(GameState& state, const Input& input, const Config& config) {
         state.reading = message.material;
         state.readingStyle = message.style;
         state.dialog.animation = config.messageAnimation;
+        state.dialog.sounds = config.messageSounds;
         state.dialog.ticksPerGlyph = state.messageTicksPerGlyph;
         state.dialog.open(message.text, {.width = room.width, .height = room.height}, config.font);
     }
 
     // The tick that opens the pause menu leaves it as it opened, so the first press it reads comes after
-    // the one that opened it.
+    // the one that opened it, and the menu's opening sounds on the next tick.
     if (input.start && !state.scene.camera().transitioning() && !state.dialog.showing()) {
         state.pause.open(config.pause);
     }

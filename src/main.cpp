@@ -1,16 +1,21 @@
 // Zorlduh's entry point. It activates the game's engine configuration, creates the four engine
-// objects, loads the game's art and maps, and runs the loop until the window is closed. The game opens
-// on the title screen: the game's name and the title menu. In play, each tick runs the game's scene: the
-// hero walks the world, the readable things answer Interact, and the hero and the lake's enemies fight.
-// Each displayed frame is the scene's layers — the areas on screen with their actors among them, the
-// hero's sword while it swings, and the hero flickering while it is out of reach — and its fade, placed
-// under the HUD strip; in the strip the hero's hearts and the current area's name on the top row and the
-// coins the hero carries beneath the hearts, over it the message box while a script shows a message, and
-// over it all the pause menu while Start holds the world still.
+// objects and the audio system, registers the game's sounds, loads the game's art and maps, and runs the
+// loop until the window is closed. The game opens on the title screen: the game's name and the title
+// menu. In play, each tick runs the game's scene: the hero walks the world, the readable things answer
+// Interact, and the hero and the lake's enemies fight. After each tick the sounds its events name play:
+// the sword, a hit, a kill, a touch, the game over, a heart taken, every menu's moves and choices, and the
+// message box opening, typing, and turning its pages. Each displayed frame is the scene's layers — the
+// areas on screen with their actors among them, the hero's sword while it swings, and the hero flickering
+// while it is out of reach — and its fade, placed under the HUD strip; in the strip the hero's hearts and
+// the current area's name on the top row and the coins the hero carries beneath the hearts, over it the
+// message box while a script shows a message, and over it all the pause menu while Start holds the world
+// still.
 
 #include <string_view>
 #include <utility>
 
+#include "retropp/audio_library.h"
+#include "retropp/audio_system.h"
 #include "retropp/clock.h"
 #include "retropp/draw_state.h"
 #include "retropp/engine_config.h"
@@ -21,6 +26,7 @@
 #include "retropp/windowed_host.h"
 
 #include "assets/assets.h"
+#include "audio/cues.h"
 #include "config/config.h"
 #include "game/sim.h"
 #include "input/input.h"
@@ -39,18 +45,21 @@ int main() {
 
     retropp::SteadyClock clock;
     retropp::SdlPlatform platform;
+    retropp::AudioSystem audio{retropp::AudioKind::Pcm};  // after the platform, which starts SDL's audio
     retropp::Renderer renderer{platform.device(), platform.sdlWindow()};
     retropp::RunLoop loop{clock};
     platform.actions(zorlduh::actionMap());
 
+    const zorlduh::Cues cues = zorlduh::registerCues();
     const zorlduh::Assets assets = zorlduh::loadAssets(renderer);
-    const zorlduh::Config config =
-        zorlduh::gameConfig(assets, zorlduh::kView, zorlduh::kAreaDepths, zorlduh::kDialogBox, zorlduh::kMenuBoxes);
+    const zorlduh::Config config = zorlduh::gameConfig(assets, zorlduh::kView, zorlduh::kAreaDepths,
+                                                       zorlduh::kDialogBox, zorlduh::kMenuBoxes, cues);
     zorlduh::GameState state = zorlduh::newGame(config);
     state.screen = zorlduh::Screen::Title;
 
     loop.simTick([&](const retropp::InputState& in) {
         zorlduh::tick(state, zorlduh::readInput(in), config);
+        zorlduh::playCues(state.events, cues, audio);
     });
 
     // The actors' sprites with the sword and the hero's flicker put in.
