@@ -3,7 +3,7 @@
 `WindowKit` draws a box of any size from a sheet of border pieces, puts a game's sprites inside it as
 one layer, opens and closes it over time — growing, clipped, squashed, faded or slid — and runs a message
 box: a passage wrapped and paged to the box, typed out a character at a time, with an arrow while another
-page follows. It is for games on the
+page follows, reporting a sound the game gives it for each thing it does. It is for games on the
 [Polyrhythm](https://github.com/RetroPlusPlus/Polyrhythm) engine, and builds on the LayerKit and TextKit
 modules.
 
@@ -15,8 +15,9 @@ const WindowKit::Border border{.sheet = borderSheet, .palette = borderColors};
 const retropp::IntRect room = WindowKit::inside(box, border);
 dialog.open("Welcome to the meadow.", {.width = room.width, .height = room.height}, font);
 
-// Each tick.
-dialog.advance(confirmPressed);
+// Each tick, playing the sound the game gave it for what the tick did.
+const WindowKit::DialogStep step = dialog.advance(confirmPressed);
+if (step.sound) { audio.play(*step.sound); }
 
 // Each frame.
 frame.layers.push_back(WindowKit::DialogBox("message", kMessageZ, box, border, font, dialog));
@@ -31,6 +32,7 @@ frame.layers.push_back(WindowKit::DialogBox("message", kMessageZ, box, border, f
 | `Animation`, `Phase` | a window opening and closing over time: how far open it is | [docs/animation.md](docs/animation.md#animation) |
 | `Grow`, `Clip`, `Squash`, `Fade`, `Slide`, `Style`, `Animate` | the styles a window opens and closes in | [docs/animation.md](docs/animation.md#the-styles) |
 | `Dialog` | a message being read: its box opening and closing, its pages, the page up, how much is typed | [docs/dialog.md](docs/dialog.md#dialog) |
+| `DialogSounds`, `DialogStep` | the sounds a message asks for; what a tick did, and its sound | [docs/dialog.md](docs/dialog.md#sounds) |
 | `DialogText`, `DialogArrow`, `DialogBox` | the page, the arrow, and the whole message box | [docs/dialog.md](docs/dialog.md#drawing-a-message) |
 
 The module is header-only, depends on the engine (`retropp::engine`), LayerKit (`LayerKit::LayerKit`) and
@@ -68,13 +70,13 @@ modules/WindowKit/
     window.h                        Window
     animation.h                     Phase, Animation
     animate.h                       Grow, Clip, Squash, Fade, Slide, middle, Style, Animated, Animate
-    dialog.h                        Dialog
+    dialog.h                        DialogSounds, DialogStep, Dialog
     dialog_box.h                    DialogText, DialogArrow, DialogBox
   examples/getting_started.cpp      the getting-started program
-  examples/assets/                  its border sheet, font sheet and palette images
+  examples/assets/                  its border sheet, font sheet, palette images, and tones
   docs/                             the guide
 ```
 
-`border.h`, `animation.h` and `dialog.h` build no draw type, so a game's simulation can hold a `Border`,
+`border.h`, `animation.h`, and `dialog.h` build no draw type and hold each sound as an id the game plays, so a game's simulation can hold a `Border`,
 an `Animation` and a `Dialog`. `box.h`, `animate.h`, `window.h` and `dialog_box.h` return sprites, regions,
 transforms and layers.

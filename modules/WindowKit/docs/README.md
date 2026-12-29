@@ -5,7 +5,7 @@ Polyrhythm engine. Every page is written against the shipped headers in `include
 
 **New here? Start with [getting-started.md](getting-started.md)**: a complete program, a window you
 resize a pixel at a time and a message box opening in a style you pick and typing out a three-page
-message, explained part by part. Then read [concepts.md](concepts.md) for the model,
+message with a tone for each thing it does, explained part by part. Then read [concepts.md](concepts.md) for the model,
 [window.md](window.md), [animation.md](animation.md) and [dialog.md](dialog.md) for every type and rule,
 and [how-to.md](how-to.md) for recipes.
 
@@ -32,11 +32,13 @@ What the module takes care of:
   once it is open;
 - a message: its box opened and closed, its text wrapped to the room inside the box, cut into pages,
   typed out, with a blinking arrow while a page follows, and one confirm finishing whatever is in
-  progress.
+  progress;
+- the sound for each thing a message does — its box opening, a glyph typed, a page shown whole or
+  turned, the close beginning — reported from each tick for the game to play.
 
 What stays with the game: the border sheets and their palettes, the font, where a window goes and how
 big it is, the depth it is drawn at, how long a window takes to open and close and the style it does it
-in, what a message says, and which button confirms.
+in, what a message says, which button confirms, and the sounds and the audio system that plays them.
 
 ## Index
 
@@ -44,9 +46,9 @@ in, what a message says, and which button confirms.
 
 | Page | Covers |
 |---|---|
-| [getting-started.md](getting-started.md) | A complete program, a window resized a pixel at a time with its size and the message box's style written inside, and a message box opening and closing in six styles with a three-page message, built as `WindowKit-example-getting-started`, explained part by part |
-| [concepts.md](concepts.md) | A border is a sheet of pieces; a box is a rectangle and the pieces laid into it; the cut and why any size works; keys by place and size; a window is one layer; an animation is state and a style is a function; a message is state the tick advances and components that read it; where each part lives in a game |
-| [how-to.md](how-to.md) | Recipes: a HUD panel, a window that hugs its text, a box with no fill, two windows stacked, a message the player cannot skip, another confirm button, a border of larger pieces, several borders, a portrait beside a message, closing a message from the game, a window that grows from a corner, a window that slides in from the bottom of the screen, a window that pops, the same style on every window, skipping an opening |
+| [getting-started.md](getting-started.md) | A complete program, a window resized a pixel at a time with its size and the message box's style written inside, and a message box opening and closing in six styles with a three-page message and its tones, built as `WindowKit-example-getting-started`, explained part by part |
+| [concepts.md](concepts.md) | A border is a sheet of pieces; a box is a rectangle and the pieces laid into it; the cut and why any size works; keys by place and size; a window is one layer; an animation is state and a style is a function; a message is state the tick advances and components that read it, and the sounds it reports; where each part lives in a game |
+| [how-to.md](how-to.md) | Recipes: a HUD panel, a window that hugs its text, a box with no fill, two windows stacked, a message the player cannot skip, another confirm button, a border of larger pieces, several borders, a portrait beside a message, closing a message from the game, a typing sound and a page-turn sound, a window that grows from a corner, a window that slides in from the bottom of the screen, a window that pops, the same style on every window, skipping an opening |
 
 ### Reference
 
@@ -54,7 +56,7 @@ in, what a message says, and which button confirms.
 |---|---|---|
 | [window.md](window.md) | `Piece`, `kArrowSlot`, `Border`, `thickness`, `inside`, `Box`, `Window` | `border.h`, `box.h`, `window.h` |
 | [animation.md](animation.md) | `Phase`, `Animation`, `Grow`, `Clip`, `Squash`, `Fade`, `Slide`, `middle`, `Style`, `Animated`, `Animate`, `Window` with an animation | `animation.h`, `animate.h`, `window.h` |
-| [dialog.md](dialog.md) | `Dialog`, `DialogText`, `DialogArrow`, `DialogBox` | `dialog.h`, `dialog_box.h` |
+| [dialog.md](dialog.md) | `DialogSounds`, `DialogStep`, `Dialog` (with `Dialog::sounds`), `DialogText`, `DialogArrow`, `DialogBox` | `dialog.h`, `dialog_box.h` |
 
 ## Coverage
 
@@ -74,7 +76,7 @@ in, what a message says, and which button confirms.
 | A message's box opening and closing, a confirm finishing either | available | dialog.md |
 | An arrow blinking while another page follows | available | dialog.md |
 | Any number of borders in one game | available | how-to.md |
-| Sound on opening or closing | not provided | — |
+| Play a sound as a message opens, types, shows or turns a page, and closes | available — the game plays `DialogStep::sound` | dialog.md, how-to.md |
 | A cursor, choices and menus | not provided | — |
 | Edges drawn from several alternating pieces | not provided | — |
 | A title on the border | not provided | — |

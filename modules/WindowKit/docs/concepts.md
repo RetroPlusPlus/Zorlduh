@@ -121,6 +121,11 @@ it every frame.
 The room `open` is given is the room the box will draw the text in, `inside(box, border)`, so the pages
 the dialog cut are the pages the box has room for.
 
+A `Dialog` holds the sounds the game gives it — `retropp::AudioId`s in its `DialogSounds` — and the
+`DialogStep` its `advance` returns names the one for what the tick did: the box opening, a glyph typed, a
+page shown or turned, the close beginning. The game plays it on its own `retropp::AudioSystem`, so the
+dialog stays a value in the game's state and the playing stays with the game's audio.
+
 ## Why the page is in a glyph's key
 
 Each glyph of a page is keyed `"<key>:<page>:<n>"`, by its page and its position on the page. When a page
@@ -133,6 +138,8 @@ was. Within a page a glyph keeps its key as more of the page is typed.
 |---|---|
 | The border sheets, their palettes and the font | loaded once, with the game's other assets |
 | A `Dialog` | the game's state, advanced by the tick |
+| The sounds a `Dialog` is given | registered on the engine's `AudioLibrary` once at startup |
+| Playing `DialogStep::sound` | the game's audio system, from the tick or from the events it reports |
 | An `Animation` for a window the game draws itself | the game's state, advanced by the tick |
 | How long a window takes to open and close | the game's config, set on the animation |
 | Which button confirms, and when a message opens | the game's tick |

@@ -10,6 +10,7 @@ Recipes for things a game does with menus. Each is written against the headers i
 - [Changing a label while a menu is open](#changing-a-label-while-a-menu-is-open)
 - [An icon beside each label](#an-icon-beside-each-label)
 - [A window style from a game setting](#a-window-style-from-a-game-setting)
+- [A sound for every move, and an item's own](#a-sound-for-every-move-and-an-items-own)
 - [Reacting to a move or a refusal](#reacting-to-a-move-or-a-refusal)
 - [Two menus in one game](#two-menus-in-one-game)
 
@@ -124,14 +125,68 @@ const MenuKit::Look look{.border = border, .font = font, .style = styleOf(state.
 
 A style changed while a window is closing takes effect from the next frame.
 
-## Reacting to a move or a refusal
+## A sound for every move, and an item's own
 
-`Step` reports each on the tick it happens; play a sound, shake the window, show a note.
+Give the first menu a sound for each thing a tick does, and an item a sound of its own where that item
+sounds different. Here up plays a rising note and down a falling one, the cursor arriving on the disabled
+CONTINUE plays a dull note, and START plays a fanfare:
 
 ```cpp
-if (step.moved) { audio.play(kTick); }
-if (step.refused) { audio.play(kBuzz); }
+const MenuKit::MenuConfig title{
+    .box = titleBox,
+    .closesOnCancel = false,
+    .sounds = {.up = rising, .down = falling, .stopped = thud, .chosen = chime, .refused = buzz,
+               .opened = whoosh, .cancelled = back, .closed = click},
+    .items = {{.label = "START", .value = Choice::Start, .sounds = {.chosen = fanfare}},
+              {.label = "CONTINUE", .value = Choice::Continue, .enabled = false, .sounds = {.landed = dull}},
+              {.label = "OPTIONS", .opens = optionsMenu}},
+};
 ```
+
+| Name | What it is |
+|---|---|
+| `titleBox` | the window's `retropp::IntRect` |
+| `rising` … `click`, `fanfare`, `dull` | `retropp::AudioId`s the game registered at startup |
+| `Choice` | the game's enumeration of what its items are |
+| `optionsMenu` | the `MenuKit::MenuConfig` OPTIONS opens |
+
+Each sound is one `registerAudio` call on the engine's `AudioLibrary`, made once:
+
+```cpp
+const retropp::AudioId rising = retropp::AudioLibrary::instance().registerAudio(
+    "assets/audio/sfx/menu-up.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::Embed);
+```
+
+`optionsMenu` leaves its sounds empty, so it plays the title menu's. Give it a field of its own to sound
+different there; the fields it leaves empty still come from beneath. Each tick, play the step's sound, as
+the next recipe shows.
+
+Watch for:
+
+- An item's `chosen` plays in place of the opened menu's `opened` when the item opens a menu.
+- `stopped` plays once a hold. Left and right in a menu of one column report it too: a menu of one column
+  has one column to move in.
+- The cursor arriving on CONTINUE plays `dull` in place of `rising` or `falling`, and confirm there plays
+  `buzz`, the menu's `refused`; give CONTINUE a `refused` of its own to change that.
+
+[Sounds](menu.md#sounds) lists which sound each tick reports.
+
+## Reacting to a move or a refusal
+
+`Step` reports each thing on the tick it happens, and `step.sound` is the sound the config names for it.
+Play it, and react to the flags for anything more — shake the window, show a note:
+
+```cpp
+if (step.sound) {
+    audio.play(*step.sound);
+}
+if (step.refused) {
+    state.shake = 8;
+}
+```
+
+`audio` is the game's `retropp::AudioSystem`, and `state.shake` the game's own count of ticks to shake
+the window for.
 
 ## Two menus in one game
 

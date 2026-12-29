@@ -46,6 +46,8 @@ struct Step {
     bool opened = false;              // confirm opened a menu over the one on top
     bool cancelled = false;           // cancel started closing the menu on top
     bool closed = false;              // the last window has closed: nothing is showing
+    bool stopped = false;             // a direction left the cursor where it was; once for each hold
+    std::optional<retropp::AudioId> sound;  // the sound for what the tick did, from the config's sounds
 };
 
 namespace detail {
@@ -162,6 +164,104 @@ enum class Direction : std::uint8_t { Up, Down, Left, Right };
     return std::min(top, rowCount(config) - showing);
 }
 
+// The config of the menu open at `level` of `levels`, as configOf (below) works it out.
+[[nodiscard]] inline const MenuConfig& configAt(const MenuConfig& root, std::span<const Level> levels,
+                                                std::size_t level) {
+    if (level >= levels.size()) {
+        throw std::out_of_range("MenuKit::configOf: no menu is open at that level");
+    }
+    const MenuConfig* config = &root;
+    for (std::size_t n = 1; n <= level; ++n) {
+        const std::size_t from = levels[n].from;
+        if (from >= config->items.size() || !config->items[from].opens) {
+            throw std::out_of_range("MenuKit::configOf: the config no longer holds the menus open");
+        }
+        config = &*config->items[from].opens;
+    }
+    return *config;
+}
+
+// The sound `field` names for the menu open at `level`: its own, else that of the nearest menu beneath
+// it that names one.
+[[nodiscard]] inline std::optional<retropp::AudioId> inherited(const MenuConfig& root, std::span<const Level> levels,
+                                                               std::size_t level,
+                                                               std::optional<retropp::AudioId> MenuSounds::*field) {
+    for (std::size_t n = level + 1; n-- > 0;) {
+        if (const std::optional<retropp::AudioId>& sound = configAt(root, levels, n).sounds.*field) {
+            return sound;
+        }
+    }
+    return std::nullopt;
+}
+
+// The field of MenuSounds for a move in `direction`.
+[[nodiscard]] constexpr std::optional<retropp::AudioId> MenuSounds::*soundFor(Direction direction) noexcept {
+    switch (direction) {
+        case Direction::Up:
+            return &MenuSounds::up;
+        case Direction::Down:
+            return &MenuSounds::down;
+        case Direction::Left:
+            return &MenuSounds::left;
+        case Direction::Right:
+            return &MenuSounds::right;
+    }
+    return &MenuSounds::up;
+}
+
+// The sound for what the tick's press or repeat did, by `step`, with `levels` the menus open before the
+// closed windows are taken off and `direction` the direction read.
+[[nodiscard]] inline std::optional<retropp::AudioId> pressSound(const MenuConfig& root, std::span<const Level> levels,
+                                                                const Step& step,
+                                                                std::optional<Direction> direction) {
+    if (levels.empty()) {
+        return std::nullopt;
+    }
+    const std::size_t top = levels.size() - 1;
+    if (step.opened) {
+        const Item& item = configAt(root, levels, top - 1).items[levels[top].from];
+        return item.sounds.chosen ? item.sounds.chosen : inherited(root, levels, top, &MenuSounds::opened);
+    }
+    if (step.cancelled) {
+        return inherited(root, levels, top, &MenuSounds::cancelled);
+    }
+    if (step.stopped) {
+        return inherited(root, levels, top, &MenuSounds::stopped);
+    }
+    const MenuConfig& config = configAt(root, levels, top);
+    if (config.items.empty()) {
+        return std::nullopt;
+    }
+    const Item& item = config.items[levels[top].cursor];
+    if (step.moved && direction) {
+        return item.sounds.landed ? item.sounds.landed : inherited(root, levels, top, soundFor(*direction));
+    }
+    if (step.chosen) {
+        return item.sounds.chosen ? item.sounds.chosen : inherited(root, levels, top, &MenuSounds::chosen);
+    }
+    if (step.refused) {
+        return item.sounds.refused ? item.sounds.refused : inherited(root, levels, top, &MenuSounds::refused);
+    }
+    return std::nullopt;
+}
+
+// The one sound for a tick: the first that names a sound of what the press or the repeat did, the
+// first menu's `opened` on the first advance after open(), and the first menu's `closed`.
+[[nodiscard]] inline std::optional<retropp::AudioId> soundOf(const MenuConfig& root, std::span<const Level> levels,
+                                                             const Step& step, std::optional<Direction> direction,
+                                                             bool justOpened) {
+    if (std::optional<retropp::AudioId> sound = pressSound(root, levels, step, direction)) {
+        return sound;
+    }
+    if (justOpened && root.sounds.opened) {
+        return root.sounds.opened;
+    }
+    if (step.closed) {
+        return root.sounds.closed;
+    }
+    return std::nullopt;
+}
+
 }  // namespace detail
 
 // The menus open, the first at the bottom: a value in a game's state. Advanced once per tick with the
@@ -169,8 +269,8 @@ enum class Direction : std::uint8_t { Up, Down, Left, Right };
 class Menu {
 public:
     // Opens the first menu: one level, the cursor on item 0 and the first row showing, its window opening
-    // with a copy of `config.animation`. Nothing while a menu is showing, and nothing when `config` has
-    // no items.
+    // with a copy of `config.animation`. The next advance reports the first menu's `opened` sound. Nothing
+    // while a menu is showing, and nothing when `config` has no items.
     void open(const MenuConfig& config) {
         if (showing() || config.items.empty()) {
             return;
@@ -178,6 +278,7 @@ public:
         levels_.push_back(Level{.animation = config.animation});
         levels_.back().animation.open();
         closingAll_ = false;
+        justOpened_ = true;
         repeat_.reset();
     }
 
@@ -206,13 +307,16 @@ public:
     // Otherwise, by the window on top: while it opens, `confirm` opens it at once; while it closes,
     // `confirm` closes it at once; once open, exactly one of cancel, confirm or a direction is read, in
     // that order. Then every closed window on top is taken off, and `closed` is reported when none is
-    // left. Nothing while no menu is showing. Throws std::out_of_range when `config` no longer holds
-    // the menus open (configOf).
+    // left. `sound` is the sound for what the tick did (MenuSounds, ItemSounds). Nothing while no menu is
+    // showing. Throws std::out_of_range when `config` no longer holds the menus open (configOf).
     Step advance(const MenuConfig& config, const MenuInput& input) {
         Step step;
         if (!showing()) {
             return step;
         }
+        const bool justOpened = justOpened_;
+        justOpened_ = false;
+        std::optional<detail::Direction> direction;
         for (Level& level : levels_) {
             level.animation.advance();
         }
@@ -231,17 +335,20 @@ public:
                     }
                     break;
                 case WindowKit::Phase::Open:
-                    readOpen(config, input, step);
+                    direction = readOpen(config, input, step);
                     break;
                 case WindowKit::Phase::Closed:
                     break;
             }
         }
+        step.closed = std::all_of(levels_.begin(), levels_.end(), [](const Level& level) {
+            return level.animation.phase() == WindowKit::Phase::Closed;
+        });
+        step.sound = detail::soundOf(config, levels_, step, direction, justOpened);
         while (!levels_.empty() && levels_.back().animation.phase() == WindowKit::Phase::Closed) {
             levels_.pop_back();
         }
         if (levels_.empty()) {
-            step.closed = true;
             closingAll_ = false;
             repeat_.reset();
         }
@@ -255,40 +362,32 @@ public:
     [[nodiscard]] std::span<const Level> levels() const noexcept { return levels_; }
 
 private:
-    // A direction held since it was pressed, the ticks since, and how many menus were open then.
+    // A direction held since it was pressed, the ticks since, how many menus were open then, and whether
+    // it has left the cursor in place since it last moved it.
     struct Held {
         detail::Direction direction;
         std::uint64_t ticks = 0;
         std::size_t depth = 0;
+        bool blocked = false;
     };
 
-    void readOpen(const MenuConfig& root, const MenuInput& input, Step& step);
+    // Reads the input for the open menu on top into `step`, and returns the direction read, if one was.
+    std::optional<detail::Direction> readOpen(const MenuConfig& root, const MenuInput& input, Step& step);
 
     std::vector<Level> levels_;
     std::optional<Held> repeat_;
     bool closingAll_ = false;
+    bool justOpened_ = false;
 };
 
 // The config of the menu open at `level`: `root` for the first, and for each one above it the menu
 // opened by item `from` of the one beneath. Throws std::out_of_range for a level `menu` does not have,
 // or a path through the tree that no longer leads to a menu.
 [[nodiscard]] inline const MenuConfig& configOf(const MenuConfig& root, const Menu& menu, std::size_t level) {
-    const std::span<const Level> levels = menu.levels();
-    if (level >= levels.size()) {
-        throw std::out_of_range("MenuKit::configOf: no menu is open at that level");
-    }
-    const MenuConfig* config = &root;
-    for (std::size_t n = 1; n <= level; ++n) {
-        const std::size_t from = levels[n].from;
-        if (from >= config->items.size() || !config->items[from].opens) {
-            throw std::out_of_range("MenuKit::configOf: the config no longer holds the menus open");
-        }
-        config = &*config->items[from].opens;
-    }
-    return *config;
+    return detail::configAt(root, menu.levels(), level);
 }
 
-inline void Menu::readOpen(const MenuConfig& root, const MenuInput& input, Step& step) {
+inline std::optional<detail::Direction> Menu::readOpen(const MenuConfig& root, const MenuInput& input, Step& step) {
     const std::size_t depth = levels_.size();
     const MenuConfig& config = configOf(root, *this, depth - 1);
     Level& top = levels_.back();
@@ -301,13 +400,13 @@ inline void Menu::readOpen(const MenuConfig& root, const MenuInput& input, Step&
             top.animation.close();
             step.cancelled = true;
         }
-        return;
+        return std::nullopt;
     }
 
     if (input.confirm) {
         repeat_.reset();
         if (config.items.empty()) {
-            return;
+            return std::nullopt;
         }
         const Item& item = config.items[top.cursor];
         if (!item.enabled) {
@@ -322,7 +421,7 @@ inline void Menu::readOpen(const MenuConfig& root, const MenuInput& input, Step&
         } else if (item.value) {
             step.chosen = item.value;
         }
-        return;
+        return std::nullopt;
     }
 
     std::optional<detail::Direction> direction = detail::firstOf(input.pressed);
@@ -331,24 +430,31 @@ inline void Menu::readOpen(const MenuConfig& root, const MenuInput& input, Step&
     } else if (repeat_ && repeat_->depth == depth && detail::holds(input.held, repeat_->direction)) {
         const std::uint64_t every = detail::everyLength(config.repeat);
         if (every == 0) {
-            return;
+            return std::nullopt;
         }
         const std::uint64_t delay = detail::delayLength(config.repeat);
         const std::uint64_t first = delay != 0 ? delay : every;
         const std::uint64_t ticks = ++repeat_->ticks;
         if (ticks < first || (ticks - first) % every != 0) {
-            return;
+            return std::nullopt;
         }
         direction = repeat_->direction;
     } else {
         repeat_.reset();
-        return;
+        return std::nullopt;
     }
 
     const std::size_t from = top.cursor;
     top.cursor = detail::moved(config, from, *direction);
     top.top = detail::settled(config, top.cursor, top.top);
     step.moved = top.cursor != from;
+    if (step.moved) {
+        repeat_->blocked = false;
+    } else if (!repeat_->blocked) {
+        step.stopped = true;
+        repeat_->blocked = true;
+    }
+    return direction;
 }
 
 // The cell of `item` in the menu `config` with `level` open: the room the border leaves inside the box,

@@ -1,13 +1,20 @@
 // A complete program built on the MenuKit module: a line across the top saying what the last tick
-// reported, and a menu that cancel does not close — PLAY; LOAD, which cannot be chosen; COLORS, opening
-// six colors three across; NUMBERS, opening ONE to TWELVE four at a time in pages; and LETTERS, opening
-// ALPHA to HOTEL three at a time, scrolling and stopping at either end. Each window opens and closes over
-// 200 ms, and a direction held moves the cursor again after 400 ms, then every 100 ms.
+// reported, a line beneath it naming the last sound played, and a menu that cancel does not close —
+// PLAY, which closes the menu; LOAD, which cannot be chosen; COLORS, opening six colors three across;
+// NUMBERS, opening ONE to TWELVE four at a time in pages; and LETTERS, opening ALPHA to HOTEL three at a
+// time, scrolling and stopping at either end. Each window opens and closes over 200 ms, and a direction
+// held moves the cursor again after 400 ms, then every 100 ms. With the menu closed, confirm opens it
+// again.
+//
+// Every menu sounds the first menu's tones: one for each direction, one for a direction that leaves the
+// cursor where it was, and one each for a choice, a refusal, a menu opening, a cancel, and the last
+// window closing. LOAD has its own tone for the cursor arriving on it, and PLAY its own for being chosen.
 //
 // The arrow keys, WASD or a pad's directions move the cursor; Z, Space, Return or a pad's A button
 // confirms; X, Backspace or a pad's B button cancels. The border is assets/border.png, a sheet of nine box
 // pieces and an arrow; the font is assets/font.png; their colors are the palette images in
-// assets/palettes/. docs/getting-started.md walks through it part by part.
+// assets/palettes/; the tones are the WAV files in assets/sfx/. docs/getting-started.md walks through it
+// part by part.
 
 #include <chrono>
 #include <cstdint>
@@ -21,6 +28,9 @@
 #include <utility>
 #include <vector>
 
+#include "retropp/asset_policy.h"
+#include "retropp/audio_library.h"
+#include "retropp/audio_system.h"
 #include "retropp/clock.h"
 #include "retropp/draw_state.h"
 #include "retropp/engine_config.h"
@@ -69,6 +79,22 @@ retropp::PaletteId loadPalette(retropp::Renderer& renderer, const std::string& n
     return renderer.uploadPalette(std::span<const retropp::Rgba16>(colors));
 }
 
+// A registered sound, with the name the program shows when it plays.
+struct Tone {
+    retropp::AudioId id;
+    std::string_view name;
+};
+
+// The name of the tone `id` is, from `tones`.
+std::string_view nameOf(std::span<const Tone> tones, retropp::AudioId id) {
+    for (const Tone& tone : tones) {
+        if (tone.id == id) {
+            return tone.name;
+        }
+    }
+    return {};
+}
+
 }  // namespace
 
 int main() {
@@ -77,10 +103,12 @@ int main() {
         .window = {.title = "MenuKit — getting started"},
         .timing = retropp::TimingProfile{.tickPeriodNs = retropp::TickPeriodNs::Hz60},
         .enhancements = {.windowScale = 4},
+        .assetRoot = MENUKIT_EXAMPLE_ASSETS,  // where the tones' paths are read from
     });
 
     retropp::SteadyClock clock;
     retropp::SdlPlatform platform;
+    retropp::AudioSystem audio{retropp::AudioKind::Pcm};  // after the platform, which starts SDL's audio
     retropp::Renderer renderer{platform.device(), platform.sdlWindow()};
     retropp::RunLoop loop{clock};
     retropp::ActionMap actions{
@@ -155,27 +183,73 @@ int main() {
     root.items.push_back(MenuKit::Item{.label = "NUMBERS", .opens = std::move(numbers)});
     root.items.push_back(MenuKit::Item{.label = "LETTERS", .opens = std::move(letters)});
 
-    // The program's state: the open menus, and what the last tick reported.
+    // The tones, one registration to a statement, read from assets/sfx/ when each first plays.
+    retropp::AudioLibrary& library = retropp::AudioLibrary::instance();
+    const Tone up{library.registerAudio("sfx/up.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "UP"};
+    const Tone down{library.registerAudio("sfx/down.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "DOWN"};
+    const Tone left{library.registerAudio("sfx/left.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "LEFT"};
+    const Tone right{library.registerAudio("sfx/right.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "RIGHT"};
+    const Tone stopped{library.registerAudio("sfx/stopped.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "STOPPED"};
+    const Tone chosen{library.registerAudio("sfx/chosen.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "CHOSEN"};
+    const Tone refused{library.registerAudio("sfx/refused.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "REFUSED"};
+    const Tone opened{library.registerAudio("sfx/opened.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "OPENED"};
+    const Tone cancelled{library.registerAudio("sfx/cancelled.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "CANCELLED"};
+    const Tone closed{library.registerAudio("sfx/closed.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "CLOSED"};
+    const Tone loadLanded{library.registerAudio("sfx/load-landed.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "LOAD-LANDED"};
+    const Tone playChosen{library.registerAudio("sfx/play-chosen.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "PLAY-CHOSEN"};
+    const std::vector<Tone> tones{up, down, left, right, stopped, chosen, refused, opened, cancelled, closed,
+                                  loadLanded, playChosen};
+
+    // The first menu's sounds are every menu's; LOAD and PLAY each have one of their own.
+    root.sounds = {.up = up.id, .down = down.id, .left = left.id, .right = right.id, .stopped = stopped.id,
+                   .chosen = chosen.id, .refused = refused.id, .opened = opened.id, .cancelled = cancelled.id,
+                   .closed = closed.id};
+    root.items[0].sounds.chosen = playChosen.id;
+    root.items[1].sounds.landed = loadLanded.id;
+
+    // The program's state: the open menus, what the last tick reported, and the last sound played.
     MenuKit::Menu open;
     open.open(root);
     std::string status;
+    std::string_view sound;
     loop.simTick([&](const retropp::InputState& input) {
-        const MenuKit::Step step = open.advance(
-            root, MenuKit::readMenuInput(input, {.up = Action::Up, .down = Action::Down, .left = Action::Left,
-                                                 .right = Action::Right, .confirm = Action::Confirm,
-                                                 .cancel = Action::Cancel}));
+        const MenuKit::MenuInput menuInput = MenuKit::readMenuInput(
+            input, {.up = Action::Up, .down = Action::Down, .left = Action::Left, .right = Action::Right,
+                    .confirm = Action::Confirm, .cancel = Action::Cancel});
+        if (!open.showing()) {
+            if (menuInput.confirm) {
+                open.open(root);
+            }
+            return;
+        }
+        const MenuKit::Step step = open.advance(root, menuInput);
+        if (step.sound) {
+            audio.play(*step.sound);
+            sound = nameOf(tones, *step.sound);
+        }
         if (step.chosen) {
             status = "CHOSE " + labels[step.chosen->id];
         } else if (step.refused) {
             status = "REFUSED";
         } else if (step.cancelled) {
             status = "CANCELLED";
+        } else if (step.stopped) {
+            status = "STOPPED";
+        } else if (step.opened) {
+            status = "OPENED";
+        } else if (step.closed) {
+            status = "CLOSED";
+        }
+        if (step.chosen && step.chosen == root.items[0].value) {
+            open.close();  // PLAY
         }
     });
 
     retropp::FrameDrawState frame;
     loop.renderLoop([&] {
-        frame.layers = {LayerKit::SpriteLayer("status", 0, {TextKit::Text("status", status, {.x = 8, .y = 8}, font)})};
+        frame.layers = {LayerKit::SpriteLayer("status", 0,
+                                              {TextKit::Text("status", status, {.x = 8, .y = 8}, font),
+                                               TextKit::Text("sound", sound, {.x = 8, .y = 16}, font)})};
         for (retropp::DrawLayer& layer : MenuKit::MenuWindows("menu", 1, root, open, look)) {
             frame.layers.push_back(std::move(layer));
         }

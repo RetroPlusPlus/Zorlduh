@@ -14,7 +14,8 @@ option(WINDOWKIT_BUILD_EXAMPLES "Build the WindowKit module's example programs" 
 if(WINDOWKIT_BUILD_EXAMPLES)
     add_executable(WindowKit-example-getting-started examples/getting_started.cpp)
     target_link_libraries(WindowKit-example-getting-started PRIVATE WindowKit::WindowKit)
-    # The example reads its border, font and palettes from examples/assets/ in this directory.
+    # The example reads its border, font, palettes, and the tones in sfx/ from examples/assets/ in this
+    # directory.
     target_compile_definitions(WindowKit-example-getting-started PRIVATE
         WINDOWKIT_EXAMPLE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/examples/assets")
     if(MSVC)

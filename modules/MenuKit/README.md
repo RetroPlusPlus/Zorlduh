@@ -2,14 +2,15 @@
 
 `MenuKit` runs menus — a tree of items the game declares once, a cursor the player moves, pages or
 scrolling when a menu holds more than it shows, menus opening over menus — from one call per tick that
-reports what was chosen, and draws every open menu as a window. It is for games on the
-[Polyrhythm](https://github.com/RetroPlusPlus/Polyrhythm) engine, and builds on the LayerKit, TextKit and
-WindowKit modules.
+reports what was chosen and the sound for what happened, and draws every open menu as a window. It is
+for games on the [Polyrhythm](https://github.com/RetroPlusPlus/Polyrhythm) engine, and builds on the
+LayerKit, TextKit, and WindowKit modules.
 
 ```cpp
 // What the menu is, declared once.
 const MenuKit::MenuConfig pause{
     .box = {.x = 8, .y = 24, .width = 88, .height = 48},
+    .sounds = {.up = rising, .down = falling, .chosen = chime},
     .items = {{.label = "RESUME", .value = Choice::Resume},
               {.label = "OPTIONS", .opens = optionsMenu},
               {.label = "QUIT", .value = Choice::Quit}},
@@ -18,6 +19,7 @@ const MenuKit::MenuConfig pause{
 // When it is wanted, and each tick.
 menu.open(pause);
 const MenuKit::Step step = menu.advance(pause, MenuKit::readMenuInput(input, actions));
+if (step.sound) { audio.play(*step.sound); }
 if (step.chosen == MenuKit::Value{Choice::Resume}) { menu.close(); }
 
 // Each frame.
@@ -29,7 +31,8 @@ for (retropp::DrawLayer& layer : MenuKit::MenuWindows("pause", kMenuZ, pause, me
 | Piece | What it is | Page |
 |---|---|---|
 | `MenuConfig`, `Item`, `Value`, `Overflow`, `Repeat` | a menu as the game declares it: its window, its grid, its items | [docs/menu.md](docs/menu.md#the-config) |
-| `Menu`, `Level`, `Step` | the menus open, their cursors, rows showing and windows; what a tick did | [docs/menu.md](docs/menu.md#menu) |
+| `MenuSounds`, `ItemSounds` | the sounds a menu and an item ask for, one for each thing a tick can do | [docs/menu.md](docs/menu.md#sounds) |
+| `Menu`, `Level`, `Step` | the menus open, their cursors, rows showing, and windows; what a tick did, and its sound | [docs/menu.md](docs/menu.md#menu) |
 | `configOf`, `itemBox` | the config of an open menu; the cell an item is drawn in | [docs/menu.md](docs/menu.md#configof-and-itembox) |
 | `MenuInput`, `Directions`, `MenuActions`, `readMenuInput` | what the player asks of a menu, read from the game's own actions | [docs/menu.md](docs/menu.md#input) |
 | `Look` | the border, the fonts and the window style a menu is drawn in | [docs/drawing.md](docs/drawing.md#look) |
@@ -68,13 +71,13 @@ modules/MenuKit/
   CMakeLists.txt                    the MenuKit::MenuKit target and the example option
   include/MenuKit/
     input.h                         Directions, MenuInput, ActionName, MenuActions, readMenuInput
-    menu_config.h                   Value, Overflow, Repeat, MenuConfig, Item
+    menu_config.h                   Value, Overflow, Repeat, MenuSounds, ItemSounds, MenuConfig, Item
     menu.h                          Level, Step, Menu, configOf, itemBox
     menu_windows.h                  Look, MenuItems, MenuCursor, MenuArrows, MenuWindows
   examples/getting_started.cpp      the getting-started program
-  examples/assets/                  its border sheet, font sheet and palette images
+  examples/assets/                  its border sheet, font sheet, palette images, and tones
   docs/                             the guide
 ```
 
-`input.h`, `menu_config.h` and `menu.h` build no draw type, so a game's simulation can hold a
-`MenuConfig` and a `Menu`. `menu_windows.h` returns sprites and layers.
+`input.h`, `menu_config.h`, and `menu.h` build no draw type and hold each sound as an id the game plays, so a game's simulation
+can hold a `MenuConfig` and a `Menu`. `menu_windows.h` returns sprites and layers.

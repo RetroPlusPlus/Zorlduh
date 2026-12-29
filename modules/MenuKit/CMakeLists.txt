@@ -14,7 +14,8 @@ option(MENUKIT_BUILD_EXAMPLES "Build the MenuKit module's example programs" ${PR
 if(MENUKIT_BUILD_EXAMPLES)
     add_executable(MenuKit-example-getting-started examples/getting_started.cpp)
     target_link_libraries(MenuKit-example-getting-started PRIVATE MenuKit::MenuKit)
-    # The example reads its border, font and palettes from examples/assets/ in this directory.
+    # The example reads its border, font, palettes, and the tones in sfx/ from examples/assets/ in this
+    # directory.
     target_compile_definitions(MenuKit-example-getting-started PRIVATE
         MENUKIT_EXAMPLE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/examples/assets")
     if(MSVC)

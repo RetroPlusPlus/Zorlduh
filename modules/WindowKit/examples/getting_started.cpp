@@ -6,9 +6,12 @@
 // closes it at once; pressed again, it opens the message again. S or a pad's B button picks the next
 // style the box opens and closes in: grow, clip, squash, fade, slide, pop.
 //
+// The message sounds as its box opens, as each glyph types, as a page is shown whole, as a page turns,
+// and as the box begins to close; the window's third line names the last sound played.
+//
 // The border is assets/border.png, a sheet of nine box pieces and an arrow; the font is
-// assets/font.png; their colors are the palette images in assets/palettes/. docs/getting-started.md
-// walks through it part by part.
+// assets/font.png; their colors are the palette images in assets/palettes/; the tones are the WAV files
+// in assets/sfx/. docs/getting-started.md walks through it part by part.
 
 #include <algorithm>
 #include <array>
@@ -23,6 +26,9 @@
 #include <string_view>
 #include <vector>
 
+#include "retropp/asset_policy.h"
+#include "retropp/audio_library.h"
+#include "retropp/audio_system.h"
 #include "retropp/clock.h"
 #include "retropp/draw_state.h"
 #include "retropp/engine_config.h"
@@ -94,6 +100,22 @@ retropp::PaletteId loadPalette(retropp::Renderer& renderer, const std::string& n
     return renderer.uploadPalette(std::span<const retropp::Rgba16>(colors));
 }
 
+// A registered sound, with the name the program shows when it plays.
+struct Tone {
+    retropp::AudioId id;
+    std::string_view name;
+};
+
+// The name of the tone `id` is, from `tones`.
+std::string_view nameOf(std::span<const Tone> tones, retropp::AudioId id) {
+    for (const Tone& tone : tones) {
+        if (tone.id == id) {
+            return tone.name;
+        }
+    }
+    return {};
+}
+
 }  // namespace
 
 int main() {
@@ -102,10 +124,12 @@ int main() {
         .window = {.title = "WindowKit — getting started"},
         .timing = retropp::TimingProfile{.tickPeriodNs = retropp::TickPeriodNs::Hz60},
         .enhancements = {.windowScale = 4},
+        .assetRoot = WINDOWKIT_EXAMPLE_ASSETS,  // where the tones' paths are read from
     });
 
     retropp::SteadyClock clock;
     retropp::SdlPlatform platform;
+    retropp::AudioSystem audio{retropp::AudioKind::Pcm};  // after the platform, which starts SDL's audio
     retropp::Renderer renderer{platform.device(), platform.sdlWindow()};
     retropp::RunLoop loop{clock};
     platform.actions(retropp::ActionMap{
@@ -138,14 +162,26 @@ int main() {
     // The room the message has: the message box with the border's thickness taken off each side.
     const retropp::IntRect messageRoom = WindowKit::inside(kMessageBox, border);
 
-    // The program's state: the resizable window's size, the message being read, and the style its box
-    // is drawn in. The dialog is made after setActive, so its animation resolves 300 ms at the
-    // program's 60 Hz: 18 ticks.
+    // The tones, one registration to a statement, read from assets/sfx/ when each first plays.
+    retropp::AudioLibrary& library = retropp::AudioLibrary::instance();
+    const Tone opened{library.registerAudio("sfx/opened.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "OPENED"};
+    const Tone typed{library.registerAudio("sfx/typed.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "TYPED"};
+    const Tone shown{library.registerAudio("sfx/shown.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "SHOWN"};
+    const Tone turned{library.registerAudio("sfx/turned.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "TURNED"};
+    const Tone closing{library.registerAudio("sfx/closing.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "CLOSING"};
+    const std::vector<Tone> tones{opened, typed, shown, turned, closing};
+
+    // The program's state: the resizable window's size, the message being read, the style its box is
+    // drawn in, and the last sound played. The dialog is made after setActive, so its animation
+    // resolves 300 ms at the program's 60 Hz: 18 ticks.
     retropp::PixelSize size{.width = 93, .height = 41};
     WindowKit::Dialog dialog;
     dialog.animation.duration = std::chrono::milliseconds{300};
+    dialog.sounds = {.opened = opened.id, .typed = typed.id, .shown = shown.id, .turned = turned.id,
+                     .closing = closing.id};
     dialog.open(kMessage, {.width = messageRoom.width, .height = messageRoom.height}, font);
     std::size_t style = 0;
+    std::string_view sound;
     loop.simTick([&](const retropp::InputState& input) {
         if (input.justPressed(Action::Style)) {
             style = (style + 1) % kStyles.size();
@@ -169,7 +205,11 @@ int main() {
             }
             return;
         }
-        dialog.advance(next);
+        const WindowKit::DialogStep step = dialog.advance(next);
+        if (step.sound) {
+            audio.play(*step.sound);
+            sound = nameOf(tones, *step.sound);
+        }
     });
 
     retropp::FrameDrawState frame;
@@ -177,7 +217,7 @@ int main() {
         const retropp::IntRect box{.x = kResizableAt.x, .y = kResizableAt.y, .width = size.width, .height = size.height};
         const retropp::IntRect room = WindowKit::inside(box, border);
         const std::string label = std::to_string(size.width) + " X " + std::to_string(size.height) + "\n" +
-                                  std::string(kStyles[style].name);
+                                  std::string(kStyles[style].name) + "\n" + std::string(sound);
         frame.layers = {
             WindowKit::Window("resizable", 0, box, border,
                               {TextKit::Text("resizable:label", label, {.x = room.x, .y = room.y}, font)}),

@@ -80,17 +80,24 @@ Nothing moves the cursor before a window is open, and the tick an opening ends o
 
 ## Step reports; the game decides
 
-`advance` returns a `Step`: the value chosen, and whether confirm was refused, the cursor moved, a menu
-opened over the one on top, cancel started closing one, and the last window closed. Choosing changes
-nothing in the menu. What a choice does is the game's: close the menus, step back one, start play, change
-a setting. `close()` closes every menu, `back()` the one on top.
+`advance` returns a `Step`: the value chosen, and whether confirm was refused, the cursor moved or
+stopped where it was, a menu opened over the one on top, cancel started closing one, and the last window
+closed. Choosing leaves the menu as it is. What a choice does is the game's: close the menus, step back
+one, start play, change a setting. `close()` closes every menu, `back()` the one on top.
+
+A menu holds the sounds the game gives it — `retropp::AudioId`s in each config's `MenuSounds` and each
+item's `ItemSounds` — and `Step::sound` is the one for what the tick did. The game plays it on its own
+`retropp::AudioSystem`, so the menu stays a value in the game's state and the playing stays with the
+game's audio.
 
 ## Where each part lives in a game
 
 | Part | Where |
 |---|---|
 | `MenuConfig` | the game's config, built once — after `EngineConfig::setActive`, so its times resolve at the game's own rate |
+| The sounds in it | registered on the engine's `AudioLibrary` once at startup, before the config is built |
 | `Menu` | the game's state, beside whatever else the tick advances |
 | `readMenuInput` | the input boundary, once per tick |
 | `Menu::advance` and what a `Step` means | the tick |
+| Playing `Step::sound` | the game's audio system, from the tick or from the events it reports |
 | `Look` and `MenuWindows` | a component that returns the menus' layers each frame |
