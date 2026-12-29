@@ -94,4 +94,5 @@ actor slot, sorted among the other actors by the bottom of its box.
 
 ## Open questions / future work
 
-- **A cue for `PickupTaken`,** with the other events' cues, read from the event stream.
+- **`PickupTaken` sounds,** with the other events, played from the event stream after each tick
+  (`sound-cues`).

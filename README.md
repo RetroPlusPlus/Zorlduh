@@ -33,7 +33,9 @@ strip. Shown the pass, the guard steps aside and the gate opens. In the lake two
 player's sword sweeps from its side round to straight ahead and knocks them back, two hits each, and their
 touch takes half a heart and leaves the player flickering and out of reach for a moment. When the last
 heart is gone, a new game starts. The hearts are shown in the HUD strip in half-heart steps, and a fallen
-enemy leaves a heart that gives one back.
+enemy leaves a heart that gives one back. Every swing, hit, kill, touch, and heart taken sounds, as does
+the game over; the menus sound each move, choice, and opening, and a message sounds each letter as it
+types.
 
 ## Progress
 
@@ -83,15 +85,17 @@ enemy leaves a heart that gives one back.
   death and a new game
 - [x] **HUD and pickups** — the hearts in half-heart steps in the HUD strip, and a heart left by every
   fallen enemy
-- [ ] **Sound** — a cue for every game event
+- [x] **Sound** — a sound for each of the fight's events and the game over, for every menu's moves and
+  choices, and for a message as it opens, types, and turns its pages
 
 ## Building
 
 Requirements are the engine's: CMake 3.28+, a C++20 compiler (GCC 13+, Clang 16+, AppleClang 15+ or
 MSVC 19.38+), and the engine's build-time shader toolchain — see the engine's
 [build guide](https://github.com/RetroPlusPlus/Polyrhythm/blob/main/docs/guide/build-and-consume.md).
-The placeholder art under `assets/` is written by `tools/placeholder_art.py` (Python 3);
-`python3 tools/placeholder_art.py --check` confirms the committed files are what it writes.
+The placeholder art and tones under `assets/` are written by `tools/placeholder_art.py` and
+`tools/placeholder_audio.py` (Python 3); `--check` on either confirms the committed files are what it
+writes.
 
 ```sh
 git clone --recurse-submodules https://github.com/RetroPlusPlus/Zorlduh.git

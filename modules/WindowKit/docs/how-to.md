@@ -15,6 +15,7 @@ Recipes built on the module. Each assumes a `border`, a `font` and a frame being
 - [Several borders](#several-borders)
 - [A portrait beside a message](#a-portrait-beside-a-message)
 - [Closing a message from the game](#closing-a-message-from-the-game)
+- [A typing sound and a page-turn sound](#a-typing-sound-and-a-page-turn-sound)
 - [A window that grows from a corner](#a-window-that-grows-from-a-corner)
 - [A window that slides in from the bottom of the screen](#a-window-that-slides-in-from-the-bottom-of-the-screen)
 - [A window that pops](#a-window-that-pops)
@@ -144,6 +145,34 @@ To have it gone on the same tick, close it and confirm, which finishes the closi
 state.dialog.close();
 state.dialog.advance(true);
 ```
+
+## A typing sound and a page-turn sound
+
+Give the dialog a sound for each glyph typed and one for a page turned, and play the sound each tick's
+step names:
+
+```cpp
+state.dialog.sounds = {.typed = blip, .turned = flip};
+
+// Each tick.
+const WindowKit::DialogStep step = state.dialog.advance(input.confirm);
+if (step.sound) {
+    audio.play(*step.sound);
+}
+```
+
+`blip` and `flip` are `retropp::AudioId`s the game registered on the engine's `AudioLibrary`, and `audio`
+is the game's `retropp::AudioSystem`.
+
+Spaces and line breaks type in silence, so the blips follow the words. A confirm that turns the page
+plays `flip` in place of that tick's `blip`. Give `opened`, `shown`, and `closing` sounds the same way;
+[Sounds](dialog.md#sounds) has what each tick reports.
+
+Watch for:
+
+- At two ticks a glyph and 60 Hz, a glyph types every 33 ms. A `typed` sound longer than that plays over
+  the next, since the engine layers each sound it is asked to play.
+- A message opened while another is showing keeps its box as it is, and `opened` stays false.
 
 ## A window that grows from a corner
 

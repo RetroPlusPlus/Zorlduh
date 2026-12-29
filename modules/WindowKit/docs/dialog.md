@@ -3,7 +3,7 @@
 Reference for `dialog.h` and `dialog_box.h`.
 
 ```cpp
-#include "WindowKit/dialog.h"       // Dialog
+#include "WindowKit/dialog.h"       // DialogSounds, DialogStep, Dialog
 #include "WindowKit/dialog_box.h"   // DialogText, DialogArrow, DialogBox
 ```
 
@@ -12,6 +12,7 @@ A `Dialog` is the message; the `Animation` it holds is on [animation.md](animati
 ## Contents
 
 - [Dialog](#dialog)
+- [Sounds](#sounds)
 - [The box opening and closing](#the-box-opening-and-closing)
 - [A message, tick by tick](#a-message-tick-by-tick)
 - [Drawing a message](#drawing-a-message)
@@ -19,14 +20,24 @@ A `Dialog` is the message; the `Animation` it holds is on [animation.md](animati
 ## Dialog
 
 ```cpp
+struct DialogSounds {
+    std::optional<retropp::AudioId> opened, typed, shown, turned, closing;
+};
+
+struct DialogStep {
+    bool opened = false, typed = false, shown = false, turned = false, closing = false;
+    std::optional<retropp::AudioId> sound;
+};
+
 struct Dialog {
     std::uint32_t ticksPerGlyph = 2;
     std::uint32_t arrowBlinkTicks = 16;
     Animation animation;
+    DialogSounds sounds;
 
     void open(std::string_view text, retropp::PixelSize area, const TextKit::Font& font);
     void close() noexcept;
-    void advance(bool confirm);
+    DialogStep advance(bool confirm);
 
     bool showing() const noexcept;
     std::size_t page() const noexcept;
@@ -50,6 +61,8 @@ like anything else there.
   it a length before a message starts — `dialog.animation.duration = std::chrono::milliseconds{150};`, or
   a whole `Animation` assigned — and the box opens and closes over that time. The dialog advances it; a
   game never does.
+- **`sounds`** — the sounds `advance` reports, one for each thing a tick can do ([Sounds](#sounds)); empty
+  by default.
 
 ### open
 
@@ -62,6 +75,9 @@ types from its first character once the box is open.
 Opening while a message is showing replaces its pages, and the box carries on from where it is: an open
 box stays open with the new page typing, and a closing one opens back out. An empty `text` opens nothing
 and leaves the dialog as it was.
+
+When the box was closed or closing as `open` was called, the next `advance` reports `opened`. On a box
+already open or opening, the box goes on as it was and `opened` stays unset.
 
 Hand `open` the size of `inside(box, border)` for the box the message is drawn in, so the pages are the
 pages the box has room for.
@@ -78,11 +94,28 @@ showing. Otherwise the box's animation moves on a tick, and then:
 
 The tick the opening ends on is the page's first tick of typing.
 
+`advance` returns a `DialogStep`: what the tick did, each field set on the tick it happens, and `sound`,
+the one of `sounds` for it. A game that reads only the dialog's state calls `advance` and drops the step.
+
+| Field | Set on the advance when |
+|---|---|
+| `opened` | it is the first advance after an `open` that began an opening: the box was closed or closing as `open` was called |
+| `typed` | the box is open, the page typed on, and the characters shown grew by one to a glyph: a character other than a space or a line break |
+| `shown` | `confirm` showed a page still typing whole |
+| `turned` | `confirm` turned a whole page to the next |
+| `closing` | `confirm` on the last page, whole, began the close; or it is the first advance after a `close` that began a closing |
+
+A confirm that finishes an opening or a closing leaves every field false. The `opened` or `closing` of a
+call is reported by the next advance, also when an instant close has already closed the box.
+
 ### close
 
 Starts the close, as the last page's confirm does: the box closes over its length, and once it has,
 nothing is showing, `pageCount()` is 0 and `text()` is empty. With an instant animation that is at once.
 `close` while the box opens turns the opening into a closing from where it is.
+
+When a message was showing in a box open or opening, the next `advance` reports `closing`. Of an `open`
+and a `close` made between two advances, the later is the one reported.
 
 ### What it reports
 
@@ -99,6 +132,43 @@ nothing is showing, `pageCount()` is 0 and `text()` is empty. With an instant an
 
 Every call answers while the box opens and closes; the components below decide what is drawn then.
 
+## Sounds
+
+`DialogSounds` holds a `retropp::AudioId` the game registered on the engine's `AudioLibrary` for each thing
+a tick can do, or leaves it empty:
+
+| Field | The sound for |
+|---|---|
+| `opened` | the box beginning to open; reported on the advance after `open` |
+| `typed` | a glyph typed |
+| `shown` | `confirm` showing the page whole |
+| `turned` | `confirm` turning to the next page |
+| `closing` | the close beginning: the last page's confirm, or `close` |
+
+The game plays `step.sound`:
+
+```cpp
+const WindowKit::DialogStep step = state.dialog.advance(input.confirm);
+if (step.sound) {
+    audio.play(*step.sound);
+}
+```
+
+`state.dialog` is the game's `Dialog`, `input.confirm` whether confirm was pressed this tick, and `audio`
+the game's `retropp::AudioSystem`.
+
+A tick can do two things: a confirm on a tick that types a glyph types it and shows the page whole, or
+turns it, or closes the box; and with an instant animation, the first advance after `open` reports the
+opening and types the page's first tick. `sound` is the first of these that `sounds` names:
+
+1. what `confirm` did: `shown`, `turned`, or `closing`;
+2. what a call did since the last advance: `opened`, or `closing` from `close`;
+3. `typed`.
+
+A thing whose sound is empty gives way to the next. Every field is still set: a confirm on a tick that
+types a glyph reports `typed` and `shown`, with `shown`'s sound, or `typed`'s when `sounds.shown` is
+empty.
+
 ## The box opening and closing
 
 The dialog holds its box's `Animation` and drives it from `advance`, which a game already calls once per
@@ -112,37 +182,44 @@ How the moving box looks is the style `DialogBox` is given ([Drawing a message](
 
 ## A message, tick by tick
 
-A passage paged to a room of 18 characters by 2 lines, `ticksPerGlyph` 2, with an instant animation:
+Both listings use these sounds, each a `retropp::AudioId` the game registered:
+
+```cpp
+dialog.sounds = {.opened = kOpened, .typed = kTyped, .shown = kShown, .turned = kTurned, .closing = kClosing};
+```
+
+A passage paged to a room of 18 characters by 2 lines, `ticksPerGlyph` 2, with an instant animation. The
+last column is what the steps report: their fields, then their sounds.
 
 ```
 open("The quick brown fox jumps over the lazy dog and runs far away.", {144, 16}, font)
     pageCount() == 2
     text() == "The quick brown\nfox jumps over the"
-advance(false) × 5        shown() == 2: "Th"
-advance(true)             the page is shown whole; arrowOn()
-advance(false) × 15       arrowOn() still
-advance(false)            16 ticks done: the arrow hides
-advance(true)             page 1, "lazy dog and runs\nfar away.", shown() == 0
-advance(true)             shown whole; lastPage(), so no arrow
-advance(true)             closed: showing() is false
+advance(false) × 5        shown() == 2: "Th"                  opened; typed on the 2nd and 4th: kOpened, kTyped, kTyped
+advance(true)             the page is shown whole; arrowOn()  typed "e" and shown: kShown
+advance(false) × 15       arrowOn() still                     —
+advance(false)            16 ticks done: the arrow hides      —
+advance(true)             page 1, "lazy dog and runs\nfar away.", shown() == 0    turned: kTurned
+advance(true)             shown whole; lastPage(), so no arrow                     shown: kShown
+advance(true)             closed: showing() is false                               closing: kClosing
 ```
 
 The same passage with `ticksPerGlyph` 1 and an animation of four linear ticks:
 
 ```
 open(…)                   showing(), the box Opening at progress 0; shown() == 0
-advance(false) × 3        Opening, progress 0.75; nothing typed
-advance(false)            Open; the page types its first tick: shown() == 1
-advance(true)             the page is shown whole
-advance(true)             page 1
-advance(true)             shown whole
-advance(true)             Closing at progress 1; showing() still, page 1 still reported
-advance(false) × 3        Closing, progress 0.25
-advance(false)            Closed: showing() is false, pageCount() is 0
+advance(false) × 3        Opening, progress 0.75; nothing typed                        opened on the 1st: kOpened
+advance(false)            Open; the page types its first tick: shown() == 1            typed "T": kTyped
+advance(true)             the page is shown whole                                      typed "h" and shown: kShown
+advance(true)             page 1                                                       turned: kTurned
+advance(true)             shown whole                                                  typed "l" and shown: kShown
+advance(true)             Closing at progress 1; showing() still, page 1 still reported   closing: kClosing
+advance(false) × 3        Closing, progress 0.25                                       —
+advance(false)            Closed: showing() is false, pageCount() is 0                 —
 ```
 
-A confirm in either moving stretch finishes it: `advance(true)` on the first tick of the opening is Open
-with nothing typed, and on any tick of the closing is closed.
+A confirm in either moving stretch finishes it and leaves every field false: `advance(true)` on the first tick of
+the opening is Open with nothing typed, and on any tick of the closing is closed.
 
 ## Drawing a message
 

@@ -20,6 +20,7 @@
 #include <type_traits>
 #include <vector>
 
+#include "retropp/audio_library.h"
 #include "retropp/geometry.h"
 #include "retropp/timing.h"
 #include "retropp/tween.h"
@@ -73,9 +74,30 @@ namespace detail {
 
 }  // namespace detail
 
+// The sounds a menu asks for, one for each thing a tick can do. Each is optional. A menu opened from
+// another reads a sound it leaves empty from the menu beneath it, down to the first, so the sounds set
+// on the first menu are every menu's.
+struct MenuSounds {
+    std::optional<retropp::AudioId> up, down, left, right;  // the cursor moved that way
+    std::optional<retropp::AudioId> stopped;    // a direction left the cursor where it was
+    std::optional<retropp::AudioId> chosen;     // confirm on an enabled item with a value
+    std::optional<retropp::AudioId> refused;    // confirm on a disabled item
+    std::optional<retropp::AudioId> opened;     // this menu's window began opening: the first by open(),
+                                                // another by confirm on the item that opens it
+    std::optional<retropp::AudioId> cancelled;  // cancel began closing this menu
+    std::optional<retropp::AudioId> closed;     // the last window has closed; read from the first menu
+};
+
+// An item's own sounds, each in place of the menu's for the same thing.
+struct ItemSounds {
+    std::optional<retropp::AudioId> landed;   // the cursor arrived on it, in place of the direction's
+    std::optional<retropp::AudioId> chosen;   // confirm on it, whether it has a value or opens a menu
+    std::optional<retropp::AudioId> refused;  // confirm on it while it is disabled
+};
+
 struct Item;
 
-// A menu: where its window is, how its items are laid out, and the items.
+// A menu:where its window is, how its items are laid out, and the items.
 //
 // Items are laid out on a grid, `columns` across, filled a row at a time: item n is at column
 // n % columns of row n / columns. A menu shows `rows` rows at once, or every row it has when `rows` is 0
@@ -89,6 +111,7 @@ struct MenuConfig {
     bool closesOnCancel = true;        // read on the first menu: false is a menu cancel does not close
     Repeat repeat{};                   // moving again while a direction is held; none unless given a length
     WindowKit::Animation animation{};  // how its window opens and closes; instant unless given a length
+    MenuSounds sounds{};               // the sounds Menu::advance reports for what it does; empty unless given
     std::vector<Item> items;
 };
 
@@ -100,6 +123,7 @@ struct Item {
     std::optional<Value> value;        // reported as Step::chosen when the item is chosen
     bool enabled = true;               // false: the cursor lands on it and confirm is refused
     std::optional<MenuConfig> opens;   // the menu confirm opens over this one
+    ItemSounds sounds{};               // its own sounds, each in place of the menu's
 };
 
 }  // namespace MenuKit

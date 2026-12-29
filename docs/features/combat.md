@@ -164,7 +164,7 @@ From the meadow, walk east through the door into the lake.
 
 ## Open questions / future work
 
-- **A cue for each event,** read from the event stream.
+- **Each event sounds,** played from the event stream after each tick (`sound-cues`).
 - **What CombatKit does that the game leaves to its example**, the boxing gym, for the game's own design:
   hitstop, stun, a cancel window from one move into another, a strike or a body switched by a value, a
   move started by a script, a projectile, a `Hit` script, a hazard of its own such as spikes, and `Hurt`

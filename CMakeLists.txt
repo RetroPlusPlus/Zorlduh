@@ -81,6 +81,7 @@ endif()
 # ---------------------------------------------------------------------------
 add_library(zorlduh-lib STATIC
     src/assets/assets.cpp
+    src/audio/cues.cpp
     src/config/config.cpp
     src/game/actors.cpp
     src/game/areas.cpp
@@ -172,7 +173,9 @@ zorlduh_add_test(TextKit)
 zorlduh_add_test(area_name)
 zorlduh_add_test(WindowKit)
 zorlduh_add_test(WindowKit_animation)
+zorlduh_add_test(WindowKit_sounds)
 zorlduh_add_test(MenuKit)
+zorlduh_add_test(MenuKit_sounds)
 zorlduh_add_test(signs)
 zorlduh_add_test(signs_animation)
 zorlduh_add_test(gate)
@@ -187,6 +190,7 @@ zorlduh_add_test(CombatKit)
 zorlduh_add_test(CombatKit_scene)
 zorlduh_add_test(combat)
 zorlduh_add_test(hud)
+zorlduh_add_test(audio_cues)
 # The asset tests decode the sheets from the source tree; the maps come from the bytes baked into
 # the test binary.
 target_compile_definitions(zorlduh-test-assets PRIVATE

@@ -6,12 +6,14 @@ shrink a pixel at a time, and a message box along the bottom that opens over 300
 three-page message out a character at a time. Space, Return or a pad's A button finishes whatever the
 message is doing: opens the box at once, shows the page at once, turns it, closes the box after the last
 page, or closes it at once; pressed again, it opens the message again. S or a pad's B button picks the
-next style the box opens and closes in: grow, clip, squash, fade, slide, pop.
+next style the box opens and closes in: grow, clip, squash, fade, slide, pop. The message plays a tone as
+its box opens, as each glyph types, as a page is shown whole, as a page turns, and as the box begins to
+close, and the window at the top names the last one played.
 
 The full source is [`examples/getting_started.cpp`](../examples/getting_started.cpp). It builds as the
 `WindowKit-example-getting-started` target whenever `WINDOWKIT_BUILD_EXAMPLES` is on, so what you read here
-is what compiles. Its art is in [`examples/assets/`](../examples/assets/): open the PNGs in any image
-viewer alongside this page.
+is what compiles. Its art and its tones are in [`examples/assets/`](../examples/assets/): open the PNGs
+in any image viewer alongside this page.
 
 ## Contents
 
@@ -20,10 +22,11 @@ viewer alongside this page.
 - [3. The font and the palettes](#3-the-font-and-the-palettes)
 - [4. Loading them](#4-loading-them)
 - [5. The message's room](#5-the-messages-room)
-- [6. The tick](#6-the-tick)
-- [7. Drawing it](#7-drawing-it)
-- [8. The styles](#8-the-styles)
-- [9. Where to go next](#9-where-to-go-next)
+- [6. The sounds](#6-the-sounds)
+- [7. The tick](#7-the-tick)
+- [8. Drawing it](#8-drawing-it)
+- [9. The styles](#9-the-styles)
+- [10. Where to go next](#10-where-to-go-next)
 
 ## 1. Build it
 
@@ -44,9 +47,10 @@ cmake -S . -B build
 cmake --build build --target WindowKit-example-getting-started
 ```
 
-The executable lands in the build tree under `modules/WindowKit/`. Run it: a window reading 93 X 41 and
-GROW at the top, and along the bottom a message box growing out of its middle, then typing A MESSAGE BOX
-WRAPS ITS TEXT TO THE ROOM. Close the window to quit.
+The executable lands in the build tree under `modules/WindowKit/`. Run it: a window at the top reading
+93 X 41, GROW, and the name of the last tone played, and along the bottom a message box growing out of its
+middle, then typing A MESSAGE BOX WRAPS ITS TEXT TO THE ROOM with a blip for each letter. Close the window
+to quit.
 
 ## 2. The border sheet
 
@@ -143,11 +147,54 @@ THE ROOM INSIDE         AND AN ARROW            PAGE, OR TO CLOSE
 ITS BORDER AND          BLINKS WHILE MORE       IT AFTER THE LAST.
 ```
 
-## 6. The tick
+## 6. The sounds
+
+[`examples/assets/sfx/`](../examples/assets/sfx/) holds five tones, 24 kHz mono WAVs:
+
+| File | Plays when | Sound |
+|---|---|---|
+| `opened.wav` | the box begins to open | a rising sweep |
+| `typed.wav` | a glyph types | a short high blip |
+| `shown.wav` | a confirm shows the page whole | a single note |
+| `turned.wav` | a confirm turns the page | two rising notes |
+| `closing.wav` | the box begins to close | a falling sweep |
+
+The program reads them from its own directory, so the engine's asset root is set to it, and a PCM
+`AudioSystem` is made after the platform, which starts SDL's audio:
+
+```cpp
+retropp::EngineConfig::setActive(retropp::EngineConfig{
+    .identity = {.organization = "Retro++", .application = "WindowKit Getting Started"},
+    .window = {.title = "WindowKit — getting started"},
+    .timing = retropp::TimingProfile{.tickPeriodNs = retropp::TickPeriodNs::Hz60},
+    .enhancements = {.windowScale = 4},
+    .assetRoot = WINDOWKIT_EXAMPLE_ASSETS,  // where the tones' paths are read from
+});
+
+retropp::SteadyClock clock;
+retropp::SdlPlatform platform;
+retropp::AudioSystem audio{retropp::AudioKind::Pcm};  // after the platform, which starts SDL's audio
+```
+
+Each tone is registered on the engine's `AudioLibrary`, one registration to a statement, with
+`AssetPolicy::LoadFromPath`: the file is read from the asset root the first time it plays. A `Tone` keeps
+each id with the name the window shows, and the dialog is given the five before its first `open`:
+
+```cpp
+retropp::AudioLibrary& library = retropp::AudioLibrary::instance();
+const Tone opened{library.registerAudio("sfx/opened.wav", retropp::AudioType::Sfx, retropp::AssetPolicy::LoadFromPath), "OPENED"};
+// … typed, shown, turned, and closing the same way …
+
+dialog.sounds = {.opened = opened.id, .typed = typed.id, .shown = shown.id, .turned = turned.id,
+                 .closing = closing.id};
+```
+
+## 7. The tick
 
 ```cpp
 retropp::PixelSize size{.width = 93, .height = 41};
 std::size_t style = 0;
+std::string_view sound;
 loop.simTick([&](const retropp::InputState& input) {
     if (input.justPressed(Action::Style)) {
         style = (style + 1) % kStyles.size();
@@ -163,12 +210,16 @@ loop.simTick([&](const retropp::InputState& input) {
         }
         return;
     }
-    dialog.advance(next);
+    const WindowKit::DialogStep step = dialog.advance(next);
+    if (step.sound) {
+        audio.play(*step.sound);
+        sound = nameOf(tones, *step.sound);
+    }
 });
 ```
 
-The program's state is the resizable window's size, the `Dialog`, and which of the styles the message box
-is drawn in. Each press of a direction changes the size by one pixel; each press of S picks the next
+The program's state is the resizable window's size, the `Dialog`, which of the styles the message box
+is drawn in, and the name of the last sound played. Each press of a direction changes the size by one pixel; each press of S picks the next
 style.
 
 `advance` is called once per tick, and it moves the box's animation as well as the text. Without a
@@ -177,13 +228,18 @@ ticks, two by default. A confirm finishes whatever is in progress: an opening bo
 still typing is shown whole, a whole page gives way to the next, the last page starts the box closing,
 and a closing box is closed at once. Once it is closed, the next press opens it again.
 
-## 7. Drawing it
+`advance` returns a `DialogStep`: what the tick did, and `sound`, the dialog's sound for it. Each glyph
+plays `typed.wav`, and each space and line break types in silence. A press while the page types plays
+`shown.wav` in place of that tick's blip; a press on a whole page plays `turned.wav`, and on the last page
+`closing.wav`. The box's opening plays `opened.wav` on the tick after `open`.
+
+## 8. Drawing it
 
 ```cpp
 const retropp::IntRect box{.x = kResizableAt.x, .y = kResizableAt.y, .width = size.width, .height = size.height};
 const retropp::IntRect room = WindowKit::inside(box, border);
 const std::string label = std::to_string(size.width) + " X " + std::to_string(size.height) + "\n" +
-                          std::string(kStyles[style].name);
+                          std::string(kStyles[style].name) + "\n" + std::string(sound);
 frame.layers = {
     WindowKit::Window("resizable", 0, box, border,
                       {TextKit::Text("resizable:label", label, {.x = room.x, .y = room.y}, font)}),
@@ -192,7 +248,8 @@ frame.layers = {
 ```
 
 - **`Window`** returns one sprite layer: the box, then the label the program puts at the top-left of the
-  room, its size on the first line and the style's name on the second. The box is drawn beneath
+  room, its size on the first line, the style's name on the second, and the last sound's name on the
+  third. The box is drawn beneath
   everything put in the window.
 - **The box** at 93×41 is corners at its four corners, edges repeated along each side, and the fill
   repeated inside. The room is 77×25, which no whole number of 8-pixel pieces fills: the last column and
@@ -203,7 +260,7 @@ frame.layers = {
   the box alone, drawn in the style it is handed. While no message is showing it is an empty layer, so the
   program adds it every frame.
 
-## 8. The styles
+## 9. The styles
 
 ```cpp
 constexpr int kScreenHeight = 144;
@@ -231,10 +288,10 @@ again:
 
 In every style the text appears once the box is open and is gone the moment it starts to close.
 
-## 9. Where to go next
+## 10. Where to go next
 
 - The model: pieces, the cut, keys, an animation and its styles, a message as state —
   [concepts.md](concepts.md).
 - Every type and rule — [window.md](window.md), [animation.md](animation.md) and [dialog.md](dialog.md).
 - Recipes: a HUD panel, a window that hugs its text, several borders, a message the player cannot skip, a
-  window that grows from a corner — [how-to.md](how-to.md).
+  typing sound, a window that grows from a corner — [how-to.md](how-to.md).

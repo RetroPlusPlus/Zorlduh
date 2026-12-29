@@ -128,7 +128,7 @@ TEST(Assets, EveryFileIsBakedIntoTheBinary) {
         const std::span<const std::uint8_t> baked = retropp::detail::findEmbeddedAsset(logical);
         EXPECT_TRUE(std::equal(baked.begin(), baked.end(), onDisk.begin(), onDisk.end())) << logical;
     }
-    EXPECT_EQ(files, 73);
+    EXPECT_EQ(files, 97);
 }
 
 // ── Sheets ───────────────────────────────────────────────────────────────────────────────────
