@@ -79,3 +79,5 @@ One row per feature status change, newest last.
 | 2026-12-29 | assets | 🧪 testing | 🧪 testing | `5d95100` | The 24 placeholder tones under `assets/audio/sfx/`, baked into the executable; 97 files |
 | 2026-12-29 | menus | 🧪 testing | 🧪 testing | `5d95100` | Every move, choice, refusal, opening, cancel, and closing sounds, CONTINUE, START, and TITLE with sounds of their own |
 | 2026-12-29 | signs | 🧪 testing | 🧪 testing | `5d95100` | The message box sounds as it opens, types each letter, shows or turns a page, and closes |
+| 2026-12-29 | combat | 🧪 testing | 🧪 testing | `b44b596` | The diagonal sword frame is the upright frame turned 45° in a 24×24 frame, and a translucent swish trails the blade beneath it on ticks 2–7 of the swing |
+| 2026-12-29 | assets | 🧪 testing | 🧪 testing | `b44b596` | `sword-diagonal.png` and the swish's sheet and palette; 100 files |

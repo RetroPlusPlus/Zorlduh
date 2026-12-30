@@ -70,7 +70,8 @@ retropp::AtlasManifest tileset(retropp::AtlasId id, int width, int height, int c
 }
 
 // The real maps, with the sheets, palettes, font, and borders as handles the test makes up, the sword's two
-// 16×16 slots as the real one's are. The config's world points at the maps, so the assets outlive it.
+// sheets and the swish's carved as the real ones are. The config's world points at the maps, so the assets
+// outlive it.
 zorlduh::Assets headlessAssets() {
     zorlduh::Assets assets;
     assets.terrain = tileset(retropp::AtlasId{7}, 56, 8);
@@ -124,9 +125,14 @@ zorlduh::Assets headlessAssets() {
     forest.clearing.tiles = retropp::loadMapPng("assets/maps/seamless-forest/clearing/tiles.png");
     forest.clearing.collision = retropp::loadMapPng("assets/maps/seamless-forest/clearing/collision.png");
     addGateSheets(assets);
-    assets.sword = madeUpSheet(retropp::AtlasId{51}, {.width = 32, .height = 16}, {.width = 16, .height = 16},
+    assets.sword = madeUpSheet(retropp::AtlasId{51}, {.width = 16, .height = 16}, {.width = 16, .height = 16},
+                               retropp::ContentKind::Tileset);
+    assets.swordDiagonal = madeUpSheet(retropp::AtlasId{55}, {.width = 24, .height = 24},
+                                       {.width = 24, .height = 24}, retropp::ContentKind::Tileset);
+    assets.swish = madeUpSheet(retropp::AtlasId{57}, {.width = 72, .height = 24}, {.width = 24, .height = 24},
                                retropp::ContentKind::Tileset);
     assets.palettes.sword = retropp::PaletteId{51};
+    assets.palettes.swish = retropp::PaletteId{57};
     return assets;
 }
 
@@ -434,10 +440,11 @@ TEST_F(Lake, TheHeroFlickersOnTicksFourToSevenOfEveryEightWhileOutOfReach) {
 
 // ── Drawing ───────────────────────────────────────────────────────────────────────────────────
 
-// While the swing runs the sword is one 16×16 sprite that sweeps: beside the hero on its right-hand side on
-// ticks 0–1, at 45° between there and ahead on ticks 2–3, and ahead from tick 4 to the swing's end, each
-// position its frame turned by quarter turns, at the hero's z and one less facing up. DressActors puts it
-// beside the hero's sprite, dropping that sprite on a flicker's off tick.
+// While the swing runs the sword is one sprite that sweeps: the upright 16×16 frame beside the hero on its
+// right-hand side on ticks 0–1, the turned 24×24 frame at 45° between there and ahead on ticks 2–3, and the
+// upright frame ahead from tick 4 to the swing's end, each position its frame turned by quarter turns, at
+// the hero's z and one less facing up. DressActors puts the swish and the sword, in that order, beside the
+// hero's sprite, dropping that sprite on a flicker's off tick.
 TEST_F(Lake, TheSwordSweepsFromTheHerosRightRoundToAheadAndDressActorsPutsItIn) {
     enter({120, 72});
     EXPECT_TRUE(zorlduh::Sword(state, assets).empty());
@@ -448,6 +455,7 @@ TEST_F(Lake, TheSwordSweepsFromTheHerosRightRoundToAheadAndDressActorsPutsItIn) 
         Vec2i offset;
         zorlduh::SwordLook look;
         Rotation rotation;
+        retropp::AssetDimensions size;
     };
     struct Facing {
         Dir way;
@@ -455,15 +463,21 @@ TEST_F(Lake, TheSwordSweepsFromTheHerosRightRoundToAheadAndDressActorsPutsItIn) 
     };
     const auto Up = zorlduh::SwordLook::Up;
     const auto Diagonal = zorlduh::SwordLook::Diagonal;
+    constexpr retropp::AssetDimensions kUpright{.width = 16, .height = 16};
+    constexpr retropp::AssetDimensions kTurned{.width = 24, .height = 24};
     for (const Facing& facing : {
-             Facing{Dir::Down, {{{0, {-12, 2}, Up, Rotation::Rot270}, {2, {-10, 10}, Diagonal, Rotation::Rot180},
-                                 {4, {0, 8}, Up, Rotation::Rot180}}}},
-             Facing{Dir::Right, {{{0, {2, 12}, Up, Rotation::Rot180}, {2, {10, 10}, Diagonal, Rotation::Rot90},
-                                  {4, {8, 0}, Up, Rotation::Rot90}}}},
-             Facing{Dir::Up, {{{0, {12, -2}, Up, Rotation::Rot90}, {2, {10, -10}, Diagonal, Rotation::None},
-                               {4, {0, -8}, Up, Rotation::None}}}},
-             Facing{Dir::Left, {{{0, {-2, -12}, Up, Rotation::None}, {2, {-10, -10}, Diagonal, Rotation::Rot270},
-                                 {4, {-8, 0}, Up, Rotation::Rot270}}}},
+             Facing{Dir::Down, {{{0, {-12, 2}, Up, Rotation::Rot270, kUpright},
+                                 {2, {-16, 6}, Diagonal, Rotation::Rot180, kTurned},
+                                 {4, {0, 8}, Up, Rotation::Rot180, kUpright}}}},
+             Facing{Dir::Right, {{{0, {2, 12}, Up, Rotation::Rot180, kUpright},
+                                  {2, {6, 8}, Diagonal, Rotation::Rot90, kTurned},
+                                  {4, {8, 0}, Up, Rotation::Rot90, kUpright}}}},
+             Facing{Dir::Up, {{{0, {12, -2}, Up, Rotation::Rot90, kUpright},
+                               {2, {8, -14}, Diagonal, Rotation::None, kTurned},
+                               {4, {0, -8}, Up, Rotation::None, kUpright}}}},
+             Facing{Dir::Left, {{{0, {-2, -12}, Up, Rotation::None, kUpright},
+                                 {2, {-14, -16}, Diagonal, Rotation::Rot270, kTurned},
+                                 {4, {-8, 0}, Up, Rotation::Rot270, kUpright}}}},
          }) {
         state = start;
         face(facing.way);
@@ -479,11 +493,12 @@ TEST_F(Lake, TheSwordSweepsFromTheHerosRightRoundToAheadAndDressActorsPutsItIn) 
             EXPECT_EQ(std::string_view(blade.key), "sword");
             EXPECT_EQ(blade.x, heroAt().x + pose.offset.x) << where;
             EXPECT_EQ(blade.y, heroAt().y + pose.offset.y) << where;
-            EXPECT_EQ(blade.size, (retropp::AssetDimensions{.width = 16, .height = 16})) << where;
-            EXPECT_EQ(blade.tile, assets.sword.slots.at(static_cast<std::size_t>(pose.look)).tile) << where;
+            const retropp::AtlasManifest& sheet = pose.look == Diagonal ? assets.swordDiagonal : assets.sword;
+            EXPECT_EQ(blade.size, pose.size) << where;
+            EXPECT_EQ(blade.tile, sheet.slots.at(0).tile) << where;
             EXPECT_EQ(blade.rotation, pose.rotation) << where;
             EXPECT_EQ(blade.z, heroAt().y + 16 - (facing.way == Dir::Up ? 1 : 0)) << where;
-            EXPECT_EQ(blade.atlas, assets.sword.atlasId);
+            EXPECT_EQ(blade.atlas, sheet.atlasId) << where;
             EXPECT_EQ(blade.palette, assets.palettes.sword);
         }
         run(11 - tick);
@@ -504,9 +519,10 @@ TEST_F(Lake, TheSwordSweepsFromTheHerosRightRoundToAheadAndDressActorsPutsItIn) 
     const LayerKit::Sprites scene{retropp::Sprite{.key = heroKey}, retropp::Sprite{.key = "other"}};
     const LayerKit::Sprites dressed =
         zorlduh::DressActors(state, assets, kLake, zorlduh::kActorSlot, scene);
-    ASSERT_EQ(dressed.size(), 2u);
+    ASSERT_EQ(dressed.size(), 3u);
     EXPECT_EQ(std::string_view(dressed[0].key), "other");
-    EXPECT_EQ(std::string_view(dressed[1].key), "sword");
+    EXPECT_EQ(std::string_view(dressed[1].key), "swish");
+    EXPECT_EQ(std::string_view(dressed[2].key), "sword");
     EXPECT_EQ(zorlduh::DressActors(state, assets, kLake, zorlduh::kUnderfootSlot, scene).size(), 2u);
     EXPECT_EQ(zorlduh::DressActors(state, assets, kMeadow, zorlduh::kActorSlot, scene).size(), 2u);
     run(4);
@@ -514,6 +530,57 @@ TEST_F(Lake, TheSwordSweepsFromTheHerosRightRoundToAheadAndDressActorsPutsItIn) 
     const LayerKit::Sprites shown = zorlduh::DressActors(state, assets, kLake, zorlduh::kActorSlot, scene);
     ASSERT_EQ(shown.size(), 3u);
     EXPECT_EQ(std::string_view(shown[0].key), heroKey);
+    EXPECT_EQ(std::string_view(shown[1].key), "other");
+    EXPECT_EQ(std::string_view(shown[2].key), "sword");
+}
+
+// The swish shows on ticks 2–7 of the swing alone: the swish sheet's first frame on ticks 2–3, its
+// second on 4–5, and its third on 6–7, one 24×24 sprite at the hero's position plus its box turned with the
+// hero, turned by the hero's quarter turns, at the sword's z.
+TEST_F(Lake, TheSwishTrailsTheBladeOnTicksTwoToSeven) {
+    enter({120, 72});
+    const zorlduh::GameState start = state;
+    using retropp::Rotation;
+    struct Facing {
+        Dir way;
+        Vec2i at;  // the swish's top-left in the hero's pixels
+        Rotation rotation;
+    };
+    for (const Facing& facing : {Facing{Dir::Down, {-12, 4}, Rotation::None},
+                                 Facing{Dir::Right, {4, 4}, Rotation::Rot270},
+                                 Facing{Dir::Up, {4, -12}, Rotation::Rot180},
+                                 Facing{Dir::Left, {-12, -12}, Rotation::Rot90}}) {
+        state = start;
+        face(facing.way);
+        EXPECT_TRUE(zorlduh::Swish(state, assets).empty()) << static_cast<int>(facing.way);
+        tick(zorlduh::Input{.attack = true});
+        for (int n = 0; n <= 11; ++n) {
+            if (n > 0) {
+                tick();
+            }
+            ASSERT_EQ(fighters().active(state.hero)->tick, n);
+            const std::string where = std::to_string(static_cast<int>(facing.way)) + " tick " + std::to_string(n);
+            const LayerKit::Sprites swish = zorlduh::Swish(state, assets);
+            if (n < 2 || n > 7) {
+                EXPECT_TRUE(swish.empty()) << where;
+                continue;
+            }
+            ASSERT_EQ(swish.size(), 1u) << where;
+            const retropp::Sprite& arc = swish[0];
+            EXPECT_EQ(std::string_view(arc.key), "swish") << where;
+            EXPECT_EQ(arc.x, heroAt().x + facing.at.x) << where;
+            EXPECT_EQ(arc.y, heroAt().y + facing.at.y) << where;
+            EXPECT_EQ(arc.size, (retropp::AssetDimensions{.width = 24, .height = 24})) << where;
+            EXPECT_EQ(arc.tile, assets.swish.slots.at(static_cast<std::size_t>((n - 2) / 2)).tile) << where;
+            EXPECT_EQ(arc.atlas, assets.swish.atlasId) << where;
+            EXPECT_EQ(arc.palette, assets.palettes.swish) << where;
+            EXPECT_EQ(arc.rotation, facing.rotation) << where;
+            EXPECT_EQ(arc.z, heroAt().y + 16 - (facing.way == Dir::Up ? 1 : 0)) << where;
+        }
+        tick();
+        EXPECT_FALSE(fighters().active(state.hero).has_value());
+        EXPECT_TRUE(zorlduh::Swish(state, assets).empty()) << static_cast<int>(facing.way);
+    }
 }
 
 // ── Game over ─────────────────────────────────────────────────────────────────────────────────

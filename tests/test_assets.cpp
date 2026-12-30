@@ -128,7 +128,7 @@ TEST(Assets, EveryFileIsBakedIntoTheBinary) {
         const std::span<const std::uint8_t> baked = retropp::detail::findEmbeddedAsset(logical);
         EXPECT_TRUE(std::equal(baked.begin(), baked.end(), onDisk.begin(), onDisk.end())) << logical;
     }
-    EXPECT_EQ(files, 97);
+    EXPECT_EQ(files, 100);
 }
 
 // ── Sheets ───────────────────────────────────────────────────────────────────────────────────
@@ -264,23 +264,114 @@ TEST(Assets, EnemySheetIsTwoFrames) {
     EXPECT_EQ(slotCount(sheet, {.width = 16, .height = 16}, ContentKind::SingleAnimation), 2u);
 }
 
-TEST(Assets, SwordSheetIsUprightThenDiagonal) {
+TEST(Assets, SwordSheetIsTheUprightBlade) {
     const LoadedImage sheet = decode("gfx/sprites/sword.png");
-    EXPECT_EQ(sheet.width, 32);
+    EXPECT_EQ(sheet.width, 16);
     EXPECT_EQ(sheet.height, 16);
     expectIndicesOnly(sheet);
-    EXPECT_EQ(slotCount(sheet, {.width = 16, .height = 16}, ContentKind::Tileset), 2u);
+    EXPECT_EQ(slotCount(sheet, {.width = 16, .height = 16}, ContentKind::Tileset), 1u);
     const auto drawn = [&](int x, int y) { return sheet.indices[static_cast<std::size_t>(y * sheet.width + x)] != 0; };
-    // Up: the tip in the middle of the top row, the pommel in the middle of the bottom one.
+    // The tip in the middle of the top row, the pommel in the middle of the bottom one.
     EXPECT_TRUE(drawn(7, 0));
     EXPECT_TRUE(drawn(8, 15));
     EXPECT_FALSE(drawn(0, 0));
     EXPECT_FALSE(drawn(15, 0));
-    // Diagonal: the tip in the top-right corner, the pommel in the bottom-left.
-    EXPECT_TRUE(drawn(16 + 15, 0));
-    EXPECT_TRUE(drawn(16 + 0, 14));
-    EXPECT_FALSE(drawn(16 + 0, 0));
-    EXPECT_FALSE(drawn(16 + 15, 15));
+}
+
+// The upright blade turned 45° clockwise about its center, in the 24×24 frame the turn needs: every pixel
+// of the blade kept, the tip at the top right, the pommel at the bottom left.
+TEST(Assets, SwordDiagonalSheetIsTheUprightBladeTurnedClockwise) {
+    const LoadedImage sheet = decode("gfx/sprites/sword-diagonal.png");
+    EXPECT_EQ(sheet.width, 24);
+    EXPECT_EQ(sheet.height, 24);
+    expectIndicesOnly(sheet);
+    EXPECT_EQ(slotCount(sheet, {.width = 24, .height = 24}, ContentKind::Tileset), 1u);
+    const auto at = [&](int x, int y) { return sheet.indices[static_cast<std::size_t>(y * sheet.width + x)]; };
+    int counts[4] = {};
+    for (int y = 0; y < 24; ++y) {
+        for (int x = 0; x < 24; ++x) {
+            ++counts[at(x, y)];
+            if (at(x, y) != 0) {
+                EXPECT_TRUE(x >= 5 && x <= 17 && y >= 6 && y <= 18) << x << "," << y;
+            }
+        }
+    }
+    EXPECT_EQ(counts[1] + counts[2] + counts[3], 64);
+    EXPECT_EQ(counts[1], 38);
+    EXPECT_EQ(counts[2], 18);
+    EXPECT_EQ(counts[3], 8);
+    // The tip, and the edge beneath it as on the upright blade's second row.
+    EXPECT_NE(at(15, 6), 0);
+    EXPECT_NE(at(16, 6), 0);
+    EXPECT_NE(at(17, 6), 0);
+    EXPECT_EQ(at(14, 7), 1);
+    EXPECT_EQ(at(15, 7), 3);
+    EXPECT_EQ(at(16, 7), 3);
+    EXPECT_EQ(at(17, 7), 1);
+    // The pommel.
+    EXPECT_NE(at(7, 18), 0);
+}
+
+// The swish's three frames, each a band of a quarter circle round the hero's center for a hero facing
+// down. For a pixel (px, py) of a frame, k1 = 2·px − 39 and k2 = 2·py − 7 are twice its center's offset
+// from the hero's center and q = k1² + k2² four times its squared radius: frames 0 and 1 lie from radius
+// 14.5 to 19.5, frame 0 only as far round as the diagonal, and frame 2 from 16 to 18.5.
+TEST(Assets, SwishSheetIsThreeArcsRoundTheHero) {
+    const LoadedImage sheet = decode("gfx/sprites/swish.png");
+    EXPECT_EQ(sheet.width, 72);
+    EXPECT_EQ(sheet.height, 24);
+    expectIndicesOnly(sheet);
+    EXPECT_EQ(slotCount(sheet, {.width = 24, .height = 24}, ContentKind::Tileset), 3u);
+
+    struct Expected {
+        int drawn, ofOne, ofTwo, ofThree;
+        int left, right, top, bottom;
+        int qFrom, qTo;
+    };
+    constexpr Expected kFrames[3] = {
+        {.drawn = 69, .ofOne = 0, .ofTwo = 55, .ofThree = 14,
+         .left = 1, .right = 9, .top = 4, .bottom = 17, .qFrom = 841, .qTo = 1521},
+        {.drawn = 134, .ofOne = 0, .ofTwo = 118, .ofThree = 16,
+         .left = 1, .right = 19, .top = 4, .bottom = 22, .qFrom = 841, .qTo = 1521},
+        {.drawn = 62, .ofOne = 62, .ofTwo = 0, .ofThree = 0,
+         .left = 2, .right = 19, .top = 4, .bottom = 21, .qFrom = 1024, .qTo = 1369},
+    };
+    for (int n = 0; n < 3; ++n) {
+        const Expected& expected = kFrames[n];
+        int counts[4] = {};
+        int left = 24, right = -1, top = 24, bottom = -1;
+        for (int py = 0; py < 24; ++py) {
+            for (int px = 0; px < 24; ++px) {
+                const int index = sheet.indices[static_cast<std::size_t>(py * sheet.width + 24 * n + px)];
+                ++counts[index];
+                if (index == 0) {
+                    continue;
+                }
+                left = std::min(left, px);
+                right = std::max(right, px);
+                top = std::min(top, py);
+                bottom = std::max(bottom, py);
+                const int k1 = 2 * px - 39;
+                const int k2 = 2 * py - 7;
+                const int q = k1 * k1 + k2 * k2;
+                EXPECT_LT(k1, 0) << n << ": " << px << "," << py;
+                EXPECT_GT(k2, 0) << n << ": " << px << "," << py;
+                EXPECT_GE(q, expected.qFrom) << n << ": " << px << "," << py;
+                EXPECT_LT(q, expected.qTo) << n << ": " << px << "," << py;
+                if (n == 0) {
+                    EXPECT_LE(k2, -k1) << px << "," << py;
+                }
+            }
+        }
+        EXPECT_EQ(counts[1] + counts[2] + counts[3], expected.drawn) << n;
+        EXPECT_EQ(counts[1], expected.ofOne) << n;
+        EXPECT_EQ(counts[2], expected.ofTwo) << n;
+        EXPECT_EQ(counts[3], expected.ofThree) << n;
+        EXPECT_EQ(left, expected.left) << n;
+        EXPECT_EQ(right, expected.right) << n;
+        EXPECT_EQ(top, expected.top) << n;
+        EXPECT_EQ(bottom, expected.bottom) << n;
+    }
 }
 
 TEST(Assets, HeartsSheetIsFullHalfAndEmpty) {
@@ -369,8 +460,8 @@ TEST(Assets, PlainBorderSheetIsALineAroundAFlatPanelAndTheArrow) {
 
 TEST(Assets, SpriteSheetsAreTransparentAtTheirCorners) {
     for (const char* path : {"gfx/sprites/player.png", "gfx/sprites/enemy.png", "gfx/sprites/sword.png",
-                             "gfx/sprites/guard.png", "gfx/sprites/chest.png", "gfx/sprites/plate.png",
-                             "gfx/hud/hearts.png"}) {
+                             "gfx/sprites/sword-diagonal.png", "gfx/sprites/swish.png", "gfx/sprites/guard.png",
+                             "gfx/sprites/chest.png", "gfx/sprites/plate.png", "gfx/hud/hearts.png"}) {
         const LoadedImage sheet = decode(path);
         EXPECT_EQ(sheet.indices.front(), 0) << path;
         EXPECT_EQ(sheet.indices.back(), 0) << path;
@@ -408,6 +499,16 @@ TEST(Assets, PalettesOfSheetsWithAHoleLeaveEntryZeroUndrawn) {
             EXPECT_EQ(entries[i].a, 65535) << path;
         }
     }
+}
+
+// The swish is white through every entry, and its entries blend: faint, half, and nearly solid.
+TEST(Assets, SwishPaletteIsWhiteAtThreeOpacities) {
+    const std::vector<retropp::Rgba16> entries = retropp::slicePaletteImage(decode("palettes/sprites/swish.png"));
+    ASSERT_EQ(entries.size(), 4u);
+    EXPECT_EQ(entries[0].a, 0);
+    EXPECT_EQ(entries[1], (retropp::Rgba16{65535, 65535, 65535, 18504}));
+    EXPECT_EQ(entries[2], (retropp::Rgba16{65535, 65535, 65535, 32896}));
+    EXPECT_EQ(entries[3], (retropp::Rgba16{65535, 65535, 65535, 59624}));
 }
 
 // The glyphs are drawn in index 3: white through the text palette, black through the shadow's.

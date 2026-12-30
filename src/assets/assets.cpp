@@ -21,6 +21,7 @@ Assets loadAssets(retropp::Renderer& renderer) {
     constexpr AssetDimensions kCell{.width = 8, .height = 8};
     constexpr AssetDimensions kCharacter{.width = 16, .height = 16};
     constexpr AssetDimensions kGateSlot{.width = 32, .height = 8};
+    constexpr AssetDimensions kSwishFrame{.width = 24, .height = 24};
     constexpr int kWalkFrames = 2;
     constexpr TransparentIndices kIndexZeroHole = TransparentIndices::of({0});
 
@@ -46,6 +47,14 @@ Assets loadAssets(retropp::Renderer& renderer) {
                                       /*count=*/0, kIndexZeroHole, /*framesPerAnimation=*/0,
                                       AssetPolicy::Embed);
     assets.sword = renderer.loadAtlas("assets/gfx/sprites/sword.png", kCharacter,
+                                      ContentKind::Tileset, ReadOrder::LeftRightThenDown,
+                                      /*count=*/0, kIndexZeroHole, /*framesPerAnimation=*/0,
+                                      AssetPolicy::Embed);
+    assets.swordDiagonal = renderer.loadAtlas("assets/gfx/sprites/sword-diagonal.png", kSwishFrame,
+                                              ContentKind::Tileset, ReadOrder::LeftRightThenDown,
+                                              /*count=*/0, kIndexZeroHole, /*framesPerAnimation=*/0,
+                                              AssetPolicy::Embed);
+    assets.swish = renderer.loadAtlas("assets/gfx/sprites/swish.png", kSwishFrame,
                                       ContentKind::Tileset, ReadOrder::LeftRightThenDown,
                                       /*count=*/0, kIndexZeroHole, /*framesPerAnimation=*/0,
                                       AssetPolicy::Embed);
@@ -99,6 +108,7 @@ Assets loadAssets(retropp::Renderer& renderer) {
     assets.palettes.player = renderer.loadPaletteImage("assets/palettes/sprites/player.png");
     assets.palettes.enemy = renderer.loadPaletteImage("assets/palettes/sprites/enemy.png");
     assets.palettes.sword = renderer.loadPaletteImage("assets/palettes/sprites/sword.png");
+    assets.palettes.swish = renderer.loadPaletteImage("assets/palettes/sprites/swish.png");
     assets.palettes.guard = renderer.loadPaletteImage("assets/palettes/sprites/guard.png");
     assets.palettes.chest = renderer.loadPaletteImage("assets/palettes/sprites/chest.png");
     assets.palettes.plate = renderer.loadPaletteImage("assets/palettes/sprites/plate.png");

@@ -5,11 +5,11 @@
 // Interact, and the hero and the lake's enemies fight. After each tick the sounds its events name play:
 // the sword, a hit, a kill, a touch, the game over, a heart taken, every menu's moves and choices, and the
 // message box opening, typing, and turning its pages. Each displayed frame is the scene's layers — the
-// areas on screen with their actors among them, the hero's sword while it swings, and the hero flickering
-// while it is out of reach — and its fade, placed under the HUD strip; in the strip the hero's hearts and
-// the current area's name on the top row and the coins the hero carries beneath the hearts, over it the
-// message box while a script shows a message, and over it all the pause menu while Start holds the world
-// still.
+// areas on screen with their actors among them, the hero's sword and its swish while it swings, and the
+// hero flickering while it is out of reach — and its fade, placed under the HUD strip; in the strip the
+// hero's hearts and the current area's name on the top row and the coins the hero carries beneath the
+// hearts, over it the message box while a script shows a message, and over it all the pause menu while
+// Start holds the world still.
 
 #include <string_view>
 #include <utility>
@@ -62,7 +62,7 @@ int main() {
         zorlduh::playCues(state.events, cues, audio);
     });
 
-    // The actors' sprites with the sword and the hero's flicker put in.
+    // The actors' sprites with the swish, the sword, and the hero's flicker put in.
     const auto dress = [&](WorldKit::Place place, std::string_view slot, LayerKit::Sprites sprites) {
         return zorlduh::DressActors(state, assets, place, slot, std::move(sprites));
     };
