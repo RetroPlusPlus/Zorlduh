@@ -30,7 +30,7 @@ menu over a menu, and a list of every area, a page at a time, that puts the play
 In the field a guard paces before a gate across the way down into the forest and blocks the player's
 way; a pressure plate raises an alarm, and two chests hold a pass and twenty coins, counted in the HUD
 strip. Shown the pass, the guard steps aside and the gate opens. In the lake two enemies wander; the
-player's sword sweeps from its side round to straight ahead and knocks them back, two hits each, and their
+player's sword sweeps from its side round to straight ahead with a swish behind it and knocks them back, two hits each, and their
 touch takes half a heart and leaves the player flickering and out of reach for a moment. When the last
 heart is gone, a new game starts. The hearts are shown in the HUD strip in half-heart steps, and a fallen
 enemy leaves a heart that gives one back. Every swing, hit, kill, touch, and heart taken sounds, as does
@@ -81,7 +81,7 @@ types.
 - [x] **Title screen and pause menu** — START, CONTINUE and OPTIONS; RESUME, OPTIONS, WARP and TITLE
 - [x] **Actors** — the player, the signs, and a guarded gate's cast as actors run by scripts: a guard,
   two chests, a pressure plate, and the gate
-- [x] **Combat** — a sweeping sword, two enemies in the lake, knockback, invulnerability with a flicker,
+- [x] **Combat** — a sweeping sword and its swish, two enemies in the lake, knockback, invulnerability with a flicker,
   death and a new game
 - [x] **HUD and pickups** — the hearts in half-heart steps in the HUD strip, and a heart left by every
   fallen enemy

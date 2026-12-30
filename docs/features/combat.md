@@ -1,7 +1,7 @@
 # Combat
 
 **Date:** 2026-12-18
-**Status:** In testing — the hero's sword, two enemies in the lake, the hearts lost to a touch, the hero's
+**Status:** In testing — the hero's sword and the swish behind the sweep, two enemies in the lake, the hearts lost to a touch, the hero's
 time out of reach and its flicker, and game over with the new game after it are in place, built on
 CombatKit and run by the game's scene. The hearts are shown in the HUD strip, and each enemy that dies
 leaves a heart the hero takes by walking onto it ([hud-and-pickup.md](hud-and-pickup.md)).
@@ -57,15 +57,23 @@ off the game's hearts; the tick ends the game when the hearts reach 0. Five even
   once a leg.
 - **The enemies wake with the lake.** Each is awake while the lake is on screen (`AwakeWhen::OnScreen`):
   off screen they hold where they are, mid-wander, and carry on from there when the lake comes back.
-- **The sword and the flicker are drawn by the game.** `Sword` returns the sword sprite for the swing's
-  position, its grip inside the hero's frame and its tip at the far end of that position's strike;
-  `HeroShown` is false on ticks 4–7, 12–15, … of the hero's time out of reach. `DressActors`, handed to the
-  scene's `layers` as its dress function, puts the sword in beside the hero's sprite and drops the hero's
-  sprite on those ticks.
-- **The sword art is two 16×16 frames.** One points up and one points up and to the right at 45°
-  (`SwordLook`). Quarter turns of the two give every way the blade points through a sweep in any facing:
+- **The sword, its swish, and the flicker are drawn by the game.** `Sword` returns the sword sprite for the
+  swing's position, its grip at the hero's edge and its tip at the far end of that position's strike;
+  `Swish` returns the swish's frame for the swing's tick; `HeroShown` is false on ticks 4–7, 12–15, … of the
+  hero's time out of reach. `DressActors`, handed to the scene's `layers` as its dress function, puts the
+  swish and then the sword in beside the hero's sprite, so the blade draws over the swish, and drops the
+  hero's sprite on those ticks.
+- **The sword art is the upright blade and that blade turned.** One 16×16 frame points up; the second is
+  the first turned 45° clockwise by the art script, in the 24×24 frame the turn needs (`SwordLook`, two
+  sheets). Quarter turns of the two give every way the blade points through a sweep in any facing:
   a position's quarter turns facing down, plus one for each quarter turn clockwise from facing down to the
   hero's facing, as the strikes turn.
+- **A swish trails the blade.** On ticks 2–7 of the swing a translucent white arc round the hero — from its
+  right-hand side round to straight ahead, inside the blade's tip — is drawn beneath the blade: the arc to
+  the diagonal on ticks 2–3, the whole arc on 4–5, and the arc thinner and fainter on 6–7. Its three frames
+  are one sheet through a palette of white at three opacities, turned with the hero as the strikes are; the
+  blur is the palette's alpha, so each frame is one plain sprite.
+- **Each event sounds,** played from the event stream after each tick ([sound-cues.md](sound-cues.md)).
 - **Game over holds the world still, then starts a new game.** On the tick the last half heart goes, the
   tick reports `PlayerDied` and the game-over screen begins: for 60 ticks the world holds still, and Start
   and Interact are passed over. Then `restart` makes a new game in play — the hero in the meadow with full hearts,
@@ -85,12 +93,12 @@ off the game's hearts; the tick ends the game when the hearts reach 0. Five even
 | `SlowWalker` | `src/game/slow_walker.h` |
 | `Hero` with its fighter, `EnemyConfig`, `Enemy`, and the `HeartPickup` it leaves | `src/game/actors.{h,cpp}` |
 | the lake's two enemies in the world | `gameWorld`, `src/game/areas.cpp` |
-| `Assets::enemyWalk`, the enemy sheet's two frames on every facing; the sword sheet's two 16×16 slots, in `SwordLook` order | `src/assets/assets.{h,cpp}` |
-| the sword's two frames, upright and diagonal | `tools/placeholder_art.py`, `assets/gfx/sprites/sword.png` |
+| `Assets::enemyWalk`, the enemy sheet's two frames on every facing; `Assets::sword`, the upright 16×16 frame, and `Assets::swordDiagonal`, the turned 24×24 one, chosen by `SwordLook`; `Assets::swish`, the swish's three 24×24 frames, and `Palettes::swish` | `src/assets/assets.{h,cpp}` |
+| the sword's two frames, the diagonal one the upright turned 45°, and the swish's three frames and palette | `tools/placeholder_art.py`, `assets/gfx/sprites/{sword,sword-diagonal,swish}.png`, `assets/palettes/sprites/swish.png` |
 | `Screen::GameOver`, `GameState::hearts` and `gameOverTicks`, the five events, `restart`, and the tick | `src/game/sim.{h,cpp}` |
-| `Sword` with the sweep's poses, `HeroShown`, and `DressActors` | `src/render/combat.{h,cpp}` |
+| `Sword` with the sweep's poses, `Swish`, `HeroShown`, and `DressActors` | `src/render/combat.{h,cpp}` |
 | the dress function handed to the scene | `src/main.cpp` |
-| the tests | `tests/test_combat.cpp`; the sword sheet in `tests/test_assets.cpp` |
+| the tests | `tests/test_combat.cpp`; the sword's and the swish's sheets and the swish's palette in `tests/test_assets.cpp` |
 
 | Name | Value | What |
 |---|---|---|
@@ -109,17 +117,28 @@ The sword's sprite at each position while the hero faces down (`kSwordPoses`, `s
 
 | Position | Top-left, in the hero's pixels | Frame | Quarter turns clockwise | Points |
 |---|---|---|---|---|
-| beside | (−12, 2) | up | 3 | left |
-| between | (−10, 10) | diagonal | 2 | down and left |
-| ahead | (0, 8) | up | 2 | down |
+| beside | (−12, 2) | up (16×16) | 3 | left |
+| between | (−16, 6) | diagonal (24×24) | 2 | down and left |
+| ahead | (0, 8) | up (16×16) | 2 | down |
+
+The swish's frame by tick of the swing (`kSwishFrames`, `src/render/combat.cpp`). The frame stands at
+(−12, 4) in the hero's pixels while the hero faces down (`kSwishBox`) and turns with the hero:
+
+| Ticks | Frame | What shows |
+|---|---|---|
+| 0–1 | — | the blade alone |
+| 2–3 | 0 | the arc from the hero's right-hand side to the diagonal, brightest nearest the blade |
+| 4–5 | 1 | the whole arc, round to straight ahead, brightest nearest the blade |
+| 6–7 | 2 | the whole arc, thinner and fainter |
+| 8–11 | — | the blade alone |
 
 A swing, tick by tick, from the press:
 
 | Tick | The blade | What happens |
 |---|---|---|
 | 0–1 | beside the hero, on its right-hand side | the slash starts on tick 0; `SwordSwung`; the hero takes tick 0's step and stands from the next; an enemy beside the hero there is hit on tick 0 |
-| 2–3 | between, at 45° | an enemy straight ahead and to the hero's right is hit on tick 2 |
-| 4–7 | straight ahead | an enemy ahead and to the hero's left is hit on tick 4 |
+| 2–3 | between, at 45°, the swish trailing it to the diagonal | an enemy straight ahead and to the hero's right is hit on tick 2 |
+| 4–7 | straight ahead, the whole swish behind it on 4–5 and fading on 6–7 | an enemy ahead and to the hero's left is hit on tick 4 |
 | 8–11 | held ahead, out of play | the swing's last tick is 11; the hero walks again from tick 13 |
 
 A hit, from the tick of its contact, `EnemyHit`:
@@ -147,7 +166,7 @@ From the meadow, walk east through the door into the lake.
 | Do this | What you see |
 |---|---|
 | Walk into the lake | Two horned blobs wander, one west of the pond and one east of it, each down, left, up, and right in a small square, pausing at each corner. |
-| Press Z facing each way | The sword sweeps from your right-hand side round to straight ahead, in every facing, and you stand still for the swing. |
+| Press Z facing each way | The sword sweeps from your right-hand side round to straight ahead, in every facing, a white swish trails the blade and fades, and you stand still for the swing. |
 | Swing with an enemy beside you on your right, then ahead of you | Each is hit, knocked back a little, away from you. |
 | Swing with an enemy beside you on your left, or behind you | It is untouched. |
 | Swing at an enemy | It is knocked back a little, away from you. |
@@ -164,7 +183,6 @@ From the meadow, walk east through the door into the lake.
 
 ## Open questions / future work
 
-- **Each event sounds,** played from the event stream after each tick (`sound-cues`).
 - **What CombatKit does that the game leaves to its example**, the boxing gym, for the game's own design:
   hitstop, stun, a cancel window from one move into another, a strike or a body switched by a value, a
   move started by a script, a projectile, a `Hit` script, a hazard of its own such as spikes, and `Hurt`

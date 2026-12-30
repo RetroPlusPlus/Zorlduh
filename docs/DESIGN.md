@@ -160,7 +160,7 @@ The template's verbs and systems:
   the pass, he steps aside away from the player and the gate stands open from then on. The gate is
   solid while he guards it.
 - **Combat:** built on CombatKit, a part of the WorldKit module, and run by the scene. Attack sweeps the
-  player's sword from its right-hand side round to straight ahead: three strikes one after another, each
+  player's sword from its right-hand side round to straight ahead, a swish trailing the blade: three strikes one after another, each
   enemy hit once a swing, knocked back, and killed by a second hit. Two enemies wander the lake and hurt to
   touch: half a heart, a knockback, and a moment out of reach, shown by a flicker. When the last heart is
   gone the world holds still for a second, and a new game starts. The simulation reports each swing, hit,
