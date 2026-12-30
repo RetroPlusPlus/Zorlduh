@@ -6,7 +6,8 @@ and collision map.
     assets/gfx/tiles/forest.png                   the forest's tiles: grass, tree, stream, trodden
     assets/gfx/tiles/overlay.png                  what lies over or under the player: nothing, canopy,
                                                   path, roof
-    assets/gfx/sprites/{player,enemy,sword}.png   the sprite sheets
+    assets/gfx/sprites/{player,enemy,sword,sword-diagonal,swish}.png
+                                                  the sprite sheets
     assets/gfx/sprites/{guard,chest,plate,gate}.png
                                                   the field's gate and what stands around it: the
                                                   guard, the chests, the pressure plate, the gate
@@ -16,7 +17,7 @@ and collision map.
                                                   an arrow each
     assets/gfx/hud/plain-border.png               the menus' border: nine pieces and the arrow
     assets/palettes/tiles/{floor,wall,water,grass,leaf,canopy}.png
-    assets/palettes/sprites/{player,enemy,sword}.png
+    assets/palettes/sprites/{player,enemy,sword,swish}.png
     assets/palettes/sprites/{guard,chest,plate,gate}.png
     assets/palettes/hud/{hearts,text,shadow,text-dim,text-selected}.png
     assets/palettes/hud/{wood,stone,plain}-border.png
@@ -46,6 +47,7 @@ do not depend on the zlib build, and running the script again writes identical f
 Standard library only.
 """
 
+import math
 import struct
 import sys
 import zlib
@@ -115,7 +117,7 @@ def palette_png(palette):
 #
 # Four (r, g, b, a) entries each, dark at index 0 to light at index 3, the same order as the gray
 # levels a sheet shows in an image viewer. A sprite palette's entry 0 is the sheet's transparent index;
-# it is never drawn, and its alpha is 0.
+# it is never drawn, and its alpha is 0. The swish's entries blend: its alphas are the blur.
 
 UNUSED = (0, 0, 0, 0)
 
@@ -131,6 +133,7 @@ CANOPY_PAL = [UNUSED, (8, 32, 16, 255), (24, 64, 32, 255), (56, 104, 56, 255)]
 PLAYER_PAL = [UNUSED, (40, 24, 32, 255), (200, 80, 56, 255), (248, 224, 192, 255)]   # outline, cloak, face
 ENEMY_PAL = [UNUSED, (32, 8, 48, 255), (128, 64, 192, 255), (240, 240, 160, 255)]    # outline, body, eyes
 SWORD_PAL = [UNUSED, (64, 48, 40, 255), (160, 168, 184, 255), (255, 255, 255, 255)]  # grip, edge, blade
+SWISH_PAL = [UNUSED, (255, 255, 255, 72), (255, 255, 255, 128), (255, 255, 255, 232)]  # faint, half, nearly solid white
 GUARD_PAL = [UNUSED, (24, 24, 40, 255), (64, 96, 160, 255), (224, 208, 176, 255)]    # outline, armor, and the helmet and face
 CHEST_PAL = [UNUSED, (48, 24, 8, 255), (152, 96, 40, 255), (240, 200, 72, 255)]      # outline, wood, gold
 PLATE_PAL = [UNUSED, (40, 40, 48, 255), (120, 112, 104, 255), (184, 176, 160, 255)]  # outline, slab, edge
@@ -175,6 +178,28 @@ def flipped(rows):
 def transposed(rows):
     """Rows become columns: a piece drawn along the top, turned to run down the left."""
     return [list(column) for column in zip(*rows)]
+
+
+def rotated(rows, degrees):
+    """`rows` turned clockwise by `degrees` about its center, on a square canvas the turned frame fits
+    in, its side rounded up to a multiple of 8. Each canvas pixel takes the source pixel its center lands
+    on, so the turned art is solid wherever the source is; a pixel whose center lands outside the source
+    is index 0."""
+    height, width = len(rows), len(rows[0])
+    side = math.ceil(math.hypot(width, height))
+    side += -side % 8
+    angle = math.radians(degrees)
+    cos, sin = math.cos(angle), math.sin(angle)
+    out = [[0] * side for _ in range(side)]
+    for y in range(side):
+        for x in range(side):
+            dx, dy = x + 0.5 - side / 2, y + 0.5 - side / 2
+            sx = width / 2 + cos * dx + sin * dy
+            sy = height / 2 - sin * dx + cos * dy
+            ix, iy = math.floor(sx), math.floor(sy)
+            if 0 <= ix < width and 0 <= iy < height:
+                out[y][x] = rows[iy][ix]
+    return out
 
 
 def side_by_side(*frames):
@@ -666,8 +691,9 @@ GATE_OPEN = parse(["13" + "." * 28 + "31"] * 8, 32, 8)
 
 GATE = side_by_side(GATE_SHUT, GATE_OPEN)
 
-# The sword, in two 16×16 frames: pointing up, centered across its cell, and pointing up and right at 45°.
-# Quarter turns of the two give the eight ways it points through a swing.
+# The sword in two frames: pointing up in 16×16, centered across its cell; and pointing up and right at
+# 45°, the upright frame turned, in 24×24. Quarter turns of the two give the eight ways it points through a
+# swing.
 
 SWORD_UP = parse([
     ".......11.......",
@@ -688,26 +714,40 @@ SWORD_UP = parse([
     "......1221......",
 ], 16, 16)
 
-SWORD_DIAGONAL = parse([
-    "..............11",
-    "............1321",
-    "...........1321.",
-    "..........1321..",
-    ".........1321...",
-    "........1321....",
-    ".......1321.....",
-    "..12..1321......",
-    "...121321.......",
-    "....12..........",
-    ".....12.........",
-    "...11.12........",
-    "..11............",
-    ".22.............",
-    "11..............",
-    "................",
-], 16, 16)
+# The sword pointing up and to the right: the upright frame turned 45° clockwise, in the 24×24 frame the
+# turn needs.
+SWORD_DIAGONAL = rotated(SWORD_UP, 45)
 
-SWORD = side_by_side(SWORD_UP, SWORD_DIAGONAL)
+# The swish behind the sword's sweep, three 24×24 frames drawn for a hero facing down, the frame's
+# top-left at (-12, 4) in the hero's pixels: a band of a quarter circle round the hero's center, from its
+# right-hand side (the left of the screen) round to straight ahead (down), inside the blade's tip. Each
+# pixel is decided by integers: k1 and k2 are twice its center's offset from the hero's center, q four
+# times its squared radius. Frames 0 and 1 are the band from radius 14.5 to 19.5 up to where the blade is,
+# the part nearest the blade in index 3 and the rest in index 2; frame 2 is the whole band thinner, radius
+# 16 to 18.5, in index 1.
+
+
+def swish_frame(n):
+    out = [[0] * 24 for _ in range(24)]
+    for py in range(24):
+        for px in range(24):
+            k1, k2 = 2 * px - 39, 2 * py - 7
+            q = k1 * k1 + k2 * k2
+            if not (k1 < 0 and k2 > 0):
+                continue
+            if n == 2:
+                if 1024 <= q < 1369:
+                    out[py][px] = 1
+            elif 841 <= q < 1521:
+                if n == 0:
+                    if k2 <= -k1:
+                        out[py][px] = 3 if 4 * k2 > 3 * -k1 else 2
+                else:
+                    out[py][px] = 3 if 5 * -k1 < k2 else 2
+    return out
+
+
+SWISH = side_by_side(swish_frame(0), swish_frame(1), swish_frame(2))
 
 # The HUD's hearts: full, half, empty. An empty heart's inside is transparent.
 
@@ -1439,7 +1479,9 @@ def files():
         "gfx/tiles/overlay.png": sheet_png(OVERLAY),
         "gfx/sprites/player.png": sheet_png(PLAYER),
         "gfx/sprites/enemy.png": sheet_png(ENEMY),
-        "gfx/sprites/sword.png": sheet_png(SWORD),
+        "gfx/sprites/sword.png": sheet_png(SWORD_UP),
+        "gfx/sprites/sword-diagonal.png": sheet_png(SWORD_DIAGONAL),
+        "gfx/sprites/swish.png": sheet_png(SWISH),
         "gfx/sprites/guard.png": sheet_png(GUARD),
         "gfx/sprites/chest.png": sheet_png(CHEST),
         "gfx/sprites/plate.png": sheet_png(PLATE),
@@ -1458,6 +1500,7 @@ def files():
         "palettes/sprites/player.png": palette_png(PLAYER_PAL),
         "palettes/sprites/enemy.png": palette_png(ENEMY_PAL),
         "palettes/sprites/sword.png": palette_png(SWORD_PAL),
+        "palettes/sprites/swish.png": palette_png(SWISH_PAL),
         "palettes/sprites/guard.png": palette_png(GUARD_PAL),
         "palettes/sprites/chest.png": palette_png(CHEST_PAL),
         "palettes/sprites/plate.png": palette_png(PLATE_PAL),

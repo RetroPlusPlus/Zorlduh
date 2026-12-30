@@ -113,10 +113,11 @@ enum class GateLook : std::size_t {
     Open = 1,  // the posts alone
 };
 
-// The slots of the sword's sheet: one 16×16 slot each. Quarter turns of the two give every way the sword
-// points.
+// Which sheet a pose of the sword draws from: `Assets::sword`, the blade pointing up in a 16×16 frame, or
+// `Assets::swordDiagonal`, the same blade turned 45° clockwise in a 24×24 frame. Quarter turns of the two
+// give every way the sword points.
 enum class SwordLook : std::size_t {
-    Up = 0,        // pointing up, centered across its slot
+    Up = 0,        // pointing up, centered across its frame
     Diagonal = 1,  // pointing up and right
 };
 
@@ -145,6 +146,7 @@ struct Palettes {
     retropp::PaletteId player{};
     retropp::PaletteId enemy{};
     retropp::PaletteId sword{};
+    retropp::PaletteId swish{};  // the swish: white at three opacities over a transparent entry 0
     retropp::PaletteId guard{};
     retropp::PaletteId chest{};
     retropp::PaletteId plate{};
@@ -222,7 +224,9 @@ struct Assets {
     retropp::AtlasManifest enemy;    // SingleAnimation: two 16×16 frames
     TopDownMovement::DirectionalAnimations enemyWalk;  // the enemy sheet's two frames of 8 ticks each,
                                                        // through the enemy palette, on every facing
-    retropp::AtlasManifest sword;    // Tileset of 16×16 slots in SwordLook order
+    retropp::AtlasManifest sword;    // Tileset of one 16×16 slot: the blade pointing up
+    retropp::AtlasManifest swordDiagonal;  // Tileset of one 24×24 slot: the upright blade turned 45°
+    retropp::AtlasManifest swish;    // Tileset of three 24×24 slots: the swish's frames in the order they show
     retropp::AtlasManifest guard;    // AnimationSeries of 16×16 frames, animations in PlayerWalk order
     TopDownMovement::DirectionalAnimations guardWalk;  // each facing's row of the guard sheet, two
                                                        // frames of 8 ticks each, through the guard palette
@@ -245,8 +249,9 @@ struct Assets {
 };
 
 // Uploads every sheet and palette to `renderer` and decodes every area's maps. Index 0 is transparent
-// on the overlay, player, enemy, sword, guard, chest, plate, gate, hearts, glyph, and border sheets; the
-// terrain and forest sheets have no transparent index. Throws std::runtime_error when a file cannot be decoded or uploaded.
+// on the overlay, player, enemy, both sword, swish, guard, chest, plate, gate, hearts, glyph, and border
+// sheets; the terrain and forest sheets have no transparent index. Throws std::runtime_error when a file
+// cannot be decoded or uploaded.
 [[nodiscard]] Assets loadAssets(retropp::Renderer& renderer);
 
 }  // namespace zorlduh
